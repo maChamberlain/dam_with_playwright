@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 
-// No delete API yet. The server is in memory and restarted for each run, so unique names are enough.
+// No delete API yet. Each run starts with an empty store, so unique names are enough.
 const unique = (label: string) => `${label}-${Date.now()}-${Math.floor(Math.random() * 1e6)}`
 
 async function createInUi(page: Page, name: string) {

@@ -6,6 +6,7 @@ import FolderBrowser from './FolderBrowser.tsx'
 
 type Folder = { name: string; path: string }
 let folders: Record<string, Folder[]>
+let uploadedTo: string[]
 
 const server = setupServer(
   http.get('*/api/folders', ({ request }) => {
@@ -21,9 +22,18 @@ const server = setupServer(
     folders[parent] = [...(folders[parent] ?? []), folder]
     return HttpResponse.json(folder, { status: 201 })
   }),
+  http.post('*/api/assets', async ({ request }) => {
+    const form = await request.text()
+    const folder = /name="folder"\r\n\r\n(.*)\r\n/.exec(form)![1]
+    uploadedTo.push(folder)
+    const name = 'logo.png'
+    const path = `${folder === '/' ? '' : folder}/${name}`
+    return HttpResponse.json({ name, path, mimeType: 'image/png', size: 3 }, { status: 201 })
+  }),
 )
 beforeAll(() => server.listen({ onUnhandledFrame: 'error' }))
 beforeEach(() => {
+  uploadedTo = []
   folders = {
     '/': [{ name: 'Marketing', path: '/Marketing' }],
     '/Marketing': [{ name: '2026', path: '/Marketing/2026' }],
@@ -80,4 +90,49 @@ test('shows when folders cannot be loaded', async () => {
   render(<FolderBrowser />)
 
   expect(await screen.findByRole('alert')).toHaveTextContent('Cannot load folders')
+})
+
+function chooseFile() {
+  const file = new File(['png'], 'logo.png', { type: 'image/png' })
+  fireEvent.change(screen.getByLabelText('File'), { target: { files: [file] } })
+}
+
+const uploadButton = () => screen.getByRole('button', { name: 'Upload' })
+
+test('uploads the chosen file into the open folder', async () => {
+  render(<FolderBrowser />)
+  fireEvent.click(await screen.findByRole('button', { name: 'Marketing' }))
+  expect(uploadButton()).toBeDisabled()
+
+  chooseFile()
+  fireEvent.click(uploadButton())
+
+  expect(await screen.findByText('Uploaded logo.png')).toBeInTheDocument()
+  expect(uploadedTo).toEqual(['/Marketing'])
+  expect(uploadButton()).toBeDisabled()
+})
+
+test('shows that an upload is in progress', async () => {
+  server.use(http.post('*/api/assets', () => new Promise<never>(() => {})))
+  render(<FolderBrowser />)
+
+  chooseFile()
+  fireEvent.click(uploadButton())
+
+  expect(await screen.findByRole('button', { name: 'Uploading…' })).toBeDisabled()
+})
+
+test('shows why a file could not be uploaded', async () => {
+  server.use(
+    http.post('*/api/assets', () =>
+      HttpResponse.json({ detail: 'A file with that name already exists' }, { status: 409 }),
+    ),
+  )
+  render(<FolderBrowser />)
+
+  chooseFile()
+  fireEvent.click(uploadButton())
+
+  expect(await screen.findByRole('alert')).toHaveTextContent('A file with that name already exists')
+  expect(uploadButton()).toBeEnabled()
 })

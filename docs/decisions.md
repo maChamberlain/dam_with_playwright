@@ -12,3 +12,13 @@
 - Oak uses its in-memory store for now, so content is lost on restart.
   Pick a persistent store before real use.
 - Folder creation is synchronized: Oak merges identical concurrent adds, so duplicates would report success. Revisit before running more than one server.
+- Storage (replaces the in-memory note above): Oak Segment Tar node store plus a file data
+  store for binaries, in `dam.repository.dir` (default backend/data/, not committed).
+  Simplest persistent setup for one server, with no database to install. Tests use memory.
+- Uploads are limited to 100 MB per file, enforced by the backend (413).
+- Uploading never overwrites: a name already in use is a 409. Versioning is a later plan.
+- A file's type is what the client sends and is not verified. Check it before serving files.
+- Added oak-segment-tar, oak-blob-plugins, jackrabbit-data 2.22.5 and metrics-core 3.2.6
+  (Oak needs the last two but does not bring them in).
+- jsdom pinned to 30.1: Vitest 5.1.2 cannot read files under jsdom 31. Upgrade once it can.
+- The one-server limit on duplicate checks now covers files and folders (DamContent.addChild).

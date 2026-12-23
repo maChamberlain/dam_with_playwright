@@ -1,7 +1,7 @@
 # Progress
 
 **Plan:** docs/plans/001-first-version.md
-**Slice:** 1 (folders) done
-**Next step:** slice 2, upload a file into a folder. First test: POST a multipart file, get back the asset.
+**Slice:** 2 (upload) done
+**Next step:** slice 3, list assets in a folder, with pagination. First test: GET /api/assets?folder=/ returns the uploaded asset.
 **Failing test:** none
-**Open questions:** persistent storage for Oak (node store and binaries); upload size limit.
+**Open questions:** none

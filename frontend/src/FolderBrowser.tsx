@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState, type SubmitEvent } from 'react'
-import { createFolder, listFolders, type Folder } from './api.ts'
+import { createFolder, listFolders, uploadAsset, type Folder } from './api.ts'
 
 type Listing = { path: string; folders?: Folder[]; failed?: boolean }
 
@@ -60,6 +60,7 @@ function FolderBrowser() {
 
       {/* Keyed by path so a typed name or error does not follow you to another folder. */}
       <NewFolderForm key={path} parent={path} onCreated={reload} />
+      <UploadForm key={`upload:${path}`} folder={path} />
     </section>
   )
 }
@@ -92,6 +93,45 @@ function NewFolderForm({ parent, onCreated }: { parent: string; onCreated: () =>
       <button type="submit" disabled={saving}>
         Create folder
       </button>
+      {error && <p role="alert">{error}</p>}
+    </form>
+  )
+}
+
+function UploadForm({ folder }: { folder: string }) {
+  const [file, setFile] = useState<File>()
+  const [uploaded, setUploaded] = useState('')
+  const [error, setError] = useState('')
+  const [uploading, setUploading] = useState(false)
+
+  async function submit(event: SubmitEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (!file) return
+    const form = event.currentTarget
+    setUploading(true)
+    setUploaded('')
+    setError('')
+    try {
+      const asset = await uploadAsset(folder, file)
+      setUploaded(asset.name)
+      setFile(undefined)
+      form.reset()
+    } catch (failure) {
+      setError((failure as Error).message)
+    } finally {
+      setUploading(false)
+    }
+  }
+
+  return (
+    <form onSubmit={submit}>
+      <label>
+        File <input type="file" onChange={(event) => setFile(event.target.files?.[0])} />
+      </label>{' '}
+      <button type="submit" disabled={!file || uploading}>
+        {uploading ? 'Uploading…' : 'Upload'}
+      </button>
+      <p aria-live="polite">{uploaded && `Uploaded ${uploaded}`}</p>
       {error && <p role="alert">{error}</p>}
     </form>
   )

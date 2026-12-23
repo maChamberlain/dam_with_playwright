@@ -1,0 +1,26 @@
+package com.example.dam;
+
+import org.springframework.http.HttpStatus;
+
+/** A request the client can correct. */
+class DamException extends RuntimeException {
+
+	final HttpStatus status;
+
+	private DamException(HttpStatus status, String message) {
+		super(message);
+		this.status = status;
+	}
+
+	static DamException invalid(String message) {
+		return new DamException(HttpStatus.BAD_REQUEST, message);
+	}
+
+	static DamException notFound() {
+		return new DamException(HttpStatus.NOT_FOUND, "Folder not found");
+	}
+
+	static DamException duplicate(String message) {
+		return new DamException(HttpStatus.CONFLICT, message);
+	}
+}

@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test'
 
 test('create folders, move between them and see them after a reload', async ({ page }) => {
-  // No delete API yet. The server is in memory and restarted for each run, so a unique name is enough.
+  // No delete API yet. Each run starts with an empty store, so a unique name is enough.
   const name = `e2e-${Date.now()}`
   const create = async (folder: string) => {
     await page.getByLabel('New folder name').fill(folder)

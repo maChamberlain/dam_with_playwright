@@ -6,6 +6,20 @@ export async function listFolders(parent: string, signal?: AbortSignal): Promise
   return response.json()
 }
 
+export type Asset = { name: string; path: string; mimeType: string; size: number }
+
+export async function uploadAsset(folder: string, file: File): Promise<Asset> {
+  const form = new FormData()
+  form.append('folder', folder)
+  form.append('file', file)
+  const response = await fetch('/api/assets', { method: 'POST', body: form })
+  if (!response.ok) {
+    const problem = await response.json().catch(() => null)
+    throw new Error(problem?.detail ?? 'Could not upload the file')
+  }
+  return response.json()
+}
+
 export async function createFolder(parent: string, name: string): Promise<void> {
   const response = await fetch('/api/folders', {
     method: 'POST',

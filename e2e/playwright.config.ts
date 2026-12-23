@@ -12,6 +12,8 @@ export default defineConfig({
     {
       command: `${mvnw} -B -q spring-boot:run`,
       cwd: '../backend',
+      // A new store for each run, so tests never touch local content.
+      env: { DAM_REPOSITORY_DIR: `../_temporary/e2e-repository/${Date.now()}` },
       url: 'http://localhost:8080/api/status',
       timeout: 180_000,
     },
