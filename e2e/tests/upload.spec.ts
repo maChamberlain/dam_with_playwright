@@ -22,7 +22,7 @@ test('upload a file into a folder, and be told why when it cannot be uploaded', 
 
   await choose('notes.txt', 10)
   await upload.click()
-  await expect(page.getByRole('alert')).toHaveText('A file with that name already exists')
+  await expect(page.getByRole('alert')).toHaveText('notes.txt: A file with that name already exists')
 
   // Playwright only accepts in-memory files up to 50 MB.
   const huge = testInfo.outputPath('huge.txt')
@@ -30,5 +30,5 @@ test('upload a file into a folder, and be told why when it cannot be uploaded', 
   await truncate(huge, 100 * 1024 * 1024 + 1)
   await page.getByLabel('File', { exact: true }).setInputFiles(huge)
   await upload.click()
-  await expect(page.getByRole('alert')).toHaveText('The file is larger than the upload limit of 100 MB')
+  await expect(page.getByRole('alert')).toHaveText('huge.txt: The file is larger than the upload limit of 100 MB')
 })

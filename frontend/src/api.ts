@@ -70,9 +70,10 @@ export async function uploadAsset(folder: string, file: File): Promise<Asset> {
   const form = new FormData()
   form.append('folder', folder)
   form.append('file', file)
-  const response = await fetch('/api/assets', { method: 'POST', body: form })
-  if (!response.ok) {
-    const problem = await response.json().catch(() => null)
+  // A lost connection rejects, so it gets the same message as a refusal without one.
+  const response = await fetch('/api/assets', { method: 'POST', body: form }).catch(() => null)
+  if (!response?.ok) {
+    const problem = await response?.json().catch(() => null)
     throw new Error(problem?.detail ?? 'Could not upload the file')
   }
   return response.json()

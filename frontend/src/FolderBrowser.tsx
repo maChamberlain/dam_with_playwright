@@ -2,8 +2,10 @@ import { useCallback, useEffect, useState, type SubmitEvent } from 'react'
 import AssetList from './AssetList.tsx'
 import DeleteButton from './DeleteButton.tsx'
 import MoveForm from './MoveForm.tsx'
-import { createFolder, deleteFolder, listFolders, moveFolder, uploadAsset, type Folder } from './api.ts'
+import UploadForm from './UploadForm.tsx'
+import { createFolder, deleteFolder, listFolders, moveFolder, type Folder } from './api.ts'
 import { parentOf } from './paths.ts'
+import { useFileDrop, useUploads } from './uploads.ts'
 
 type Listing = { path: string; folders?: Folder[]; failed?: boolean }
 
@@ -28,6 +30,10 @@ function FolderBrowser() {
   const reload = useCallback(() => setVersion((current) => current + 1), [])
   const current = listing.path === path ? listing : { path }
   const segments = path.split('/').filter(Boolean)
+  // Held here so that the report of an upload outlasts a look at another folder or a search.
+  const uploads = useUploads(reload)
+  // Search results are not a folder, so files dropped on them have nowhere to go.
+  useFileDrop(search === undefined ? (files) => uploads.upload(path, files) : undefined)
 
   if (search !== undefined) {
     return (
@@ -118,7 +124,12 @@ function FolderBrowser() {
 
       {/* Keyed by path so a typed name or error does not follow you to another folder. */}
       <NewFolderForm key={path} parent={path} onCreated={reload} />
-      <UploadForm key={`upload:${path}`} folder={path} onUploaded={reload} />
+      <UploadForm
+        key={`upload:${path}`}
+        results={uploads.results.filter((result) => result.folder === path)}
+        uploading={uploads.uploading}
+        onUpload={(files) => uploads.upload(path, files)}
+      />
       {/* Keyed by path so each folder opens at its first page. */}
       <AssetList key={`files:${path}`} folder={path} version={version} />
     </section>
@@ -185,46 +196,6 @@ function NewFolderForm({ parent, onCreated }: { parent: string; onCreated: () =>
       <button type="submit" disabled={saving}>
         Create folder
       </button>
-      {error && <p role="alert">{error}</p>}
-    </form>
-  )
-}
-
-function UploadForm({ folder, onUploaded }: { folder: string; onUploaded: () => void }) {
-  const [file, setFile] = useState<File>()
-  const [uploaded, setUploaded] = useState('')
-  const [error, setError] = useState('')
-  const [uploading, setUploading] = useState(false)
-
-  async function submit(event: SubmitEvent<HTMLFormElement>) {
-    event.preventDefault()
-    if (!file) return
-    const form = event.currentTarget
-    setUploading(true)
-    setUploaded('')
-    setError('')
-    try {
-      const asset = await uploadAsset(folder, file)
-      setUploaded(asset.name)
-      setFile(undefined)
-      form.reset()
-      onUploaded()
-    } catch (failure) {
-      setError((failure as Error).message)
-    } finally {
-      setUploading(false)
-    }
-  }
-
-  return (
-    <form onSubmit={submit}>
-      <label>
-        File <input type="file" onChange={(event) => setFile(event.target.files?.[0])} />
-      </label>{' '}
-      <button type="submit" disabled={!file || uploading}>
-        {uploading ? 'Uploading…' : 'Upload'}
-      </button>
-      <p aria-live="polite">{uploaded && `Uploaded ${uploaded}`}</p>
       {error && <p role="alert">{error}</p>}
     </form>
   )

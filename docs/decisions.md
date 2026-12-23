@@ -61,3 +61,9 @@
 - Search matches part of a name, title or tag, not the description. % and _ are ordinary text.
 - Search results reuse the file table, so details, move and delete work from them. A file edited so
   that it no longer matches leaves the results and its details close.
+- Several files are uploaded one request at a time through the existing endpoint, so the backend
+  did not change and one failure does not stop the rest. After a failure only the failed files
+  stay chosen.
+- Files can be dropped anywhere on the page and go into the open folder. On search results they
+  are ignored, but the browser is still stopped from opening them.
+- The upload report is kept with its folder, so it survives opening another folder or searching.

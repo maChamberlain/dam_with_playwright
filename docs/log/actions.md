@@ -18,3 +18,4 @@
 - 2026-12-23: Committed slice 6, wrote plan 003. Slice 7 done: download and full size view; backend, UI, build, lint and e2e pass.
 - 2026-12-23: Slice 8 done: rename and move files and folders; backend, UI, build, lint and e2e pass.
 - 2026-12-23: Committed slice 8. Slice 9 done: search all folders by name, title or tag in API and UI; backend, UI, build, lint and e2e pass.
+- 2026-12-23: Committed slice 9. Slice 10 done: upload several files by picking or dropping them; UI tests, build, lint and e2e pass. No backend change.

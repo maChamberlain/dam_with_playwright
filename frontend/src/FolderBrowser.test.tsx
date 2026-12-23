@@ -620,3 +620,108 @@ test('says when the search fails', async () => {
 
   expect(await screen.findByRole('alert')).toHaveTextContent('Cannot load files')
 })
+
+/** Accepts uploads under their own names, except the names listed, which are already taken. */
+// Uploads from jsdom all arrive named "blob", so each test file holds its name as its content.
+function acceptNamedUploads(...taken: string[]) {
+  server.use(
+    http.post('*/api/assets', async ({ request }) => {
+      const form = await request.text()
+      const folder = /name="folder"\r\n\r\n(.*)\r\n/.exec(form)![1]
+      const name = /Content-Type: image\/png\r\n\r\n(.*)\r\n/.exec(form)![1]
+      if (taken.includes(name)) {
+        return HttpResponse.json({ detail: 'A file with that name already exists' }, { status: 409 })
+      }
+      uploadedTo.push(folder)
+      files[folder] = [...(files[folder] ?? []), name]
+      return HttpResponse.json({ name }, { status: 201 })
+    }),
+  )
+}
+
+const pictures = (...names: string[]) => names.map((name) => new File([name], name, { type: 'image/png' }))
+
+test('uploads every chosen file, and says which ones failed and why', async () => {
+  acceptNamedUploads('b.png')
+  render(<FolderBrowser />)
+  expect(screen.getByLabelText('File')).toHaveAttribute('multiple')
+
+  fireEvent.change(screen.getByLabelText('File'), { target: { files: pictures('a.png', 'b.png', 'c.png') } })
+  fireEvent.click(uploadButton())
+
+  expect(await screen.findByText('Uploaded c.png')).toBeInTheDocument()
+  expect(screen.getByText('Uploaded a.png')).toBeInTheDocument()
+  expect(screen.getByRole('alert')).toHaveTextContent('b.png: A file with that name already exists')
+  expect(await screen.findByRole('cell', { name: 'c.png' })).toBeInTheDocument()
+})
+
+test('uploads only the failed files when trying again', async () => {
+  acceptNamedUploads('b.png')
+  render(<FolderBrowser />)
+  fireEvent.change(screen.getByLabelText('File'), { target: { files: pictures('a.png', 'b.png') } })
+  fireEvent.click(uploadButton())
+  await screen.findByRole('alert')
+  acceptNamedUploads()
+  uploadedTo = []
+
+  fireEvent.click(await screen.findByRole('button', { name: 'Upload' }))
+
+  expect(await screen.findByText('Uploaded b.png')).toBeInTheDocument()
+  expect(uploadedTo).toEqual(['/'])
+  expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+})
+
+const dragged = (...names: string[]) => ({ dataTransfer: { types: ['Files'], files: pictures(...names) } })
+
+test('uploads files dropped anywhere on the page into the open folder', async () => {
+  acceptNamedUploads()
+  render(<FolderBrowser />)
+  fireEvent.click(await screen.findByRole('button', { name: 'Marketing' }))
+
+  // Both are cancelled, or the browser would open the file instead of uploading it.
+  expect(fireEvent.dragOver(document.body, dragged('a.png'))).toBe(false)
+  expect(fireEvent.drop(document.body, dragged('a.png', 'b.png'))).toBe(false)
+
+  expect(await screen.findByText('Uploaded b.png')).toBeInTheDocument()
+  expect(uploadedTo).toEqual(['/Marketing', '/Marketing'])
+})
+
+test('leaves dragged text alone', () => {
+  render(<FolderBrowser />)
+
+  expect(fireEvent.drop(document.body, { dataTransfer: { types: ['text/plain'], files: [] } })).toBe(true)
+})
+
+test('ignores files dropped on search results, and keeps the page', async () => {
+  acceptNamedUploads()
+  acceptSearches()
+  render(<FolderBrowser />)
+  search('nothing')
+
+  expect(fireEvent.drop(document.body, dragged('a.png'))).toBe(false)
+
+  expect(await screen.findByText('No files match')).toBeInTheDocument()
+  expect(uploadedTo).toEqual([])
+})
+
+test('reports a lost connection against the file', async () => {
+  server.use(http.post('*/api/assets', () => HttpResponse.error()))
+  render(<FolderBrowser />)
+
+  fireEvent.drop(document.body, dragged('a.png'))
+
+  expect(await screen.findByRole('alert')).toHaveTextContent('a.png: Could not upload the file')
+})
+
+test('keeps the results of an upload with the folder it went into', async () => {
+  acceptNamedUploads('a.png')
+  render(<FolderBrowser />)
+  fireEvent.drop(document.body, dragged('a.png'))
+  await screen.findByRole('alert')
+
+  fireEvent.click(await screen.findByRole('button', { name: 'Marketing' }))
+  expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+
+  fireEvent.click(screen.getByRole('button', { name: 'All assets' }))
+  expect(screen.getByRole('alert')).toHaveTextContent('a.png')
+})
