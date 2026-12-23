@@ -6,6 +6,7 @@ import javax.jcr.RepositoryException;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
@@ -35,6 +36,12 @@ class AssetController {
 	@GetMapping(path = "/thumbnail", produces = MediaType.IMAGE_PNG_VALUE)
 	byte[] thumbnail(@RequestParam String path) throws RepositoryException, IOException {
 		return assets.thumbnail(path);
+	}
+
+	@DeleteMapping
+	@ResponseStatus(HttpStatus.NO_CONTENT)
+	void delete(@RequestParam String path) throws RepositoryException {
+		assets.delete(path);
 	}
 
 	/** Replaces all of a file's metadata. */

@@ -1,7 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/react'
 import { http, HttpResponse } from 'msw'
 import { setupServer } from 'msw/node'
-import { afterAll, afterEach, beforeAll, beforeEach, expect, test } from 'vitest'
+import { afterAll, afterEach, beforeAll, beforeEach, expect, test, vi } from 'vitest'
 import FolderBrowser from './FolderBrowser.tsx'
 
 type Folder = { name: string; path: string }
@@ -60,7 +60,10 @@ beforeEach(() => {
     '/Marketing': [{ name: '2026', path: '/Marketing/2026' }],
   }
 })
-afterEach(() => server.resetHandlers())
+afterEach(() => {
+  server.resetHandlers()
+  vi.restoreAllMocks()
+})
 afterAll(() => server.close())
 
 function createFolder(name: string) {
@@ -318,4 +321,94 @@ test('shows why details could not be saved and keeps what was typed', async () =
 
   expect(await screen.findByRole('alert')).toHaveTextContent('The title can be at most 200 characters')
   expect(screen.getByLabelText('Title')).toHaveValue('Too long')
+})
+
+/** Answers the confirmation dialog, and returns it to check what was asked. */
+const answerConfirm = (answer: boolean) => vi.spyOn(window, 'confirm').mockReturnValue(answer)
+
+function acceptDeletes() {
+  const deleted: string[] = []
+  server.use(
+    http.delete('*/api/assets', ({ request }) => {
+      const path = new URL(request.url).searchParams.get('path')!
+      deleted.push(path)
+      files['/'] = files['/'].filter((name) => `/${name}` !== path)
+      return new HttpResponse(null, { status: 204 })
+    }),
+    http.delete('*/api/folders', ({ request }) => {
+      const params = new URL(request.url).searchParams
+      deleted.push(`${params.get('path')} recursive=${params.get('recursive')}`)
+      folders['/'] = []
+      return new HttpResponse(null, { status: 204 })
+    }),
+  )
+  return deleted
+}
+
+test('deletes a file after asking', async () => {
+  files = { '/': ['old.png'] }
+  const deleted = acceptDeletes()
+  const confirm = answerConfirm(true)
+  render(<FolderBrowser />)
+  fireEvent.click(await screen.findByRole('button', { name: 'old.png' }))
+
+  fireEvent.click(screen.getByRole('button', { name: 'Delete file' }))
+
+  expect(await screen.findByText('No files yet')).toBeInTheDocument()
+  expect(confirm).toHaveBeenCalledWith('Delete "old.png"? This cannot be undone.')
+  expect(deleted).toEqual(['/old.png'])
+})
+
+test('goes back a page after deleting the only file on the last one', async () => {
+  files = { '/': numbered(21) }
+  acceptDeletes()
+  answerConfirm(true)
+  render(<FolderBrowser />)
+  fireEvent.click(await screen.findByRole('button', { name: 'Next page' }))
+  fireEvent.click(await screen.findByRole('button', { name: 'photo-21.png' }))
+
+  fireEvent.click(screen.getByRole('button', { name: 'Delete file' }))
+
+  expect(await screen.findByRole('button', { name: 'photo-20.png' })).toBeInTheDocument()
+})
+
+test('deletes the open folder after asking, and goes to its parent', async () => {
+  const deleted = acceptDeletes()
+  const confirm = answerConfirm(true)
+  render(<FolderBrowser />)
+  await screen.findByRole('button', { name: 'Marketing' })
+  expect(screen.queryByRole('button', { name: 'Delete folder' })).not.toBeInTheDocument()
+  fireEvent.click(screen.getByRole('button', { name: 'Marketing' }))
+
+  fireEvent.click(await screen.findByRole('button', { name: 'Delete folder' }))
+
+  expect(await screen.findByText('No folders yet')).toBeInTheDocument()
+  expect(confirm).toHaveBeenCalledWith(
+    'Delete the folder "Marketing" and everything in it? This cannot be undone.',
+  )
+  expect(deleted).toEqual(['/Marketing recursive=true'])
+})
+
+test('deletes nothing when the answer is no', async () => {
+  files = { '/': ['keep.png'] }
+  const deleted = acceptDeletes()
+  answerConfirm(false)
+  render(<FolderBrowser />)
+  fireEvent.click(await screen.findByRole('button', { name: 'keep.png' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Delete file' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Marketing' }))
+  fireEvent.click(await screen.findByRole('button', { name: 'Delete folder' }))
+
+  expect(deleted).toEqual([])
+})
+
+test('shows when something could not be deleted', async () => {
+  server.use(http.delete('*/api/folders', () => HttpResponse.error()))
+  answerConfirm(true)
+  render(<FolderBrowser />)
+  fireEvent.click(await screen.findByRole('button', { name: 'Marketing' }))
+
+  fireEvent.click(await screen.findByRole('button', { name: 'Delete folder' }))
+
+  expect(await screen.findByRole('alert')).toHaveTextContent('Could not delete the folder')
 })

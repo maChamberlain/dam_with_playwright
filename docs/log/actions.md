@@ -14,3 +14,4 @@
 - 2026-12-23: Committed slice 4. Slice 5 done: view and edit metadata in API and UI; backend, UI, build, lint and e2e pass. Slice 3 not pushed: no git remote.
 - 2026-12-23: Added origin (github.com/maChamberlain/dam_with_playwright) and pushed main, slice-2-upload and slice-3-list-assets.
 - 2026-12-23: Committed slice 5, pushed slice-4-thumbnails and slice-5-metadata, fast-forwarded main to slice 5 and pushed it.
+- 2026-12-23: Slice 6 done: delete files and folders in API and UI; backend, UI, build, lint and e2e pass.

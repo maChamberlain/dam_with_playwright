@@ -41,3 +41,8 @@
   not detected, the last one wins.
 - Limits: title 200, description 2000, 20 tags of 50 characters. Tags cannot contain commas, and
   duplicates differing only in case are dropped.
+- Delete is permanent: there is no trash or versioning yet, so the UI always asks first.
+- A folder with contents is only deleted when the request says recursive=true (else 409), and the
+  asset root never.
+- Deleting does not reclaim disk space: binaries stay in the file data store until a garbage
+  collection, which is not set up.

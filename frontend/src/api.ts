@@ -59,6 +59,25 @@ export async function uploadAsset(folder: string, file: File): Promise<Asset> {
   return response.json()
 }
 
+async function remove(url: string, fallback: string) {
+  // A lost connection rejects, so it gets the same message as a refusal without one.
+  const response = await fetch(url, { method: 'DELETE' }).catch(() => null)
+  if (!response?.ok) {
+    const problem = await response?.json().catch(() => null)
+    throw new Error(problem?.detail ?? fallback)
+  }
+}
+
+export function deleteAsset(path: string) {
+  return remove(`/api/assets?${new URLSearchParams({ path })}`, 'Could not delete the file')
+}
+
+/** Deletes a folder and everything in it. */
+export function deleteFolder(path: string) {
+  const query = new URLSearchParams({ path, recursive: 'true' })
+  return remove(`/api/folders?${query}`, 'Could not delete the folder')
+}
+
 export async function createFolder(parent: string, name: string): Promise<void> {
   const response = await fetch('/api/folders', {
     method: 'POST',

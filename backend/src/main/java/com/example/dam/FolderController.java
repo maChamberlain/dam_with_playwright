@@ -5,6 +5,7 @@ import java.util.List;
 import javax.jcr.RepositoryException;
 
 import org.springframework.http.HttpStatus;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -29,6 +30,13 @@ class FolderController {
 	@GetMapping
 	List<Folder> list(@RequestParam(required = false) String parent) throws RepositoryException {
 		return folders.list(parent == null ? "/" : parent);
+	}
+
+	@DeleteMapping
+	@ResponseStatus(HttpStatus.NO_CONTENT)
+	void delete(@RequestParam String path, @RequestParam(defaultValue = "false") boolean recursive)
+			throws RepositoryException {
+		folders.delete(path, recursive);
 	}
 
 	@PostMapping

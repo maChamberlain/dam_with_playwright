@@ -18,7 +18,11 @@ function AssetList({ folder, version }: { folder: string; version: number }) {
   useEffect(() => {
     const controller = new AbortController()
     listAssets(folder, offset, PAGE_SIZE, controller.signal)
-      .then((page) => setListing({ offset, page }))
+      .then((page) => {
+        // Deleting can empty the last page, so step back to the one before it.
+        if (page.items.length === 0 && offset > 0) setOffset(Math.max(0, offset - PAGE_SIZE))
+        else setListing({ offset, page })
+      })
       .catch(() => {
         if (!controller.signal.aborted) setListing({ offset, failed: true })
       })
@@ -97,6 +101,10 @@ function AssetList({ folder, version }: { folder: string; version: number }) {
           key={open.path}
           asset={open}
           onSaved={showSaved}
+          onDeleted={() => {
+            setSelected(undefined)
+            setCheck((current) => current + 1)
+          }}
           onClose={() => setSelected(undefined)}
         />
       )}

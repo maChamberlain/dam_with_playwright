@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState, type SubmitEvent } from 'react'
 import AssetList from './AssetList.tsx'
-import { createFolder, listFolders, uploadAsset, type Folder } from './api.ts'
+import DeleteButton from './DeleteButton.tsx'
+import { createFolder, deleteFolder, listFolders, uploadAsset, type Folder } from './api.ts'
 
 type Listing = { path: string; folders?: Folder[]; failed?: boolean }
 
@@ -40,6 +41,21 @@ function FolderBrowser() {
           </button>
         ))}
       </nav>
+
+      {segments.length > 0 && (
+        <DeleteButton
+          key={`delete:${path}`}
+          label="Delete folder"
+          question={`Delete the folder "${segments.at(-1)}" and everything in it? This cannot be undone.`}
+          onDelete={async () => {
+            await deleteFolder(path)
+            const parent = `/${segments.slice(0, -1).join('/')}`
+            // Stay put if the user has already moved somewhere else.
+            setPath((current) => (current === path ? parent : current))
+            reload()
+          }}
+        />
+      )}
 
       {current.failed ? (
         <p role="alert">Cannot load folders</p>

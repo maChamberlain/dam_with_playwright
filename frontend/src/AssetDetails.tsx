@@ -1,10 +1,16 @@
 import { useState, type SubmitEvent } from 'react'
-import { saveMetadata, type Asset } from './api.ts'
+import { deleteAsset, saveMetadata, type Asset } from './api.ts'
+import DeleteButton from './DeleteButton.tsx'
 
-type Props = { asset: Asset; onSaved: (updated: Asset) => void; onClose: () => void }
+type Props = {
+  asset: Asset
+  onSaved: (updated: Asset) => void
+  onDeleted: () => void
+  onClose: () => void
+}
 
-/** Shows and edits one file's title, description and tags. */
-function AssetDetails({ asset, onSaved, onClose }: Props) {
+/** Shows and edits one file's title, description and tags, and can delete the file. */
+function AssetDetails({ asset, onSaved, onDeleted, onClose }: Props) {
   // Kept here, so reloading the list does not overwrite what is being typed.
   const [title, setTitle] = useState(asset.title)
   const [description, setDescription] = useState(asset.description)
@@ -71,6 +77,16 @@ function AssetDetails({ asset, onSaved, onClose }: Props) {
       </button>
       <p aria-live="polite">{saved && 'Saved'}</p>
       {error && <p role="alert">{error}</p>}
+      <p>
+        <DeleteButton
+          label="Delete file"
+          question={`Delete "${asset.name}"? This cannot be undone.`}
+          onDelete={async () => {
+            await deleteAsset(asset.path)
+            onDeleted()
+          }}
+        />
+      </p>
     </form>
   )
 }

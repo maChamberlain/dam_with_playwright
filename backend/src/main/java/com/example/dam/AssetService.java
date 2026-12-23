@@ -49,6 +49,15 @@ class AssetService {
 		}));
 	}
 
+	void delete(String path) throws RepositoryException {
+		content.inSession(session -> content.change(session, current -> {
+			Node file = DamContent.file(current, path);
+			thumbnails.remove(file.getNode("jcr:content"));
+			file.remove();
+			return null;
+		}));
+	}
+
 	/** A page of a folder's files in name order. */
 	AssetPage list(String folder, int offset, int limit) throws RepositoryException {
 		if (offset < 0 || limit < 1 || limit > MAX_PAGE_SIZE) {

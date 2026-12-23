@@ -15,8 +15,40 @@ class FolderService {
 
 	private final DamContent content;
 
-	FolderService(DamContent content) {
+	private final ThumbnailService thumbnails;
+
+	FolderService(DamContent content, ThumbnailService thumbnails) {
 		this.content = content;
+		this.thumbnails = thumbnails;
+	}
+
+	/** Removes a folder. Anything in it goes too, but only if that was asked for. */
+	void delete(String path, boolean recursive) throws RepositoryException {
+		if ("/".equals(path)) {
+			throw DamException.invalid("The top folder cannot be deleted");
+		}
+		content.inSession(session -> content.change(session, current -> {
+			Node folder = DamContent.folder(current, path);
+			if (!recursive && folder.getNodes().hasNext()) {
+				throw DamException.notEmpty();
+			}
+			removeThumbnails(folder);
+			folder.remove();
+			return null;
+		}));
+	}
+
+	private void removeThumbnails(Node folder) throws RepositoryException {
+		NodeIterator children = folder.getNodes();
+		while (children.hasNext()) {
+			Node child = children.nextNode();
+			if (child.isNodeType("nt:file")) {
+				thumbnails.remove(child.getNode("jcr:content"));
+			}
+			else if (child.isNodeType("nt:folder")) {
+				removeThumbnails(child);
+			}
+		}
 	}
 
 	Folder create(String parent, String name) throws RepositoryException {

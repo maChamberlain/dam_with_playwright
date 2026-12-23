@@ -90,6 +90,14 @@ class ThumbnailService {
 		return session.nodeExists(path) ? session.getNode(path).getProperty("status").getString() : "none";
 	}
 
+	/** Forgets a file's thumbnail. The caller saves, together with removing the file. */
+	void remove(Node resource) throws RepositoryException {
+		String path = pathFor(resource.getIdentifier());
+		if (resource.getSession().nodeExists(path)) {
+			resource.getSession().getNode(path).remove();
+		}
+	}
+
 	/** The PNG thumbnail of the file whose content node is given. */
 	byte[] read(Node resource) throws RepositoryException, IOException {
 		if (!"ready".equals(status(resource))) {
@@ -118,6 +126,10 @@ class ThumbnailService {
 
 	private void generate(String contentId) throws RepositoryException {
 		content.inSession(session -> {
+			// The file may have been deleted while it waited its turn.
+			if (!session.nodeExists(pathFor(contentId))) {
+				return null;
+			}
 			Node thumbnail = session.getNode(pathFor(contentId));
 			try (InputStream stream = session.getNodeByIdentifier(contentId).getProperty("jcr:data").getBinary()
 					.getStream()) {
