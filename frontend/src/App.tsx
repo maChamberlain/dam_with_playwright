@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import FolderBrowser from './FolderBrowser.tsx'
 
 function App() {
   const [message, setMessage] = useState('Connecting…')
@@ -17,6 +18,7 @@ function App() {
     <main>
       <h1>Digital Assets</h1>
       <p role="status">{message}</p>
+      <FolderBrowser />
     </main>
   )
 }

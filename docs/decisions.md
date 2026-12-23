@@ -11,3 +11,4 @@
   releases would download more to C:. To upgrade, set PLAYWRIGHT_BROWSERS_PATH on F:.
 - Oak uses its in-memory store for now, so content is lost on restart.
   Pick a persistent store before real use.
+- Folder creation is synchronized: Oak merges identical concurrent adds, so duplicates would report success. Revisit before running more than one server.
