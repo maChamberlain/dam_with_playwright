@@ -1,0 +1,18 @@
+import { render, screen } from '@testing-library/react'
+import { http, HttpResponse } from 'msw'
+import { setupServer } from 'msw/node'
+import { afterAll, beforeAll, expect, test } from 'vitest'
+import App from './App.tsx'
+
+const server = setupServer(
+  http.get('*/api/status', () => HttpResponse.json({ repository: 'Test Repository' })),
+)
+beforeAll(() => server.listen({ onUnhandledFrame: 'error' }))
+afterAll(() => server.close())
+
+test('shows the title and the connected repository', async () => {
+  render(<App />)
+
+  expect(screen.getByRole('heading', { name: 'Digital Assets' })).toBeInTheDocument()
+  expect(await screen.findByText('Connected to Test Repository')).toBeInTheDocument()
+})

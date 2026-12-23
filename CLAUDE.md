@@ -15,4 +15,6 @@ Follow docs/rules/project-rules.md.
 
 ## Commands
 - Quiet run: `bash scripts/run-quiet.sh <name> <command...>`
-- Test commands per module: add here when each module is scaffolded.
+- Backend: `cd backend && bash ../scripts/run-quiet.sh backend ./mvnw -B -q test`
+- Frontend: `cd frontend && bash ../scripts/run-quiet.sh frontend npm test` (also `npm run build`, `npm run lint`)
+- E2E: `cd e2e && bash ../scripts/run-quiet.sh e2e npm test` (starts both servers; ports 8080 and 5173 must be free)

@@ -1,0 +1,24 @@
+import { useEffect, useState } from 'react'
+
+function App() {
+  const [message, setMessage] = useState('Connecting…')
+
+  useEffect(() => {
+    fetch('/api/status')
+      .then((response) => {
+        if (!response.ok) throw new Error(`HTTP ${response.status}`)
+        return response.json()
+      })
+      .then((status: { repository: string }) => setMessage(`Connected to ${status.repository}`))
+      .catch(() => setMessage('Cannot reach the server'))
+  }, [])
+
+  return (
+    <main>
+      <h1>Digital Assets</h1>
+      <p role="status">{message}</p>
+    </main>
+  )
+}
+
+export default App
