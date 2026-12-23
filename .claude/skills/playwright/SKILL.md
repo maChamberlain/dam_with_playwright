@@ -14,6 +14,8 @@ description: Use when writing, running or debugging end-to-end tests, or checkin
 ## Write specs
 - Locators: getByRole and getByLabel first.
 - Web-first assertions (expect(...).toBeVisible()); no waitForTimeout.
+- Folder names appear as buttons, so use `exact: true` for a button name a folder name could contain.
+- setInputFiles takes at most 50 MB from memory; write larger files to testInfo.outputPath and pass the path.
 - Each test creates its own data through the API and cleans it up.
 
 ## Run

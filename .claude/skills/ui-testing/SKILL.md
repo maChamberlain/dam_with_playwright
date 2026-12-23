@@ -7,3 +7,5 @@ description: Use when writing React components or their tests in frontend/.
 - Test what the user sees and does, not component state.
 - Mock HTTP at the network boundary (MSW), matching the backend's JSON contract.
 - Cover loading, empty, error and processing states.
+- In MSW handlers, read uploads with request.text(), as FolderBrowser.test.tsx does.
+- Keep jsdom on 30.1 until Vitest can read files under jsdom 31.

@@ -8,3 +8,4 @@
 - 2026-12-23: Slice 1 done. Folder create/list in API and UI, with validation; backend, UI and e2e tests pass.
 - 2026-12-23: Added e2e folder rule tests; confirmed the escape and race tests fail without their fixes.
 - 2026-12-23: Slice 2 done. File upload in API and UI, persistent Oak storage, 100 MB limit; backend, UI and e2e tests pass.
+- 2026-12-23: Added slice 2 lessons to three skills; run-quiet now shows failure lines first.

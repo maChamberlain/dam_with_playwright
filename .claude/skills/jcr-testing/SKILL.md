@@ -10,3 +10,5 @@ description: Use when writing backend code or tests that touch JCR or Oak (nodes
 - Controllers: test with MockMvc; assert on the JSON contract, not node structure.
 - Async work (thumbnails): wait on a condition, never a fixed sleep.
 - Check Oak APIs against the version in pom.xml before using them.
+- Add asset-tree nodes through DamContent.addChild: it locks, refreshes the session and rejects duplicate names.
+- Tests run in memory (src/test/resources/config/). Only restart tests use a temp directory (see PersistenceTest).
