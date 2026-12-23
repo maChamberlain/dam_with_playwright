@@ -1,16 +1,18 @@
 import { useState, type SubmitEvent } from 'react'
-import { contentUrl, deleteAsset, saveMetadata, type Asset } from './api.ts'
+import { contentUrl, deleteAsset, moveAsset, saveMetadata, type Asset } from './api.ts'
 import DeleteButton from './DeleteButton.tsx'
+import MoveForm from './MoveForm.tsx'
 
 type Props = {
   asset: Asset
   onSaved: (updated: Asset) => void
   onDeleted: () => void
+  onMoved: (moved: Asset) => void
   onClose: () => void
 }
 
-/** Shows and edits one file's title, description and tags, and can delete the file. */
-function AssetDetails({ asset, onSaved, onDeleted, onClose }: Props) {
+/** Shows and edits one file's title, description and tags, and can move or delete the file. */
+function AssetDetails({ asset, onSaved, onDeleted, onMoved, onClose }: Props) {
   // Kept here, so reloading the list does not overwrite what is being typed.
   const [title, setTitle] = useState(asset.title)
   const [description, setDescription] = useState(asset.description)
@@ -51,57 +53,66 @@ function AssetDetails({ asset, onSaved, onDeleted, onClose }: Props) {
   }
 
   return (
-    <form aria-label={`Details of ${asset.name}`} onSubmit={submit}>
-      <h2>{asset.name}</h2>
-      <p>
-        <a href={contentUrl(asset.path)} download>
-          Download
-        </a>
-        {/* Only images that could be read get a thumbnail, so these can be shown. */}
-        {asset.thumbnail === 'ready' && (
-          <>
-            {' '}
-            <a href={contentUrl(asset.path, true)} target="_blank" rel="noreferrer">
-              Open full size
-            </a>
-          </>
-        )}
-      </p>
-      <p>
-        <label>
-          Title <input value={title} maxLength={200} onChange={edit(setTitle)} />
-        </label>
-      </p>
-      <p>
-        <label>
-          Description <textarea value={description} maxLength={2000} onChange={edit(setDescription)} />
-        </label>
-      </p>
-      <p>
-        <label>
-          Tags <input value={tags} onChange={edit(setTags)} aria-describedby="tags-help" />
-        </label>{' '}
-        <small id="tags-help">Separate tags with commas</small>
-      </p>
-      <button type="submit" disabled={saving}>
-        Save
-      </button>{' '}
-      <button type="button" onClick={onClose}>
-        Close
-      </button>
-      <p aria-live="polite">{saved && 'Saved'}</p>
-      {error && <p role="alert">{error}</p>}
-      <p>
-        <DeleteButton
-          label="Delete file"
-          question={`Delete "${asset.name}"? This cannot be undone.`}
-          onDelete={async () => {
-            await deleteAsset(asset.path)
-            onDeleted()
-          }}
-        />
-      </p>
-    </form>
+    <>
+      <form aria-label={`Details of ${asset.name}`} onSubmit={submit}>
+        <h2>{asset.name}</h2>
+        <p>
+          <a href={contentUrl(asset.path)} download>
+            Download
+          </a>
+          {/* Only images that could be read get a thumbnail, so these can be shown. */}
+          {asset.thumbnail === 'ready' && (
+            <>
+              {' '}
+              <a href={contentUrl(asset.path, true)} target="_blank" rel="noreferrer">
+                Open full size
+              </a>
+            </>
+          )}
+        </p>
+        <p>
+          <label>
+            Title <input value={title} maxLength={200} onChange={edit(setTitle)} />
+          </label>
+        </p>
+        <p>
+          <label>
+            Description <textarea value={description} maxLength={2000} onChange={edit(setDescription)} />
+          </label>
+        </p>
+        <p>
+          <label>
+            Tags <input value={tags} onChange={edit(setTags)} aria-describedby="tags-help" />
+          </label>{' '}
+          <small id="tags-help">Separate tags with commas</small>
+        </p>
+        <button type="submit" disabled={saving}>
+          Save
+        </button>{' '}
+        <button type="button" onClick={onClose}>
+          Close
+        </button>
+        <p aria-live="polite">{saved && 'Saved'}</p>
+        {error && <p role="alert">{error}</p>}
+        <p>
+          <DeleteButton
+            label="Delete file"
+            question={`Delete "${asset.name}"? This cannot be undone.`}
+            onDelete={async () => {
+              await deleteAsset(asset.path)
+              onDeleted()
+            }}
+          />
+        </p>
+      </form>
+      <MoveForm
+        path={asset.path}
+        nameLabel="File name"
+        folderLabel="In folder"
+        button="Rename or move file"
+        onMove={async (destination) => onMoved(await moveAsset(asset.path, destination))}
+      />
+    </>
   )
 }
 

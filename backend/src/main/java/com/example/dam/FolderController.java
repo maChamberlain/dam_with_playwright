@@ -39,6 +39,12 @@ class FolderController {
 		folders.delete(path, recursive);
 	}
 
+	/** Renames a folder, moves it, or both. */
+	@PostMapping("/move")
+	Folder move(@RequestParam String path, @RequestBody Destination destination) throws RepositoryException {
+		return folders.move(path, destination);
+	}
+
 	@PostMapping
 	@ResponseStatus(HttpStatus.CREATED)
 	Folder create(@RequestBody NewFolder request) throws RepositoryException {

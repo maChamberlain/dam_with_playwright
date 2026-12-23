@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import AssetDetails from './AssetDetails.tsx'
 import { listAssets, thumbnailUrl, type Asset, type AssetPage } from './api.ts'
+import { parentOf } from './paths.ts'
 
 const PAGE_SIZE = 20
 const RECHECK_MS = 1000
@@ -14,6 +15,7 @@ function AssetList({ folder, version }: { folder: string; version: number }) {
 
   const [check, setCheck] = useState(0)
   const [selected, setSelected] = useState<string>()
+  const [movedTo, setMovedTo] = useState('')
 
   useEffect(() => {
     const controller = new AbortController()
@@ -48,9 +50,33 @@ function AssetList({ folder, version }: { folder: string; version: number }) {
     setCheck((current) => current + 1)
   }
 
+  function showMoved(from: string, moved: Asset) {
+    const stayed = parentOf(moved.path) === folder
+    setMovedTo(stayed ? '' : moved.path)
+    // A renamed file is still here, so keep its details open under the new path.
+    setSelected(stayed ? moved.path : undefined)
+    if (stayed) {
+      setListing((current) => {
+        if (!current.page) return current
+        const items = current.page.items.map((asset) => (asset.path === from ? moved : asset))
+        return { ...current, page: { ...current.page, items } }
+      })
+    }
+    setCheck((current) => current + 1)
+  }
+
+  const notice = <p aria-live="polite">{movedTo && `Moved to ${movedTo}`}</p>
+
   if (failed) return <p role="alert">Cannot load files</p>
   if (!page) return <p>Loading files…</p>
-  if (page.total === 0) return <p>No files yet</p>
+  if (page.total === 0) {
+    return (
+      <>
+        <p>No files yet</p>
+        {notice}
+      </>
+    )
+  }
 
   const last = offset + page.items.length
   const open = page.items.find((asset) => asset.path === selected)
@@ -73,7 +99,13 @@ function AssetList({ folder, version }: { folder: string; version: number }) {
                 <Preview asset={asset} />
               </td>
               <td>
-                <button type="button" onClick={() => setSelected(asset.path)}>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMovedTo('')
+                    setSelected(asset.path)
+                  }}
+                >
                   {asset.name}
                 </button>
               </td>
@@ -96,6 +128,7 @@ function AssetList({ folder, version }: { folder: string; version: number }) {
           </button>
         </nav>
       )}
+      {notice}
       {open && (
         <AssetDetails
           key={open.path}
@@ -105,6 +138,7 @@ function AssetList({ folder, version }: { folder: string; version: number }) {
             setSelected(undefined)
             setCheck((current) => current + 1)
           }}
+          onMoved={(moved) => showMoved(open.path, moved)}
           onClose={() => setSelected(undefined)}
         />
       )}

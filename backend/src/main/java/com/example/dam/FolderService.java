@@ -38,6 +38,15 @@ class FolderService {
 		}));
 	}
 
+	/** Renames a folder, moves it, or both. Its contents go with it. */
+	Folder move(String path, Destination destination) throws RepositoryException {
+		if ("/".equals(path)) {
+			throw DamException.invalid("The top folder cannot be moved");
+		}
+		return content.inSession(session -> content.change(session,
+				current -> toFolder(DamContent.move(DamContent.folder(current, path), destination))));
+	}
+
 	private void removeThumbnails(Node folder) throws RepositoryException {
 		NodeIterator children = folder.getNodes();
 		while (children.hasNext()) {

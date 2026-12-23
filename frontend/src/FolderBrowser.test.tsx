@@ -432,3 +432,105 @@ test('offers to open an image at full size in a new tab', async () => {
   expect(link).toHaveAttribute('href', '/api/assets/content?path=%2Fphoto+one.png&view=true')
   expect(link).toHaveAttribute('target', '_blank')
 })
+
+/** Stands in for the server's two move endpoints, and records what was asked. */
+function acceptMoves() {
+  const moved: unknown[] = []
+  const join = (folder: string, name: string) => `${folder === '/' ? '' : folder}/${name}`
+  server.use(
+    http.post('*/api/assets/move', async ({ request }) => {
+      const path = new URL(request.url).searchParams.get('path')!
+      const to = (await request.json()) as { folder: string; name: string }
+      moved.push({ path, ...to })
+      files['/'] = files['/'].filter((name) => `/${name}` !== path)
+      files[to.folder] = [...(files[to.folder] ?? []), to.name]
+      return HttpResponse.json({
+        name: to.name,
+        path: join(to.folder, to.name),
+        mimeType: 'image/png',
+        size: 2048,
+        thumbnail: 'none',
+        title: '',
+        description: '',
+        tags: [],
+      })
+    }),
+    http.post('*/api/folders/move', async ({ request }) => {
+      const path = new URL(request.url).searchParams.get('path')!
+      const to = (await request.json()) as { folder: string; name: string }
+      moved.push({ path, ...to })
+      const folder = { name: to.name, path: join(to.folder, to.name) }
+      folders['/'] = folders['/'].filter((existing) => existing.path !== path)
+      folders[to.folder] = [...(folders[to.folder] ?? []), folder]
+      return HttpResponse.json(folder)
+    }),
+  )
+  return moved
+}
+
+async function openFile(name: string) {
+  render(<FolderBrowser />)
+  fireEvent.click(await screen.findByRole('button', { name }))
+}
+
+test('renames a file and keeps its details open', async () => {
+  files = { '/': ['old.png'] }
+  const moved = acceptMoves()
+  await openFile('old.png')
+  expect(screen.getByLabelText('File name')).toHaveValue('old.png')
+  expect(screen.getByLabelText('In folder')).toHaveValue('/')
+
+  type('File name', 'new.png')
+  fireEvent.click(screen.getByRole('button', { name: 'Rename or move file' }))
+
+  expect(await screen.findByRole('form', { name: 'Details of new.png' })).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'new.png' })).toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: 'old.png' })).not.toBeInTheDocument()
+  expect(moved).toEqual([{ path: '/old.png', folder: '/', name: 'new.png' }])
+})
+
+test('moves a file to another folder and says where it went', async () => {
+  files = { '/': ['old.png'] }
+  acceptMoves()
+  await openFile('old.png')
+
+  type('In folder', '/Marketing')
+  fireEvent.click(screen.getByRole('button', { name: 'Rename or move file' }))
+
+  expect(await screen.findByText('No files yet')).toBeInTheDocument()
+  expect(screen.getByText('Moved to /Marketing/old.png')).toBeInTheDocument()
+})
+
+test('shows why a file could not be moved and keeps what was typed', async () => {
+  files = { '/': ['old.png'] }
+  server.use(
+    http.post('*/api/assets/move', () =>
+      HttpResponse.json({ detail: 'A file with that name already exists' }, { status: 409 }),
+    ),
+  )
+  await openFile('old.png')
+
+  type('File name', 'taken.png')
+  fireEvent.click(screen.getByRole('button', { name: 'Rename or move file' }))
+
+  expect(await screen.findByRole('alert')).toHaveTextContent('A file with that name already exists')
+  expect(screen.getByLabelText('File name')).toHaveValue('taken.png')
+})
+
+test('renames or moves the open folder, and stays in it', async () => {
+  const moved = acceptMoves()
+  render(<FolderBrowser />)
+  await screen.findByRole('button', { name: 'Marketing' })
+  expect(screen.queryByLabelText('Folder name')).not.toBeInTheDocument()
+  fireEvent.click(screen.getByRole('button', { name: 'Marketing' }))
+  await screen.findByRole('button', { name: '2026' })
+  expect(screen.getByLabelText('Folder name')).toHaveValue('Marketing')
+  expect(screen.getByLabelText('Inside folder')).toHaveValue('/')
+
+  type('Folder name', 'Brand')
+  fireEvent.click(screen.getByRole('button', { name: 'Rename or move folder' }))
+
+  expect(await screen.findByRole('button', { name: 'Brand' })).toBeInTheDocument()
+  expect(screen.getByLabelText('Folder name')).toHaveValue('Brand')
+  expect(moved).toEqual([{ path: '/Marketing', folder: '/', name: 'Brand' }])
+})

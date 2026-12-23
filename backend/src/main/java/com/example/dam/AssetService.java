@@ -83,6 +83,13 @@ class AssetService {
 		}));
 	}
 
+	Asset move(String path, Destination destination) throws RepositoryException {
+		return content.inSession(session -> content.change(session, current -> {
+			Node file = DamContent.file(current, path);
+			return toAsset(DamContent.move(file, destination));
+		}));
+	}
+
 	void delete(String path) throws RepositoryException {
 		content.inSession(session -> content.change(session, current -> {
 			Node file = DamContent.file(current, path);

@@ -50,3 +50,8 @@
 - Downloads are sent as application/octet-stream attachments with nosniff. view=true shows a file
   in the browser only if its bytes are PNG, JPEG, GIF or BMP, whatever type was claimed. SVG is
   never shown, as it can carry scripts.
+- Rename and move are one operation: POST /api/assets/move or /api/folders/move?path= with the
+  destination folder and name. Moving something to where it already is does nothing.
+- Thumbnails need no work on a move: they are stored under the content node's identifier, which
+  stays the same.
+- The destination folder is typed as a path. A folder picker was left out to keep the slice small.

@@ -78,13 +78,17 @@ class DamContent {
 			throws RepositoryException {
 		session.refresh(false);
 		Node parent = folder(session, folder);
+		requireFree(parent, name);
+		Node child = factory.addTo(parent);
+		session.save();
+		return child;
+	}
+
+	private static void requireFree(Node parent, String name) throws RepositoryException {
 		if (parent.hasNode(name)) {
 			String kind = parent.getNode(name).isNodeType("nt:folder") ? "folder" : "file";
 			throw DamException.duplicate("A " + kind + " with that name already exists");
 		}
-		Node child = factory.addTo(parent);
-		session.save();
-		return child;
 	}
 
 	/**
@@ -96,6 +100,24 @@ class DamContent {
 		T result = work.run(session);
 		session.save();
 		return result;
+	}
+
+	/** Moves a file or folder. The caller saves, through {@link #change}. */
+	static Node move(Node node, Destination destination) throws RepositoryException {
+		String name = destination.name();
+		requireValidName(node.isNodeType("nt:folder") ? "folder" : "file", name);
+		Session session = node.getSession();
+		Node parent = folder(session, destination.folder());
+		if ((parent.getPath() + "/").startsWith(node.getPath() + "/")) {
+			throw DamException.invalid("A folder cannot be moved into itself");
+		}
+		String target = parent.getPath() + "/" + name;
+		if (target.equals(node.getPath())) {
+			return node;
+		}
+		requireFree(parent, name);
+		session.move(node.getPath(), target);
+		return session.getNode(target);
 	}
 
 	/** The file at a path relative to the asset root. */

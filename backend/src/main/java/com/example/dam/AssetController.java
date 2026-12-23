@@ -52,6 +52,12 @@ class AssetController {
 		assets.delete(path);
 	}
 
+	/** Renames a file, moves it, or both. */
+	@PostMapping("/move")
+	Asset move(@RequestParam String path, @RequestBody Destination destination) throws RepositoryException {
+		return assets.move(path, destination);
+	}
+
 	/** Replaces all of a file's metadata. */
 	@PutMapping("/metadata")
 	Asset describe(@RequestParam String path, @RequestBody Metadata metadata) throws RepositoryException {

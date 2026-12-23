@@ -84,6 +84,32 @@ export function deleteFolder(path: string) {
   return remove(`/api/folders?${query}`, 'Could not delete the folder')
 }
 
+/** Where to move something to: the folder, and the name it will have there. */
+export type Destination = { folder: string; name: string }
+
+async function move<T>(url: string, destination: Destination, fallback: string): Promise<T> {
+  const response = await fetch(url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(destination),
+  }).catch(() => null)
+  if (!response?.ok) {
+    const problem = await response?.json().catch(() => null)
+    throw new Error(problem?.detail ?? fallback)
+  }
+  return response.json()
+}
+
+export function moveAsset(path: string, destination: Destination) {
+  const url = `/api/assets/move?${new URLSearchParams({ path })}`
+  return move<Asset>(url, destination, 'Could not move the file')
+}
+
+export function moveFolder(path: string, destination: Destination) {
+  const url = `/api/folders/move?${new URLSearchParams({ path })}`
+  return move<Folder>(url, destination, 'Could not move the folder')
+}
+
 export async function createFolder(parent: string, name: string): Promise<void> {
   const response = await fetch('/api/folders', {
     method: 'POST',
