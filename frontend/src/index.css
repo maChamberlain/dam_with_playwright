@@ -1,5 +1,231 @@
+:root {
+  color-scheme: light dark;
+  --page: #f4f5f7;
+  --panel: #ffffff;
+  --text: #1c1e21;
+  --muted: #5c636e;
+  --line: #d5d9df;
+  --accent: #1a5fb4;
+  --error: #b3261e;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --page: #15171a;
+    --panel: #1f2226;
+    --text: #e6e8eb;
+    --muted: #a3aab4;
+    --line: #3a3f46;
+    --accent: #8ab8f5;
+    --error: #ffb4ab;
+  }
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
 body {
   margin: 0;
-  padding: 1.5rem;
+  background: var(--page);
+  color: var(--text);
   font-family: system-ui, sans-serif;
+  line-height: 1.4;
+  /* File and folder names can be long with nowhere to break. */
+  overflow-wrap: anywhere;
+}
+
+header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0 1rem;
+  padding: 0.75rem 1rem;
+  background: var(--panel);
+  border-bottom: 1px solid var(--line);
+}
+
+h1 {
+  margin: 0;
+  font-size: 1.4rem;
+}
+
+h2 {
+  font-size: 1.15rem;
+}
+
+header p {
+  margin: 0;
+  color: var(--muted);
+}
+
+main {
+  max-width: 80rem;
+  margin: 0 auto;
+  padding: 1rem;
+}
+
+/* One column when narrow; folders beside files when there is room. */
+.browser {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  gap: 1rem;
+}
+
+@media (min-width: 52rem) {
+  .browser {
+    grid-template-columns: minmax(0, 18rem) minmax(0, 1fr);
+  }
+
+  .browser > :not(.panel) {
+    grid-column: 1 / -1;
+  }
+}
+
+section[aria-label='Search'] > * + * {
+  margin-top: 1rem;
+}
+
+.panel {
+  min-width: 0;
+  padding: 1rem;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 0.5rem;
+}
+
+.panel > :first-child {
+  margin-top: 0;
+}
+
+nav {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.panel ul {
+  padding: 0;
+  list-style: none;
+}
+
+.panel li + li {
+  margin-top: 0.35rem;
+}
+
+form {
+  margin-block: 0.75rem;
+}
+
+/* A label and its box move to the next line together. */
+label {
+  display: inline-block;
+  max-width: 100%;
+}
+
+textarea {
+  vertical-align: top;
+}
+
+input,
+textarea,
+button {
+  max-width: 100%;
+  font: inherit;
+}
+
+input,
+textarea {
+  padding: 0.3rem 0.5rem;
+  background: var(--panel);
+  color: var(--text);
+  border: 1px solid var(--line);
+  border-radius: 0.3rem;
+}
+
+button {
+  padding: 0.3rem 0.7rem;
+  background: var(--page);
+  color: var(--text);
+  border: 1px solid var(--line);
+  border-radius: 0.3rem;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+button:hover:not(:disabled) {
+  border-color: var(--accent);
+}
+
+button:disabled {
+  color: var(--muted);
+  cursor: default;
+}
+
+a {
+  color: var(--accent);
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+caption {
+  text-align: left;
+  font-weight: 600;
+}
+
+th,
+td {
+  padding: 0.5rem;
+  text-align: left;
+  vertical-align: middle;
+  border-bottom: 1px solid var(--line);
+}
+
+/* Short headings and sizes are not broken in the middle. */
+th,
+td:last-child {
+  overflow-wrap: normal;
+  white-space: nowrap;
+}
+
+td img {
+  display: block;
+  width: 4rem;
+  height: auto;
+}
+
+[role='alert'] {
+  color: var(--error);
+}
+
+@media (max-width: 30rem) {
+  main,
+  .panel {
+    padding: 0.6rem;
+  }
+
+  table {
+    font-size: 0.8rem;
+  }
+
+  th,
+  td {
+    padding: 0.3rem 0.2rem;
+  }
+
+  td button {
+    padding: 0.2rem 0.35rem;
+  }
+
+  td img {
+    width: 2.5rem;
+  }
 }

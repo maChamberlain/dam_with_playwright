@@ -48,13 +48,15 @@ function FolderBrowser() {
           }}
           onClear={() => setSearch(undefined)}
         />
-        <AssetList key={`search:${search}`} search={search} version={version} />
+        <section aria-label="File list" className="panel">
+          <AssetList key={`search:${search}`} search={search} version={version} />
+        </section>
       </section>
     )
   }
 
   return (
-    <section aria-label="Folders">
+    <section aria-label="Folders" className="browser">
       {/* Keyed apart from the one above the results, so clearing a search empties the box. */}
       <SearchForm key="browse" onSearch={setSearch} />
 
@@ -73,65 +75,69 @@ function FolderBrowser() {
         ))}
       </nav>
 
-      {segments.length > 0 && (
-        <MoveForm
-          key={`move:${path}`}
-          path={path}
-          nameLabel="Folder name"
-          folderLabel="Inside folder"
-          button="Rename or move folder"
-          onMove={async (destination) => {
-            const moved = await moveFolder(path, destination)
-            // Stay put if the user has already moved somewhere else.
-            setPath((current) => (current === path ? moved.path : current))
-            reload()
-          }}
+      <section aria-label="Folder list" className="panel">
+        {current.failed ? (
+          <p role="alert">Cannot load folders</p>
+        ) : !current.folders ? (
+          <p>Loading folders…</p>
+        ) : current.folders.length === 0 ? (
+          <p>No folders yet</p>
+        ) : (
+          <ul>
+            {current.folders.map((folder) => (
+              <li key={folder.path}>
+                <button type="button" onClick={() => setPath(folder.path)}>
+                  {folder.name}
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+
+        {/* Keyed by path so a typed name or error does not follow you to another folder. */}
+        <NewFolderForm key={path} parent={path} onCreated={reload} />
+
+        {segments.length > 0 && (
+          <MoveForm
+            key={`move:${path}`}
+            path={path}
+            nameLabel="Folder name"
+            folderLabel="Inside folder"
+            button="Rename or move folder"
+            onMove={async (destination) => {
+              const moved = await moveFolder(path, destination)
+              // Stay put if the user has already moved somewhere else.
+              setPath((current) => (current === path ? moved.path : current))
+              reload()
+            }}
+          />
+        )}
+
+        {segments.length > 0 && (
+          <DeleteButton
+            key={`delete:${path}`}
+            label="Delete folder"
+            question={`Delete the folder "${segments.at(-1)}" and everything in it? This cannot be undone.`}
+            onDelete={async () => {
+              await deleteFolder(path)
+              const parent = parentOf(path)
+              // Stay put if the user has already moved somewhere else.
+              setPath((current) => (current === path ? parent : current))
+              reload()
+            }}
+          />
+        )}
+      </section>
+      <section aria-label="File list" className="panel">
+        <UploadForm
+          key={`upload:${path}`}
+          results={uploads.results.filter((result) => result.folder === path)}
+          uploading={uploads.uploading}
+          onUpload={(files) => uploads.upload(path, files)}
         />
-      )}
-
-      {segments.length > 0 && (
-        <DeleteButton
-          key={`delete:${path}`}
-          label="Delete folder"
-          question={`Delete the folder "${segments.at(-1)}" and everything in it? This cannot be undone.`}
-          onDelete={async () => {
-            await deleteFolder(path)
-            const parent = parentOf(path)
-            // Stay put if the user has already moved somewhere else.
-            setPath((current) => (current === path ? parent : current))
-            reload()
-          }}
-        />
-      )}
-
-      {current.failed ? (
-        <p role="alert">Cannot load folders</p>
-      ) : !current.folders ? (
-        <p>Loading folders…</p>
-      ) : current.folders.length === 0 ? (
-        <p>No folders yet</p>
-      ) : (
-        <ul>
-          {current.folders.map((folder) => (
-            <li key={folder.path}>
-              <button type="button" onClick={() => setPath(folder.path)}>
-                {folder.name}
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
-
-      {/* Keyed by path so a typed name or error does not follow you to another folder. */}
-      <NewFolderForm key={path} parent={path} onCreated={reload} />
-      <UploadForm
-        key={`upload:${path}`}
-        results={uploads.results.filter((result) => result.folder === path)}
-        uploading={uploads.uploading}
-        onUpload={(files) => uploads.upload(path, files)}
-      />
-      {/* Keyed by path so each folder opens at its first page. */}
-      <AssetList key={`files:${path}`} folder={path} version={version} />
+        {/* Keyed by path so each folder opens at its first page. */}
+        <AssetList key={`files:${path}`} folder={path} version={version} />
+      </section>
     </section>
   )
 }

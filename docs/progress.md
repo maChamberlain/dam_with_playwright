@@ -1,7 +1,8 @@
 # Progress
 
-**Plan:** docs/plans/003-version-2-basics.md
-**Slice:** 10 (multi-file upload) done and committed
-**Next step:** slice 11, layout, on branch slice-11-layout. One slice at a time: stop after it.
+**Plan:** docs/plans/003-version-2-basics.md (complete)
+**Slice:** 11 (layout) done and committed, on branch slice-11-layout
+**Next step:** agree the next plan (the "Later" list in plan 003: permissions and sign-in,
+versioning, workflows).
 **Failing test:** none
 **Open questions:** none

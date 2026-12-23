@@ -15,11 +15,15 @@ function App() {
   }, [])
 
   return (
-    <main>
-      <h1>Digital Assets</h1>
-      <p role="status">{message}</p>
-      <FolderBrowser />
-    </main>
+    <>
+      <header>
+        <h1>Digital Assets</h1>
+        <p role="status">{message}</p>
+      </header>
+      <main>
+        <FolderBrowser />
+      </main>
+    </>
   )
 }
 

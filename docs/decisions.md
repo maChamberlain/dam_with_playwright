@@ -67,3 +67,7 @@
 - Files can be dropped anywhere on the page and go into the open folder. On search results they
   are ignored, but the browser is still stopped from opening them.
 - The upload report is kept with its folder, so it survives opening another folder or searching.
+- The layout is one stylesheet of plain CSS. Colours follow the system's light or dark setting;
+  there is no switch in the app.
+- Folders sit beside files on a wide window and above them on a narrow one. Files stay a table,
+  not a grid, so it keeps its column headings and the existing tests are unchanged. Long names wrap.
