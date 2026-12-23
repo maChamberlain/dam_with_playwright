@@ -8,6 +8,8 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
@@ -33,6 +35,12 @@ class AssetController {
 	@GetMapping(path = "/thumbnail", produces = MediaType.IMAGE_PNG_VALUE)
 	byte[] thumbnail(@RequestParam String path) throws RepositoryException, IOException {
 		return assets.thumbnail(path);
+	}
+
+	/** Replaces all of a file's metadata. */
+	@PutMapping("/metadata")
+	Asset describe(@RequestParam String path, @RequestBody Metadata metadata) throws RepositoryException {
+		return assets.describe(path, metadata);
 	}
 
 	@PostMapping

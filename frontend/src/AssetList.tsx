@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import AssetDetails from './AssetDetails.tsx'
 import { listAssets, thumbnailUrl, type Asset, type AssetPage } from './api.ts'
 
 const PAGE_SIZE = 20
@@ -12,6 +13,7 @@ function AssetList({ folder, version }: { folder: string; version: number }) {
   const [listing, setListing] = useState<Listing>({ offset: 0 })
 
   const [check, setCheck] = useState(0)
+  const [selected, setSelected] = useState<string>()
 
   useEffect(() => {
     const controller = new AbortController()
@@ -32,11 +34,22 @@ function AssetList({ folder, version }: { folder: string; version: number }) {
 
   const { page, failed } = listing.offset === offset ? listing : ({ offset } as Listing)
 
+  function showSaved(updated: Asset) {
+    setListing((current) => {
+      if (!current.page) return current
+      const items = current.page.items.map((asset) => (asset.path === updated.path ? updated : asset))
+      return { ...current, page: { ...current.page, items } }
+    })
+    // Also reload, which drops any earlier request that could bring the old details back.
+    setCheck((current) => current + 1)
+  }
+
   if (failed) return <p role="alert">Cannot load files</p>
   if (!page) return <p>Loading files…</p>
   if (page.total === 0) return <p>No files yet</p>
 
   const last = offset + page.items.length
+  const open = page.items.find((asset) => asset.path === selected)
   return (
     <>
       <table>
@@ -55,7 +68,11 @@ function AssetList({ folder, version }: { folder: string; version: number }) {
               <td>
                 <Preview asset={asset} />
               </td>
-              <td>{asset.name}</td>
+              <td>
+                <button type="button" onClick={() => setSelected(asset.path)}>
+                  {asset.name}
+                </button>
+              </td>
               <td>{asset.mimeType}</td>
               <td>{readableSize(asset.size)}</td>
             </tr>
@@ -74,6 +91,14 @@ function AssetList({ folder, version }: { folder: string; version: number }) {
             Next page
           </button>
         </nav>
+      )}
+      {open && (
+        <AssetDetails
+          key={open.path}
+          asset={open}
+          onSaved={showSaved}
+          onClose={() => setSelected(undefined)}
+        />
       )}
     </>
   )

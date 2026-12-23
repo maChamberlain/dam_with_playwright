@@ -10,7 +10,9 @@ import java.util.Objects;
 import javax.jcr.Binary;
 import javax.jcr.Node;
 import javax.jcr.NodeIterator;
+import javax.jcr.PropertyType;
 import javax.jcr.RepositoryException;
+import javax.jcr.Value;
 
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Service;
@@ -31,19 +33,20 @@ class AssetService {
 	}
 
 	byte[] thumbnail(String path) throws RepositoryException, IOException {
-		int slash = path.lastIndexOf('/');
-		if (!path.startsWith("/")) {
-			throw DamException.invalid("A file path must start with /");
-		}
-		String name = path.substring(slash + 1);
-		DamContent.requireValidName("file", name);
-		return content.<byte[], IOException>inSession(session -> {
-			Node folder = DamContent.folder(session, slash == 0 ? "/" : path.substring(0, slash));
-			if (!folder.hasNode(name + "/jcr:content")) {
-				throw DamException.notFound("File not found");
-			}
-			return thumbnails.read(folder.getNode(name + "/jcr:content"));
-		});
+		return content.<byte[], IOException>inSession(
+				session -> thumbnails.read(DamContent.file(session, path).getNode("jcr:content")));
+	}
+
+	Asset describe(String path, Metadata metadata) throws RepositoryException {
+		Metadata cleaned = metadata.cleaned();
+		return content.inSession(session -> content.change(session, current -> {
+			Node file = DamContent.file(current, path);
+			file.addMixin("dam:described");
+			file.setProperty("dam:title", cleaned.title());
+			file.setProperty("dam:description", cleaned.description());
+			file.setProperty("dam:tags", cleaned.tags().toArray(String[]::new), PropertyType.STRING);
+			return toAsset(file);
+		}));
 	}
 
 	/** A page of a folder's files in name order. */
@@ -84,7 +87,22 @@ class AssetService {
 	private Asset toAsset(Node file) throws RepositoryException {
 		Node resource = file.getNode("jcr:content");
 		return new Asset(file.getName(), DamContent.relativePath(file), resource.getProperty("jcr:mimeType").getString(),
-				resource.getProperty("jcr:data").getLength(), thumbnails.status(resource));
+				resource.getProperty("jcr:data").getLength(), thumbnails.status(resource), textOf(file, "dam:title"),
+				textOf(file, "dam:description"), tagsOf(file));
+	}
+
+	private static String textOf(Node file, String property) throws RepositoryException {
+		return file.hasProperty(property) ? file.getProperty(property).getString() : "";
+	}
+
+	private static List<String> tagsOf(Node file) throws RepositoryException {
+		List<String> tags = new ArrayList<>();
+		if (file.hasProperty("dam:tags")) {
+			for (Value tag : file.getProperty("dam:tags").getValues()) {
+				tags.add(tag.getString());
+			}
+		}
+		return tags;
 	}
 
 	Asset upload(String folder, MultipartFile file) throws RepositoryException, IOException {

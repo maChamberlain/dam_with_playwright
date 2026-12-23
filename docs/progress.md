@@ -1,7 +1,7 @@
 # Progress
 
 **Plan:** docs/plans/001-first-version.md
-**Slice:** 4 (thumbnails) done, on branch slice-4-thumbnails (stacked on slice-3-list-assets)
-**Next step:** slice 5, view and edit metadata (title, description, tags).
+**Slice:** 5 (metadata) done, on branch slice-5-metadata (stacked on slice-4-thumbnails)
+**Next step:** all slices of plan 001 are done. Plan the next version (see "Later" in the plan).
 **Failing test:** none
-**Open questions:** none
+**Open questions:** none. All slices are pushed to origin and merged into main.

@@ -1,5 +1,9 @@
 package com.example.dam;
 
+import java.io.IOException;
+import java.io.InputStreamReader;
+import java.io.Reader;
+import java.nio.charset.StandardCharsets;
 import java.util.regex.Pattern;
 
 import javax.jcr.Node;
@@ -9,6 +13,9 @@ import javax.jcr.Session;
 import javax.jcr.SimpleCredentials;
 
 import org.apache.jackrabbit.commons.JcrUtils;
+import org.apache.jackrabbit.commons.cnd.CndImporter;
+import org.apache.jackrabbit.commons.cnd.ParseException;
+import org.springframework.core.io.ClassPathResource;
 import org.springframework.stereotype.Component;
 
 /** Sessions and paths under the asset root. */
@@ -24,10 +31,24 @@ class DamContent {
 	DamContent(Repository repository) throws RepositoryException {
 		this.repository = repository;
 		inSession(session -> {
+			registerNodeTypes(session);
 			JcrUtils.getOrCreateByPath(ROOT, "nt:folder", session);
 			session.save();
 			return null;
 		});
+	}
+
+	private static void registerNodeTypes(Session session) throws RepositoryException {
+		if (session.getWorkspace().getNodeTypeManager().hasNodeType("dam:described")) {
+			return;
+		}
+		try (Reader definitions = new InputStreamReader(new ClassPathResource("dam.cnd").getInputStream(),
+				StandardCharsets.UTF_8)) {
+			CndImporter.registerNodeTypes(definitions, session);
+		}
+		catch (IOException | ParseException exception) {
+			throw new IllegalStateException("Cannot register the node types", exception);
+		}
 	}
 
 	interface SessionWork<T, E extends Exception> {
@@ -64,6 +85,32 @@ class DamContent {
 		Node child = factory.addTo(parent);
 		session.save();
 		return child;
+	}
+
+	/**
+	 * Changes existing content and saves it. One change at a time, so that two people saving the
+	 * same file cannot conflict. The last one wins.
+	 */
+	synchronized <T> T change(Session session, SessionWork<T, RuntimeException> work) throws RepositoryException {
+		session.refresh(false);
+		T result = work.run(session);
+		session.save();
+		return result;
+	}
+
+	/** The file at a path relative to the asset root. */
+	static Node file(Session session, String path) throws RepositoryException {
+		if (path == null || !path.startsWith("/")) {
+			throw DamException.invalid("A file path must start with /");
+		}
+		int slash = path.lastIndexOf('/');
+		String name = path.substring(slash + 1);
+		requireValidName("file", name);
+		Node folder = folder(session, slash == 0 ? "/" : path.substring(0, slash));
+		if (!folder.hasNode(name) || !folder.getNode(name).isNodeType("nt:file")) {
+			throw DamException.notFound("File not found");
+		}
+		return folder.getNode(name);
 	}
 
 	/** The folder at a path relative to the asset root. */

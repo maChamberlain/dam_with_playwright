@@ -11,3 +11,6 @@
 - 2026-12-23: Added slice 2 lessons to three skills; run-quiet now shows failure lines first.
 - 2026-12-23: Slice 3 done. Paged file list in API and UI; backend, UI, build, lint and e2e pass.
 - 2026-12-23: Committed slice 3. Slice 4 done: background thumbnails in API and UI; backend, UI, build, lint and e2e pass.
+- 2026-12-23: Committed slice 4. Slice 5 done: view and edit metadata in API and UI; backend, UI, build, lint and e2e pass. Slice 3 not pushed: no git remote.
+- 2026-12-23: Added origin (github.com/maChamberlain/dam_with_playwright) and pushed main, slice-2-upload and slice-3-list-assets.
+- 2026-12-23: Committed slice 5, pushed slice-4-thumbnails and slice-5-metadata, fast-forwarded main to slice 5 and pushed it.

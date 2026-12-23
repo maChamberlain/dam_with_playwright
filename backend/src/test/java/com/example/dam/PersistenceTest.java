@@ -5,6 +5,7 @@ import java.io.ByteArrayOutputStream;
 import javax.imageio.ImageIO;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
 
 import javax.jcr.Repository;
 import javax.jcr.Session;
@@ -41,6 +42,8 @@ class PersistenceTest {
 			app.getBean(FolderService.class).create("/", "Kept");
 			app.getBean(AssetService.class)
 					.upload("/Kept", new MockMultipartFile("file", "big.bin", null, content));
+			app.getBean(AssetService.class)
+					.describe("/Kept/big.bin", new Metadata("Big", null, List.of("kept")));
 		}
 
 		try (var app = start()) {
@@ -53,6 +56,12 @@ class PersistenceTest {
 			finally {
 				session.logout();
 			}
+		}
+
+		try (var app = start()) {
+			Asset kept = app.getBean(AssetService.class).list("/Kept", 0, 1).items().getFirst();
+			assertThat(kept.title()).isEqualTo("Big");
+			assertThat(kept.tags()).containsExactly("kept");
 		}
 
 		try (var binaries = Files.walk(directory.resolve("binaries"))) {

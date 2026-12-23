@@ -35,6 +35,9 @@ const server = setupServer(
       mimeType: 'image/png',
       size: 2048,
       thumbnail: 'none',
+      title: '',
+      description: '',
+      tags: [],
     }))
     return HttpResponse.json({ items, total: names.length, offset, limit })
   }),
@@ -207,6 +210,9 @@ const asset = (thumbnail: string) => ({
   mimeType: 'image/png',
   size: 2048,
   thumbnail,
+  title: '',
+  description: '',
+  tags: [],
 })
 
 /** Answers the file list with each thumbnail status in turn, then repeats the last. */
@@ -244,4 +250,72 @@ test('says when a thumbnail could not be made', async () => {
   render(<FolderBrowser />)
 
   expect(await screen.findByText('No preview')).toBeInTheDocument()
+})
+
+type Saved = { path: string | null; body: unknown }
+
+/** One file whose metadata can be saved, as the backend would. */
+function editableFile() {
+  let stored = { ...asset('none'), title: 'Old title', tags: ['brand'] }
+  const saved: Saved[] = []
+  server.use(
+    http.get('*/api/assets', () => HttpResponse.json({ items: [stored], total: 1, offset: 0, limit: 20 })),
+    http.put('*/api/assets/metadata', async ({ request }) => {
+      const body = (await request.json()) as { title: string; description: string; tags: string[] }
+      saved.push({ path: new URL(request.url).searchParams.get('path'), body })
+      stored = { ...stored, ...body }
+      return HttpResponse.json(stored)
+    }),
+  )
+  return saved
+}
+
+async function openDetails() {
+  render(<FolderBrowser />)
+  fireEvent.click(await screen.findByRole('button', { name: 'photo one.png' }))
+}
+
+const type = (label: string, value: string) =>
+  fireEvent.change(screen.getByLabelText(label), { target: { value } })
+
+test('shows the details of a file and saves changes to them', async () => {
+  const saved = editableFile()
+  await openDetails()
+  expect(screen.getByLabelText('Title')).toHaveValue('Old title')
+  expect(screen.getByLabelText('Description')).toHaveValue('')
+  expect(screen.getByLabelText('Tags')).toHaveValue('brand')
+
+  type('Title', 'Team photo')
+  type('Description', 'At the office')
+  type('Tags', 'brand, people, ')
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+
+  expect(await screen.findByText('Saved')).toBeInTheDocument()
+  expect(saved).toEqual([
+    {
+      path: '/photo one.png',
+      body: { title: 'Team photo', description: 'At the office', tags: ['brand', 'people'] },
+    },
+  ])
+
+  fireEvent.click(screen.getByRole('button', { name: 'Close' }))
+  expect(screen.queryByLabelText('Title')).not.toBeInTheDocument()
+  fireEvent.click(screen.getByRole('button', { name: 'photo one.png' }))
+  expect(screen.getByLabelText('Title')).toHaveValue('Team photo')
+})
+
+test('shows why details could not be saved and keeps what was typed', async () => {
+  editableFile()
+  server.use(
+    http.put('*/api/assets/metadata', () =>
+      HttpResponse.json({ detail: 'The title can be at most 200 characters' }, { status: 400 }),
+    ),
+  )
+  await openDetails()
+
+  type('Title', 'Too long')
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+
+  expect(await screen.findByRole('alert')).toHaveTextContent('The title can be at most 200 characters')
+  expect(screen.getByLabelText('Title')).toHaveValue('Too long')
 })

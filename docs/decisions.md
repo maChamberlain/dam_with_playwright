@@ -35,3 +35,9 @@
 - The UI polls the list every second while a thumbnail is pending.
 - Known limits: JPEG EXIF rotation is ignored, failed thumbnails are not retried, and files
   uploaded before slice 4 have none.
+- Metadata is a custom mixin (dam:described, in dam.cnd) on the file node: title, description, tags.
+  JCR's mix:title has no tags.
+- PUT /api/assets/metadata replaces all three; a field left out is cleared. Concurrent edits are
+  not detected, the last one wins.
+- Limits: title 200, description 2000, 20 tags of 50 characters. Tags cannot contain commas, and
+  duplicates differing only in case are dropped.

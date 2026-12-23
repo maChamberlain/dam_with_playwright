@@ -1,0 +1,7 @@
+<dam = 'http://example.com/dam/1.0'>
+
+// Added to a file node once someone describes it.
+[dam:described] mixin
+  - dam:title (string)
+  - dam:description (string)
+  - dam:tags (string) multiple

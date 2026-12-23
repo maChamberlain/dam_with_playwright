@@ -1,0 +1,78 @@
+import { useState, type SubmitEvent } from 'react'
+import { saveMetadata, type Asset } from './api.ts'
+
+type Props = { asset: Asset; onSaved: (updated: Asset) => void; onClose: () => void }
+
+/** Shows and edits one file's title, description and tags. */
+function AssetDetails({ asset, onSaved, onClose }: Props) {
+  // Kept here, so reloading the list does not overwrite what is being typed.
+  const [title, setTitle] = useState(asset.title)
+  const [description, setDescription] = useState(asset.description)
+  const [tags, setTags] = useState(asset.tags.join(', '))
+  const [saved, setSaved] = useState(false)
+  const [error, setError] = useState('')
+  const [saving, setSaving] = useState(false)
+
+  function edit(set: (value: string) => void) {
+    return (event: { target: { value: string } }) => {
+      set(event.target.value)
+      setSaved(false)
+    }
+  }
+
+  async function submit(event: SubmitEvent) {
+    event.preventDefault()
+    setSaving(true)
+    setSaved(false)
+    setError('')
+    try {
+      const updated = await saveMetadata(asset.path, {
+        title,
+        description,
+        tags: tags.split(',').map((tag) => tag.trim()).filter(Boolean),
+      })
+      // Show what was stored, which the server may have tidied.
+      setTitle(updated.title)
+      setDescription(updated.description)
+      setTags(updated.tags.join(', '))
+      setSaved(true)
+      onSaved(updated)
+    } catch (failure) {
+      setError((failure as Error).message)
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  return (
+    <form aria-label={`Details of ${asset.name}`} onSubmit={submit}>
+      <h2>{asset.name}</h2>
+      <p>
+        <label>
+          Title <input value={title} maxLength={200} onChange={edit(setTitle)} />
+        </label>
+      </p>
+      <p>
+        <label>
+          Description <textarea value={description} maxLength={2000} onChange={edit(setDescription)} />
+        </label>
+      </p>
+      <p>
+        <label>
+          Tags <input value={tags} onChange={edit(setTags)} aria-describedby="tags-help" />
+        </label>{' '}
+        <small id="tags-help">Separate tags with commas</small>
+      </p>
+      <button type="submit" disabled={saving}>
+        Save
+      </button>{' '}
+      <button type="button" onClick={onClose}>
+        Close
+      </button>
+      <p aria-live="polite">{saved && 'Saved'}</p>
+      {error && <p role="alert">{error}</p>}
+    </form>
+  )
+}
+
+export default AssetDetails

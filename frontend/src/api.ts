@@ -12,6 +12,21 @@ export type Asset = {
   mimeType: string
   size: number
   thumbnail: 'none' | 'pending' | 'ready' | 'failed'
+} & Metadata
+
+export type Metadata = { title: string; description: string; tags: string[] }
+
+export async function saveMetadata(path: string, metadata: Metadata): Promise<Asset> {
+  const response = await fetch(`/api/assets/metadata?${new URLSearchParams({ path })}`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(metadata),
+  })
+  if (!response.ok) {
+    const problem = await response.json().catch(() => null)
+    throw new Error(problem?.detail ?? 'Could not save the details')
+  }
+  return response.json()
 }
 
 export function thumbnailUrl(path: string) {
