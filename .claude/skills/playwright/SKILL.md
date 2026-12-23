@@ -1,0 +1,19 @@
+---
+name: playwright
+description: Use when writing, running or debugging end-to-end tests, or checking the running app in a browser with the Playwright MCP tools.
+---
+## Explore with the MCP tools
+- Use them to inspect the running app, find locators and debug failures.
+- Load only the tools needed (ToolSearch), typically navigate, snapshot, click, type, console_messages, network_requests.
+- Prefer browser_find or a targeted snapshot over full-page snapshots; screenshot only for visual questions.
+- Save any file output with a filename under _temporary/playwright/.
+- An MCP check is not a test. Turn what you learn into a spec in e2e/.
+
+## Write specs
+- Locators: getByRole and getByLabel first.
+- Web-first assertions (expect(...).toBeVisible()); no waitForTimeout.
+- Each test creates its own data through the API and cleans it up.
+
+## Run
+- Through scripts/run-quiet.sh, with --reporter=line and output in _temporary/.
+- Do not install browsers without checking: `npx playwright install --dry-run`.

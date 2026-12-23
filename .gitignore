@@ -1,0 +1,8 @@
+_temporary/*
+!_temporary/README.md
+.playwright-mcp/
+node_modules/
+target/
+dist/
+playwright-report/
+test-results/
