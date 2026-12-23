@@ -7,6 +7,7 @@ import FolderBrowser from './FolderBrowser.tsx'
 type Folder = { name: string; path: string }
 let folders: Record<string, Folder[]>
 let uploadedTo: string[]
+let files: Record<string, string[]>
 
 const server = setupServer(
   http.get('*/api/folders', ({ request }) => {
@@ -22,11 +23,26 @@ const server = setupServer(
     folders[parent] = [...(folders[parent] ?? []), folder]
     return HttpResponse.json(folder, { status: 201 })
   }),
+  http.get('*/api/assets', ({ request }) => {
+    const params = new URL(request.url).searchParams
+    const folder = params.get('folder')!
+    const offset = Number(params.get('offset'))
+    const limit = Number(params.get('limit'))
+    const names = files[folder] ?? []
+    const items = names.slice(offset, offset + limit).map((name) => ({
+      name,
+      path: `${folder === '/' ? '' : folder}/${name}`,
+      mimeType: 'image/png',
+      size: 2048,
+    }))
+    return HttpResponse.json({ items, total: names.length, offset, limit })
+  }),
   http.post('*/api/assets', async ({ request }) => {
     const form = await request.text()
     const folder = /name="folder"\r\n\r\n(.*)\r\n/.exec(form)![1]
     uploadedTo.push(folder)
     const name = 'logo.png'
+    files[folder] = [...(files[folder] ?? []), name]
     const path = `${folder === '/' ? '' : folder}/${name}`
     return HttpResponse.json({ name, path, mimeType: 'image/png', size: 3 }, { status: 201 })
   }),
@@ -34,6 +50,7 @@ const server = setupServer(
 beforeAll(() => server.listen({ onUnhandledFrame: 'error' }))
 beforeEach(() => {
   uploadedTo = []
+  files = {}
   folders = {
     '/': [{ name: 'Marketing', path: '/Marketing' }],
     '/Marketing': [{ name: '2026', path: '/Marketing/2026' }],
@@ -135,4 +152,50 @@ test('shows why a file could not be uploaded', async () => {
 
   expect(await screen.findByRole('alert')).toHaveTextContent('A file with that name already exists')
   expect(uploadButton()).toBeEnabled()
+})
+
+const numbered = (count: number) =>
+  Array.from({ length: count }, (_, index) => `photo-${String(index + 1).padStart(2, '0')}.png`)
+
+test('lists the files of the open folder with their type and size', async () => {
+  files = { '/Marketing': ['brief.png'] }
+  render(<FolderBrowser />)
+  expect(await screen.findByText('No files yet')).toBeInTheDocument()
+
+  fireEvent.click(screen.getByRole('button', { name: 'Marketing' }))
+
+  expect(await screen.findByRole('row', { name: 'brief.png image/png 2 KB' })).toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: 'Next page' })).not.toBeInTheDocument()
+})
+
+test('pages through the files and starts at the first page in another folder', async () => {
+  files = { '/': numbered(21), '/Marketing': numbered(21) }
+  render(<FolderBrowser />)
+  expect(await screen.findByText('1–20 of 21')).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Previous page' })).toBeDisabled()
+
+  fireEvent.click(screen.getByRole('button', { name: 'Next page' }))
+  expect(await screen.findByText('21–21 of 21')).toBeInTheDocument()
+  expect(screen.getByRole('cell', { name: 'photo-21.png' })).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Next page' })).toBeDisabled()
+
+  fireEvent.click(screen.getByRole('button', { name: 'Marketing' }))
+  expect(await screen.findByText('1–20 of 21')).toBeInTheDocument()
+})
+
+test('shows a file in the list once it is uploaded', async () => {
+  render(<FolderBrowser />)
+  await screen.findByText('No files yet')
+
+  chooseFile()
+  fireEvent.click(uploadButton())
+
+  expect(await screen.findByRole('cell', { name: 'logo.png' })).toBeInTheDocument()
+})
+
+test('shows when files cannot be loaded', async () => {
+  server.use(http.get('*/api/assets', () => HttpResponse.error()))
+  render(<FolderBrowser />)
+
+  expect(await screen.findByRole('alert')).toHaveTextContent('Cannot load files')
 })

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState, type SubmitEvent } from 'react'
+import AssetList from './AssetList.tsx'
 import { createFolder, listFolders, uploadAsset, type Folder } from './api.ts'
 
 type Listing = { path: string; folders?: Folder[]; failed?: boolean }
@@ -60,7 +61,9 @@ function FolderBrowser() {
 
       {/* Keyed by path so a typed name or error does not follow you to another folder. */}
       <NewFolderForm key={path} parent={path} onCreated={reload} />
-      <UploadForm key={`upload:${path}`} folder={path} />
+      <UploadForm key={`upload:${path}`} folder={path} onUploaded={reload} />
+      {/* Keyed by path so each folder opens at its first page. */}
+      <AssetList key={`files:${path}`} folder={path} version={version} />
     </section>
   )
 }
@@ -98,7 +101,7 @@ function NewFolderForm({ parent, onCreated }: { parent: string; onCreated: () =>
   )
 }
 
-function UploadForm({ folder }: { folder: string }) {
+function UploadForm({ folder, onUploaded }: { folder: string; onUploaded: () => void }) {
   const [file, setFile] = useState<File>()
   const [uploaded, setUploaded] = useState('')
   const [error, setError] = useState('')
@@ -116,6 +119,7 @@ function UploadForm({ folder }: { folder: string }) {
       setUploaded(asset.name)
       setFile(undefined)
       form.reset()
+      onUploaded()
     } catch (failure) {
       setError((failure as Error).message)
     } finally {

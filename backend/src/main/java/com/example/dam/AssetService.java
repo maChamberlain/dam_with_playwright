@@ -2,10 +2,14 @@ package com.example.dam;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
 import java.util.Objects;
 
 import javax.jcr.Binary;
 import javax.jcr.Node;
+import javax.jcr.NodeIterator;
 import javax.jcr.RepositoryException;
 
 import org.springframework.http.MediaType;
@@ -15,10 +19,53 @@ import org.springframework.web.multipart.MultipartFile;
 @Service
 class AssetService {
 
+	private static final int MAX_PAGE_SIZE = 100;
+
 	private final DamContent content;
 
 	AssetService(DamContent content) {
 		this.content = content;
+	}
+
+	/** A page of a folder's files in name order. */
+	AssetPage list(String folder, int offset, int limit) throws RepositoryException {
+		if (offset < 0 || limit < 1 || limit > MAX_PAGE_SIZE) {
+			throw DamException.invalid("offset cannot be negative and limit must be from 1 to " + MAX_PAGE_SIZE);
+		}
+		return content.inSession(session -> {
+			// Reads every child to sort and count them. Use an indexed query if folders grow large.
+			List<Node> files = new ArrayList<>();
+			NodeIterator children = DamContent.folder(session, folder).getNodes();
+			while (children.hasNext()) {
+				Node child = children.nextNode();
+				if (child.isNodeType("nt:file")) {
+					files.add(child);
+				}
+			}
+			files.sort(Comparator.comparing(AssetService::nameOf, String.CASE_INSENSITIVE_ORDER)
+					.thenComparing(AssetService::nameOf));
+			int from = Math.min(offset, files.size());
+			List<Asset> items = new ArrayList<>();
+			for (Node file : files.subList(from, Math.min(from + limit, files.size()))) {
+				items.add(toAsset(file));
+			}
+			return new AssetPage(items, files.size(), offset, limit);
+		});
+	}
+
+	private static String nameOf(Node node) {
+		try {
+			return node.getName();
+		}
+		catch (RepositoryException exception) {
+			throw new IllegalStateException(exception);
+		}
+	}
+
+	private static Asset toAsset(Node file) throws RepositoryException {
+		Node resource = file.getNode("jcr:content");
+		return new Asset(file.getName(), DamContent.relativePath(file), resource.getProperty("jcr:mimeType").getString(),
+				resource.getProperty("jcr:data").getLength());
 	}
 
 	Asset upload(String folder, MultipartFile file) throws RepositoryException, IOException {

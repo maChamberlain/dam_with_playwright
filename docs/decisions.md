@@ -22,3 +22,7 @@
   (Oak needs the last two but does not bring them in).
 - jsdom pinned to 30.1: Vitest 5.1.2 cannot read files under jsdom 31. Upgrade once it can.
 - The one-server limit on duplicate checks now covers files and folders (DamContent.addChild).
+- Asset lists use offset and limit (default 20, maximum 100) and return the total. Simple for
+  page buttons; a change between two requests can shift items across pages.
+- Listing reads all children of a folder to sort by name and count them, with no query or index.
+  Revisit when folders hold thousands of files.

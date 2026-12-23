@@ -5,6 +5,7 @@ import java.io.IOException;
 import javax.jcr.RepositoryException;
 
 import org.springframework.http.HttpStatus;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -20,6 +21,12 @@ class AssetController {
 
 	AssetController(AssetService assets) {
 		this.assets = assets;
+	}
+
+	@GetMapping
+	AssetPage list(@RequestParam(defaultValue = "/") String folder, @RequestParam(defaultValue = "0") int offset,
+			@RequestParam(defaultValue = "20") int limit) throws RepositoryException {
+		return assets.list(folder, offset, limit);
 	}
 
 	@PostMapping

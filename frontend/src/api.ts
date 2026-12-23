@@ -8,6 +8,20 @@ export async function listFolders(parent: string, signal?: AbortSignal): Promise
 
 export type Asset = { name: string; path: string; mimeType: string; size: number }
 
+export type AssetPage = { items: Asset[]; total: number; offset: number; limit: number }
+
+export async function listAssets(
+  folder: string,
+  offset: number,
+  limit: number,
+  signal?: AbortSignal,
+): Promise<AssetPage> {
+  const query = new URLSearchParams({ folder, offset: String(offset), limit: String(limit) })
+  const response = await fetch(`/api/assets?${query}`, { signal })
+  if (!response.ok) throw new Error(`HTTP ${response.status}`)
+  return response.json()
+}
+
 export async function uploadAsset(folder: string, file: File): Promise<Asset> {
   const form = new FormData()
   form.append('folder', folder)
