@@ -55,3 +55,9 @@
 - Thumbnails need no work on a move: they are stored under the content node's identifier, which
   stays the same.
 - The destination folder is typed as a path. A folder picker was left out to keep the slice small.
+- Search uses Oak's built-in node type index, which narrows the query to files. The text match then
+  checks every file, so it slows as the store grows. A real full-text index needs oak-lucene, a new
+  dependency. No index definition of our own was needed.
+- Search matches part of a name, title or tag, not the description. % and _ are ordinary text.
+- Search results reuse the file table, so details, move and delete work from them. A file edited so
+  that it no longer matches leaves the results and its details close.

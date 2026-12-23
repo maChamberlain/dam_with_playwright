@@ -35,6 +35,13 @@ class AssetController {
 		return assets.list(folder, offset, limit);
 	}
 
+	/** Files in any folder whose name, title or tag contains the text. */
+	@GetMapping("/search")
+	AssetPage search(@RequestParam String q, @RequestParam(defaultValue = "0") int offset,
+			@RequestParam(defaultValue = "20") int limit) throws RepositoryException {
+		return assets.search(q, offset, limit);
+	}
+
 	@GetMapping("/content")
 	void content(@RequestParam String path, @RequestParam(defaultValue = "false") boolean view,
 			HttpServletResponse response) throws RepositoryException, IOException {

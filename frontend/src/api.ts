@@ -53,6 +53,19 @@ export async function listAssets(
   return response.json()
 }
 
+/** Files in any folder whose name, title or tag contains the text. */
+export async function searchAssets(
+  text: string,
+  offset: number,
+  limit: number,
+  signal?: AbortSignal,
+): Promise<AssetPage> {
+  const query = new URLSearchParams({ q: text, offset: String(offset), limit: String(limit) })
+  const response = await fetch(`/api/assets/search?${query}`, { signal })
+  if (!response.ok) throw new Error(`HTTP ${response.status}`)
+  return response.json()
+}
+
 export async function uploadAsset(folder: string, file: File): Promise<Asset> {
   const form = new FormData()
   form.append('folder', folder)

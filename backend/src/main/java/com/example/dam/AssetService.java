@@ -99,11 +99,18 @@ class AssetService {
 		}));
 	}
 
+	/** A page of the files, in any folder, whose name, title or tag contains the text. */
+	AssetPage search(String text, int offset, int limit) throws RepositoryException {
+		requireValidPage(offset, limit);
+		if (text.isBlank()) {
+			throw DamException.invalid("Enter something to search for");
+		}
+		return content.inSession(session -> page(DamContent.search(session, text.strip()), offset, limit));
+	}
+
 	/** A page of a folder's files in name order. */
 	AssetPage list(String folder, int offset, int limit) throws RepositoryException {
-		if (offset < 0 || limit < 1 || limit > MAX_PAGE_SIZE) {
-			throw DamException.invalid("offset cannot be negative and limit must be from 1 to " + MAX_PAGE_SIZE);
-		}
+		requireValidPage(offset, limit);
 		return content.inSession(session -> {
 			// Reads every child to sort and count them. Use an indexed query if folders grow large.
 			List<Node> files = new ArrayList<>();
@@ -114,15 +121,36 @@ class AssetService {
 					files.add(child);
 				}
 			}
-			files.sort(Comparator.comparing(AssetService::nameOf, String.CASE_INSENSITIVE_ORDER)
-					.thenComparing(AssetService::nameOf));
-			int from = Math.min(offset, files.size());
-			List<Asset> items = new ArrayList<>();
-			for (Node file : files.subList(from, Math.min(from + limit, files.size()))) {
-				items.add(toAsset(file));
-			}
-			return new AssetPage(items, files.size(), offset, limit);
+			return page(files, offset, limit);
 		});
+	}
+
+	private static void requireValidPage(int offset, int limit) {
+		if (offset < 0 || limit < 1 || limit > MAX_PAGE_SIZE) {
+			throw DamException.invalid("offset cannot be negative and limit must be from 1 to " + MAX_PAGE_SIZE);
+		}
+	}
+
+	/** Part of the files, in name order. Files with the same name are in path order. */
+	private AssetPage page(List<Node> files, int offset, int limit) throws RepositoryException {
+		files.sort(Comparator.comparing(AssetService::nameOf, String.CASE_INSENSITIVE_ORDER)
+				.thenComparing(AssetService::nameOf)
+				.thenComparing(AssetService::pathOf));
+		int from = Math.min(offset, files.size());
+		List<Asset> items = new ArrayList<>();
+		for (Node file : files.subList(from, Math.min(from + limit, files.size()))) {
+			items.add(toAsset(file));
+		}
+		return new AssetPage(items, files.size(), offset, limit);
+	}
+
+	private static String pathOf(Node node) {
+		try {
+			return node.getPath();
+		}
+		catch (RepositoryException exception) {
+			throw new IllegalStateException(exception);
+		}
 	}
 
 	private static String nameOf(Node node) {

@@ -4,13 +4,17 @@ import java.io.IOException;
 import java.io.InputStreamReader;
 import java.io.Reader;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.regex.Pattern;
 
 import javax.jcr.Node;
+import javax.jcr.NodeIterator;
 import javax.jcr.Repository;
 import javax.jcr.RepositoryException;
 import javax.jcr.Session;
 import javax.jcr.SimpleCredentials;
+import javax.jcr.query.Query;
 
 import org.apache.jackrabbit.commons.JcrUtils;
 import org.apache.jackrabbit.commons.cnd.CndImporter;
@@ -23,6 +27,10 @@ import org.springframework.stereotype.Component;
 class DamContent {
 
 	private static final String ROOT = "/content/dam";
+
+	static final String SEARCH = "SELECT * FROM [nt:file] AS file WHERE ISDESCENDANTNODE(file, '" + ROOT
+			+ "') AND (LOWER(NAME(file)) LIKE $pattern OR LOWER(file.[dam:title]) LIKE $pattern"
+			+ " OR LOWER(file.[dam:tags]) LIKE $pattern)";
 
 	private static final Pattern FORBIDDEN = Pattern.compile("[/:\\[\\]|*]");
 
@@ -118,6 +126,23 @@ class DamContent {
 		requireFree(parent, name);
 		session.move(node.getPath(), target);
 		return session.getNode(target);
+	}
+
+	/**
+	 * The files under the asset root whose name, title or tag contains the text, ignoring case, in no
+	 * particular order.
+	 */
+	static List<Node> search(Session session, String text) throws RepositoryException {
+		Query query = session.getWorkspace().getQueryManager().createQuery(SEARCH, Query.JCR_SQL2);
+		// Escaped, so that % and _ are only themselves.
+		String literal = text.toLowerCase().replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_");
+		query.bindValue("pattern", session.getValueFactory().createValue("%" + literal + "%"));
+		List<Node> files = new ArrayList<>();
+		NodeIterator found = query.execute().getNodes();
+		while (found.hasNext()) {
+			files.add(found.nextNode());
+		}
+		return files;
 	}
 
 	/** The file at a path relative to the asset root. */

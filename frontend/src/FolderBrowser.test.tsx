@@ -534,3 +534,89 @@ test('renames or moves the open folder, and stays in it', async () => {
   expect(screen.getByLabelText('Folder name')).toHaveValue('Brand')
   expect(moved).toEqual([{ path: '/Marketing', folder: '/', name: 'Brand' }])
 })
+
+/** Stands in for the search endpoint: matches the names of the files in every folder. */
+function acceptSearches() {
+  server.use(
+    http.get('*/api/assets/search', ({ request }) => {
+      const params = new URL(request.url).searchParams
+      const offset = Number(params.get('offset'))
+      const limit = Number(params.get('limit'))
+      const found = Object.entries(files)
+        .flatMap(([folder, names]) =>
+          names.map((name) => ({ name, path: `${folder === '/' ? '' : folder}/${name}` })),
+        )
+        .filter((file) => file.name.includes(params.get('q')!))
+      const items = found.slice(offset, offset + limit).map((file) => ({
+        ...file,
+        mimeType: 'image/png',
+        size: 2048,
+        thumbnail: 'none',
+        title: '',
+        description: '',
+        tags: [],
+      }))
+      return HttpResponse.json({ items, total: found.length, offset, limit })
+    }),
+  )
+}
+
+function search(text: string) {
+  type('Search all files', text)
+  fireEvent.click(screen.getByRole('button', { name: 'Search' }))
+}
+
+test('searches every folder, shows where each file is, and goes back', async () => {
+  files = { '/': ['logo.png', 'notes.txt'], '/Marketing': ['logo-old.png'] }
+  acceptSearches()
+  render(<FolderBrowser />)
+
+  search('logo')
+
+  expect(await screen.findByRole('button', { name: 'logo-old.png' })).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'logo.png' })).toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: 'notes.txt' })).not.toBeInTheDocument()
+  expect(screen.getByRole('cell', { name: '/Marketing' })).toBeInTheDocument()
+
+  fireEvent.click(screen.getByRole('button', { name: 'Clear search' }))
+
+  expect(await screen.findByRole('button', { name: 'notes.txt' })).toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: 'logo-old.png' })).not.toBeInTheDocument()
+  expect(screen.getByLabelText('Search all files')).toHaveValue('')
+})
+
+test('returns to the folder that was open before searching', async () => {
+  acceptSearches()
+  render(<FolderBrowser />)
+  fireEvent.click(await screen.findByRole('button', { name: 'Marketing' }))
+
+  search('nothing')
+  expect(await screen.findByText('No files match')).toBeInTheDocument()
+  fireEvent.click(screen.getByRole('button', { name: 'Clear search' }))
+
+  expect(await screen.findByRole('button', { name: '2026' })).toBeInTheDocument()
+})
+
+test('keeps a found file open after moving it', async () => {
+  files = { '/': ['old.png'] }
+  acceptMoves()
+  acceptSearches()
+  render(<FolderBrowser />)
+  search('old')
+  fireEvent.click(await screen.findByRole('button', { name: 'old.png' }))
+
+  type('In folder', '/Marketing')
+  fireEvent.click(screen.getByRole('button', { name: 'Rename or move file' }))
+
+  expect(await screen.findByRole('cell', { name: '/Marketing' })).toBeInTheDocument()
+  expect(screen.getByRole('form', { name: 'Details of old.png' })).toBeInTheDocument()
+})
+
+test('says when the search fails', async () => {
+  server.use(http.get('*/api/assets/search', () => new HttpResponse(null, { status: 500 })))
+  render(<FolderBrowser />)
+
+  search('logo')
+
+  expect(await screen.findByRole('alert')).toHaveTextContent('Cannot load files')
+})

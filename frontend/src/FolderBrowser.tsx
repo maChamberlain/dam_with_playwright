@@ -11,6 +11,8 @@ function FolderBrowser() {
   const [path, setPath] = useState('/')
   const [listing, setListing] = useState<Listing>({ path: '/' })
   const [version, setVersion] = useState(0)
+  // While this is set, the search results replace the open folder.
+  const [search, setSearch] = useState<string>()
 
   useEffect(() => {
     // Aborting stops a slow response for a previous folder from replacing this one.
@@ -27,8 +29,29 @@ function FolderBrowser() {
   const current = listing.path === path ? listing : { path }
   const segments = path.split('/').filter(Boolean)
 
+  if (search !== undefined) {
+    return (
+      <section aria-label="Search">
+        <SearchForm
+          key="results"
+          searched={search}
+          onSearch={(text) => {
+            setSearch(text)
+            // Searching for the same text again asks the server again.
+            reload()
+          }}
+          onClear={() => setSearch(undefined)}
+        />
+        <AssetList key={`search:${search}`} search={search} version={version} />
+      </section>
+    )
+  }
+
   return (
     <section aria-label="Folders">
+      {/* Keyed apart from the one above the results, so clearing a search empties the box. */}
+      <SearchForm key="browse" onSearch={setSearch} />
+
       <nav aria-label="Breadcrumb">
         <button type="button" onClick={() => setPath('/')}>
           All assets
@@ -99,6 +122,38 @@ function FolderBrowser() {
       {/* Keyed by path so each folder opens at its first page. */}
       <AssetList key={`files:${path}`} folder={path} version={version} />
     </section>
+  )
+}
+
+type SearchProps = {
+  searched?: string
+  onSearch: (text: string) => void
+  onClear?: () => void
+}
+
+function SearchForm({ searched = '', onSearch, onClear }: SearchProps) {
+  const [text, setText] = useState(searched)
+
+  function submit(event: SubmitEvent) {
+    event.preventDefault()
+    if (text.trim()) onSearch(text.trim())
+  }
+
+  return (
+    <form role="search" onSubmit={submit}>
+      <label>
+        Search all files <input type="search" value={text} onChange={(event) => setText(event.target.value)} />
+      </label>{' '}
+      <button type="submit">Search</button>
+      {onClear && (
+        <>
+          {' '}
+          <button type="button" onClick={onClear}>
+            Clear search
+          </button>
+        </>
+      )}
+    </form>
   )
 }
 

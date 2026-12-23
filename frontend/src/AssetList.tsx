@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import AssetDetails from './AssetDetails.tsx'
-import { listAssets, thumbnailUrl, type Asset, type AssetPage } from './api.ts'
+import { listAssets, searchAssets, thumbnailUrl, type Asset, type AssetPage } from './api.ts'
 import { parentOf } from './paths.ts'
 
 const PAGE_SIZE = 20
@@ -8,8 +8,12 @@ const RECHECK_MS = 1000
 
 type Listing = { offset: number; page?: AssetPage; failed?: boolean }
 
-/** The files of one folder. A change of version loads them again. */
-function AssetList({ folder, version }: { folder: string; version: number }) {
+type Props = ({ folder: string; search?: never } | { search: string; folder?: never }) & {
+  version: number
+}
+
+/** The files of one folder, or those a search finds. A change of version loads them again. */
+function AssetList({ folder, search, version }: Props) {
   const [offset, setOffset] = useState(0)
   const [listing, setListing] = useState<Listing>({ offset: 0 })
 
@@ -19,7 +23,11 @@ function AssetList({ folder, version }: { folder: string; version: number }) {
 
   useEffect(() => {
     const controller = new AbortController()
-    listAssets(folder, offset, PAGE_SIZE, controller.signal)
+    const request =
+      search === undefined
+        ? listAssets(folder, offset, PAGE_SIZE, controller.signal)
+        : searchAssets(search, offset, PAGE_SIZE, controller.signal)
+    request
       .then((page) => {
         // Deleting can empty the last page, so step back to the one before it.
         if (page.items.length === 0 && offset > 0) setOffset(Math.max(0, offset - PAGE_SIZE))
@@ -29,7 +37,7 @@ function AssetList({ folder, version }: { folder: string; version: number }) {
         if (!controller.signal.aborted) setListing({ offset, failed: true })
       })
     return () => controller.abort()
-  }, [folder, offset, version, check])
+  }, [folder, search, offset, version, check])
 
   // Thumbnails are made after the upload returns, so ask again while any are still to come.
   useEffect(() => {
@@ -51,7 +59,8 @@ function AssetList({ folder, version }: { folder: string; version: number }) {
   }
 
   function showMoved(from: string, moved: Asset) {
-    const stayed = parentOf(moved.path) === folder
+    // Search results cover every folder, so a moved file is still among them.
+    const stayed = search !== undefined || parentOf(moved.path) === folder
     setMovedTo(stayed ? '' : moved.path)
     // A renamed file is still here, so keep its details open under the new path.
     setSelected(stayed ? moved.path : undefined)
@@ -72,7 +81,7 @@ function AssetList({ folder, version }: { folder: string; version: number }) {
   if (page.total === 0) {
     return (
       <>
-        <p>No files yet</p>
+        <p>{search === undefined ? 'No files yet' : 'No files match'}</p>
         {notice}
       </>
     )
@@ -83,11 +92,12 @@ function AssetList({ folder, version }: { folder: string; version: number }) {
   return (
     <>
       <table>
-        <caption>Files</caption>
+        <caption>{search === undefined ? 'Files' : 'Search results'}</caption>
         <thead>
           <tr>
             <th scope="col">Preview</th>
             <th scope="col">Name</th>
+            {search !== undefined && <th scope="col">Folder</th>}
             <th scope="col">Type</th>
             <th scope="col">Size</th>
           </tr>
@@ -109,6 +119,7 @@ function AssetList({ folder, version }: { folder: string; version: number }) {
                   {asset.name}
                 </button>
               </td>
+              {search !== undefined && <td>{parentOf(asset.path)}</td>}
               <td>{asset.mimeType}</td>
               <td>{readableSize(asset.size)}</td>
             </tr>
