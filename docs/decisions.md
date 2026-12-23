@@ -46,3 +46,7 @@
   asset root never.
 - Deleting does not reclaim disk space: binaries stay in the file data store until a garbage
   collection, which is not set up.
+- Plan 003 (version 2 basics) is built one slice at a time.
+- Downloads are sent as application/octet-stream attachments with nosniff. view=true shows a file
+  in the browser only if its bytes are PNG, JPEG, GIF or BMP, whatever type was claimed. SVG is
+  never shown, as it can carry scripts.

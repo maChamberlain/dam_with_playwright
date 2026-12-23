@@ -4,6 +4,8 @@ import java.io.IOException;
 
 import javax.jcr.RepositoryException;
 
+import jakarta.servlet.http.HttpServletResponse;
+
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -31,6 +33,12 @@ class AssetController {
 	AssetPage list(@RequestParam(defaultValue = "/") String folder, @RequestParam(defaultValue = "0") int offset,
 			@RequestParam(defaultValue = "20") int limit) throws RepositoryException {
 		return assets.list(folder, offset, limit);
+	}
+
+	@GetMapping("/content")
+	void content(@RequestParam String path, @RequestParam(defaultValue = "false") boolean view,
+			HttpServletResponse response) throws RepositoryException, IOException {
+		assets.send(path, view, response);
 	}
 
 	@GetMapping(path = "/thumbnail", produces = MediaType.IMAGE_PNG_VALUE)

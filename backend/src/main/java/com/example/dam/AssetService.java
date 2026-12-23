@@ -2,10 +2,12 @@ package com.example.dam;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
 
 import javax.jcr.Binary;
 import javax.jcr.Node;
@@ -14,6 +16,10 @@ import javax.jcr.PropertyType;
 import javax.jcr.RepositoryException;
 import javax.jcr.Value;
 
+import jakarta.servlet.http.HttpServletResponse;
+
+import org.springframework.http.ContentDisposition;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
@@ -30,6 +36,34 @@ class AssetService {
 	AssetService(DamContent content, ThumbnailService thumbnails) {
 		this.content = content;
 		this.thumbnails = thumbnails;
+	}
+
+	/**
+	 * Sends a file's bytes. It is offered as a download, unless it was asked to be viewed and really
+	 * is an image.
+	 */
+	void send(String path, boolean view, HttpServletResponse response) throws RepositoryException, IOException {
+		content.<Void, IOException>inSession(session -> {
+			Node file = DamContent.file(session, path);
+			Binary binary = file.getNode("jcr:content").getProperty("jcr:data").getBinary();
+			Optional<String> viewable = Optional.empty();
+			if (view) {
+				try (InputStream stream = binary.getStream()) {
+					viewable = AssetContent.viewableType(stream);
+				}
+			}
+			ContentDisposition disposition = (viewable.isPresent() ? ContentDisposition.inline()
+					: ContentDisposition.attachment()).filename(file.getName(), StandardCharsets.UTF_8).build();
+			response.setContentType(viewable.orElse(MediaType.APPLICATION_OCTET_STREAM_VALUE));
+			response.setContentLengthLong(binary.getSize());
+			response.setHeader(HttpHeaders.CONTENT_DISPOSITION, disposition.toString());
+			response.setHeader("X-Content-Type-Options", "nosniff");
+			// Copied straight across, so a large file is never held in memory.
+			try (InputStream stream = binary.getStream()) {
+				stream.transferTo(response.getOutputStream());
+			}
+			return null;
+		});
 	}
 
 	byte[] thumbnail(String path) throws RepositoryException, IOException {

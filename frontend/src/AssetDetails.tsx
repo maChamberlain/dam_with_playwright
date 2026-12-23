@@ -1,5 +1,5 @@
 import { useState, type SubmitEvent } from 'react'
-import { deleteAsset, saveMetadata, type Asset } from './api.ts'
+import { contentUrl, deleteAsset, saveMetadata, type Asset } from './api.ts'
 import DeleteButton from './DeleteButton.tsx'
 
 type Props = {
@@ -53,6 +53,20 @@ function AssetDetails({ asset, onSaved, onDeleted, onClose }: Props) {
   return (
     <form aria-label={`Details of ${asset.name}`} onSubmit={submit}>
       <h2>{asset.name}</h2>
+      <p>
+        <a href={contentUrl(asset.path)} download>
+          Download
+        </a>
+        {/* Only images that could be read get a thumbnail, so these can be shown. */}
+        {asset.thumbnail === 'ready' && (
+          <>
+            {' '}
+            <a href={contentUrl(asset.path, true)} target="_blank" rel="noreferrer">
+              Open full size
+            </a>
+          </>
+        )}
+      </p>
       <p>
         <label>
           Title <input value={title} maxLength={200} onChange={edit(setTitle)} />

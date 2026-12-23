@@ -14,6 +14,12 @@ export type Asset = {
   thumbnail: 'none' | 'pending' | 'ready' | 'failed'
 } & Metadata
 
+/** The file itself: as a download, or to view if the server finds it is an image. */
+export function contentUrl(path: string, view = false) {
+  const query = new URLSearchParams({ path, ...(view && { view: 'true' }) })
+  return `/api/assets/content?${query}`
+}
+
 export type Metadata = { title: string; description: string; tags: string[] }
 
 export async function saveMetadata(path: string, metadata: Metadata): Promise<Asset> {

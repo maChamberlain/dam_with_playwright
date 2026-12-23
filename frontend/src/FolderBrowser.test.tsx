@@ -412,3 +412,23 @@ test('shows when something could not be deleted', async () => {
 
   expect(await screen.findByRole('alert')).toHaveTextContent('Could not delete the folder')
 })
+
+test('offers to download a file, without a full size view unless it is an image', async () => {
+  listWithThumbnails('none')
+  await openDetails()
+
+  expect(screen.getByRole('link', { name: 'Download' })).toHaveAttribute(
+    'href',
+    '/api/assets/content?path=%2Fphoto+one.png',
+  )
+  expect(screen.queryByRole('link', { name: 'Open full size' })).not.toBeInTheDocument()
+})
+
+test('offers to open an image at full size in a new tab', async () => {
+  listWithThumbnails('ready')
+  await openDetails()
+
+  const link = screen.getByRole('link', { name: 'Open full size' })
+  expect(link).toHaveAttribute('href', '/api/assets/content?path=%2Fphoto+one.png&view=true')
+  expect(link).toHaveAttribute('target', '_blank')
+})
