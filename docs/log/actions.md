@@ -10,3 +10,4 @@
 - 2026-12-23: Slice 2 done. File upload in API and UI, persistent Oak storage, 100 MB limit; backend, UI and e2e tests pass.
 - 2026-12-23: Added slice 2 lessons to three skills; run-quiet now shows failure lines first.
 - 2026-12-23: Slice 3 done. Paged file list in API and UI; backend, UI, build, lint and e2e pass.
+- 2026-12-23: Committed slice 3. Slice 4 done: background thumbnails in API and UI; backend, UI, build, lint and e2e pass.

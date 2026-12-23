@@ -1,5 +1,8 @@
 package com.example.dam;
 
+import java.awt.image.BufferedImage;
+import java.io.ByteArrayOutputStream;
+import javax.imageio.ImageIO;
 import java.nio.file.Files;
 import java.nio.file.Path;
 
@@ -15,6 +18,7 @@ import org.springframework.context.ConfigurableApplicationContext;
 import org.springframework.mock.web.MockMultipartFile;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.awaitility.Awaitility.await;
 
 class PersistenceTest {
 
@@ -54,6 +58,38 @@ class PersistenceTest {
 		try (var binaries = Files.walk(directory.resolve("binaries"))) {
 			assertThat(binaries.filter(Files::isRegularFile).mapToLong(file -> file.toFile().length()))
 					.contains((long) content.length);
+		}
+	}
+
+	@Test
+	void finishesAThumbnailThatARestartInterrupted() throws Exception {
+		var png = new ByteArrayOutputStream();
+		ImageIO.write(new BufferedImage(10, 10, BufferedImage.TYPE_INT_RGB), "png", png);
+
+		try (var app = start()) {
+			AssetService assets = app.getBean(AssetService.class);
+			assets.upload("/", new MockMultipartFile("file", "photo.png", "image/png", png.toByteArray()));
+			await().until(() -> assets.list("/", 0, 1).items().getFirst().thumbnail().equals("ready"));
+
+			// Put it back to how it looks if the server stops before the work is done.
+			Session session = app.getBean(Repository.class)
+					.login(new SimpleCredentials("admin", "admin".toCharArray()));
+			try {
+				var id = session.getNode("/content/dam/photo.png/jcr:content").getIdentifier();
+				var thumbnail = session.getNode("/var/dam/thumbnails/" + id);
+				thumbnail.setProperty("status", "pending");
+				thumbnail.getProperty("data").remove();
+				session.save();
+			}
+			finally {
+				session.logout();
+			}
+		}
+
+		try (var app = start()) {
+			AssetService assets = app.getBean(AssetService.class);
+			await().until(() -> assets.list("/", 0, 1).items().getFirst().thumbnail().equals("ready"));
+			assertThat(assets.thumbnail("/photo.png")).isNotEmpty();
 		}
 	}
 }

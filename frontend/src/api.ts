@@ -6,7 +6,17 @@ export async function listFolders(parent: string, signal?: AbortSignal): Promise
   return response.json()
 }
 
-export type Asset = { name: string; path: string; mimeType: string; size: number }
+export type Asset = {
+  name: string
+  path: string
+  mimeType: string
+  size: number
+  thumbnail: 'none' | 'pending' | 'ready' | 'failed'
+}
+
+export function thumbnailUrl(path: string) {
+  return `/api/assets/thumbnail?${new URLSearchParams({ path })}`
+}
 
 export type AssetPage = { items: Asset[]; total: number; offset: number; limit: number }
 

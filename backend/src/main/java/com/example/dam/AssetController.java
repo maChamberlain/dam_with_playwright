@@ -5,6 +5,7 @@ import java.io.IOException;
 import javax.jcr.RepositoryException;
 
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -27,6 +28,11 @@ class AssetController {
 	AssetPage list(@RequestParam(defaultValue = "/") String folder, @RequestParam(defaultValue = "0") int offset,
 			@RequestParam(defaultValue = "20") int limit) throws RepositoryException {
 		return assets.list(folder, offset, limit);
+	}
+
+	@GetMapping(path = "/thumbnail", produces = MediaType.IMAGE_PNG_VALUE)
+	byte[] thumbnail(@RequestParam String path) throws RepositoryException, IOException {
+		return assets.thumbnail(path);
 	}
 
 	@PostMapping

@@ -26,3 +26,12 @@
   page buttons; a change between two requests can shift items across pages.
 - Listing reads all children of a folder to sort by name and count them, with no query or index.
   Revisit when folders hold thousands of files.
+- Thumbnails (PNG, at most 200 px a side) are kept in /var/dam/thumbnails under the content node's
+  identifier, with a status. nt:file and nt:resource allow no extra children or properties.
+- One background thread makes them with Java's ImageIO, so no new dependency. Pending ones are
+  picked up again at startup.
+- Only PNG, JPEG, GIF and BMP get thumbnails, and images over 40 megapixels are not decoded.
+  Only the generated PNG is served, never the uploaded file.
+- The UI polls the list every second while a thumbnail is pending.
+- Known limits: JPEG EXIF rotation is ignored, failed thumbnails are not retried, and files
+  uploaded before slice 4 have none.

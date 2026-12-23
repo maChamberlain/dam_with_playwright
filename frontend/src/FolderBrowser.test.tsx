@@ -34,6 +34,7 @@ const server = setupServer(
       path: `${folder === '/' ? '' : folder}/${name}`,
       mimeType: 'image/png',
       size: 2048,
+      thumbnail: 'none',
     }))
     return HttpResponse.json({ items, total: names.length, offset, limit })
   }),
@@ -198,4 +199,49 @@ test('shows when files cannot be loaded', async () => {
   render(<FolderBrowser />)
 
   expect(await screen.findByRole('alert')).toHaveTextContent('Cannot load files')
+})
+
+const asset = (thumbnail: string) => ({
+  name: 'photo one.png',
+  path: '/photo one.png',
+  mimeType: 'image/png',
+  size: 2048,
+  thumbnail,
+})
+
+/** Answers the file list with each thumbnail status in turn, then repeats the last. */
+function listWithThumbnails(...statuses: string[]) {
+  server.use(
+    http.get('*/api/assets', () => {
+      const status = statuses.length > 1 ? statuses.shift()! : statuses[0]
+      return HttpResponse.json({ items: [asset(status)], total: 1, offset: 0, limit: 20 })
+    }),
+  )
+}
+
+test('shows the thumbnail of an image', async () => {
+  listWithThumbnails('ready')
+  render(<FolderBrowser />)
+
+  expect(await screen.findByRole('img', { name: 'Thumbnail of photo one.png' })).toHaveAttribute(
+    'src',
+    '/api/assets/thumbnail?path=%2Fphoto+one.png',
+  )
+})
+
+test('checks again until a thumbnail has been generated', async () => {
+  listWithThumbnails('pending', 'pending', 'ready')
+  render(<FolderBrowser />)
+
+  expect(await screen.findByText('Making thumbnail…')).toBeInTheDocument()
+
+  expect(await screen.findByRole('img', {}, { timeout: 4000 })).toBeInTheDocument()
+  expect(screen.queryByText('Making thumbnail…')).not.toBeInTheDocument()
+})
+
+test('says when a thumbnail could not be made', async () => {
+  listWithThumbnails('failed')
+  render(<FolderBrowser />)
+
+  expect(await screen.findByText('No preview')).toBeInTheDocument()
 })

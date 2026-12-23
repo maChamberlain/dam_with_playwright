@@ -23,8 +23,27 @@ class AssetService {
 
 	private final DamContent content;
 
-	AssetService(DamContent content) {
+	private final ThumbnailService thumbnails;
+
+	AssetService(DamContent content, ThumbnailService thumbnails) {
 		this.content = content;
+		this.thumbnails = thumbnails;
+	}
+
+	byte[] thumbnail(String path) throws RepositoryException, IOException {
+		int slash = path.lastIndexOf('/');
+		if (!path.startsWith("/")) {
+			throw DamException.invalid("A file path must start with /");
+		}
+		String name = path.substring(slash + 1);
+		DamContent.requireValidName("file", name);
+		return content.<byte[], IOException>inSession(session -> {
+			Node folder = DamContent.folder(session, slash == 0 ? "/" : path.substring(0, slash));
+			if (!folder.hasNode(name + "/jcr:content")) {
+				throw DamException.notFound("File not found");
+			}
+			return thumbnails.read(folder.getNode(name + "/jcr:content"));
+		});
 	}
 
 	/** A page of a folder's files in name order. */
@@ -62,10 +81,10 @@ class AssetService {
 		}
 	}
 
-	private static Asset toAsset(Node file) throws RepositoryException {
+	private Asset toAsset(Node file) throws RepositoryException {
 		Node resource = file.getNode("jcr:content");
 		return new Asset(file.getName(), DamContent.relativePath(file), resource.getProperty("jcr:mimeType").getString(),
-				resource.getProperty("jcr:data").getLength());
+				resource.getProperty("jcr:data").getLength(), thumbnails.status(resource));
 	}
 
 	Asset upload(String folder, MultipartFile file) throws RepositoryException, IOException {
@@ -83,9 +102,14 @@ class AssetService {
 				Node resource = added.addNode("jcr:content", "nt:resource");
 				resource.setProperty("jcr:data", binary);
 				resource.setProperty("jcr:mimeType", mimeType);
+				thumbnails.register(resource, mimeType);
 				return added;
 			});
-			return new Asset(name, DamContent.relativePath(node), mimeType, binary.getSize());
+			Node resource = node.getNode("jcr:content");
+			// Read before starting the work, so the response does not depend on how fast it is.
+			Asset asset = toAsset(node);
+			thumbnails.generateLater(resource);
+			return asset;
 		});
 	}
 }

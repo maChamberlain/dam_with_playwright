@@ -17,7 +17,11 @@ class DamException extends RuntimeException {
 	}
 
 	static DamException notFound() {
-		return new DamException(HttpStatus.NOT_FOUND, "Folder not found");
+		return notFound("Folder not found");
+	}
+
+	static DamException notFound(String message) {
+		return new DamException(HttpStatus.NOT_FOUND, message);
 	}
 
 	static DamException duplicate(String message) {
