@@ -12,3 +12,7 @@ Left out: picking a folder with a button, cancelling, and trying failed files ag
 
 ## Done when
 UI and Playwright tests, build and lint pass.
+
+## Added after
+18. Hidden system files in a dropped folder are left out, and the browser asks before leaving the
+    page while files are being uploaded.

@@ -32,7 +32,7 @@ function UploadForm({ results, progress, onUpload }: Props) {
       <p>You can also drag files and folders onto the page.</p>
       {progress && progress.total > 0 && (
         <p>
-          {`${progress.done} of ${progress.total} files done`}{' '}
+          {`${progress.done} of ${progress.total} ${progress.total === 1 ? 'file' : 'files'} done`}{' '}
           <progress aria-label="Upload progress" value={progress.done} max={progress.total} />
         </p>
       )}

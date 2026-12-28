@@ -41,3 +41,5 @@
 - 2026-12-28: Updated the jcr-testing, playwright, tdd-cycle and ui-testing skills; made the e2e ports configurable. Committed with plan 006, fast-forwarded main and pushed it.
 - 2026-12-28: Plan 007 done: folders can be dropped to upload them with everything in them, in one queue with progress. UI tests, build, lint and all 141 Playwright tests pass. No backend change.
 - 2026-12-28: Committed plan 007, fast-forwarded main and pushed it.
+- 2026-12-28: Dropped folders leave out hidden system files, and the page asks before leaving during an upload. UI and Playwright tests, build and lint pass. No backend change.
+- 2026-12-28: Committed slice 18, fast-forwarded main and pushed it.

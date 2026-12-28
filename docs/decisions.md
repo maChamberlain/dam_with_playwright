@@ -109,3 +109,6 @@
 - A dropped folder that is already there is added to, and files in it whose name is taken are
   numbered. So dropping the same folder twice makes a second copy of each file.
 - A dropped folder is reported in one line with its number of files. Only failures are named.
+- Thumbs.db, desktop.ini, .DS_Store and ._ files are left out of a dropped folder without a message.
+  Other hidden files, such as .env, are uploaded, as they may be wanted.
+- While files are being uploaded the browser asks before leaving the page. It uses its own words.

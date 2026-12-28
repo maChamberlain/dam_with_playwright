@@ -1220,3 +1220,46 @@ test('queues drops, says how far it is, and finishes one before the next', async
   expect(screen.queryByText(/of 3 files/)).not.toBeInTheDocument()
   expect(uploadButton()).toBeInTheDocument()
 })
+
+test('leaves out the hidden files that systems put in folders', async () => {
+  acceptNamedUploads()
+  render(<FolderBrowser />)
+
+  drop(
+    folderEntry(
+      'Photos',
+      ...['Thumbs.db', 'desktop.ini', '.DS_Store', '._a.png', 'a.png', '.env'].map(fileEntry),
+      folderEntry('Team', fileEntry('thumbs.db')),
+    ),
+  )
+
+  expect(await screen.findByText('Uploaded folder Photos with 2 files')).toBeInTheDocument()
+  expect(files).toEqual({ '/Photos': ['a.png', '.env'] })
+  expect(folders['/Photos'].map((folder) => folder.name)).toEqual(['Team'])
+})
+
+/** Tries to leave the page, and returns whether the browser would ask first. */
+const asksBeforeLeaving = () => !window.dispatchEvent(new Event('beforeunload', { cancelable: true }))
+
+test('warns before leaving the page only while files are being uploaded', async () => {
+  let finish = () => {}
+  acceptNamedUploads()
+  server.use(
+    http.post('*/api/assets', async () => {
+      await new Promise<void>((go) => (finish = go))
+      return undefined
+    }),
+  )
+  render(<FolderBrowser />)
+  expect(asksBeforeLeaving()).toBe(false)
+
+  fireEvent.drop(document.body, dragged('a.png'))
+  expect(await screen.findByText('0 of 1 file done')).toBeInTheDocument()
+  expect(asksBeforeLeaving()).toBe(true)
+
+  await waitFor(() => {
+    finish()
+    expect(screen.getByText('Uploaded a.png')).toBeInTheDocument()
+  })
+  await waitFor(() => expect(asksBeforeLeaving()).toBe(false))
+})

@@ -8,6 +8,8 @@ test('drop a folder from the computer and find everything in it uploaded', async
   const photos = testInfo.outputPath('Photos')
   await mkdir(join(photos, 'Team', 'Empty'), { recursive: true })
   await writeFile(join(photos, 'Team', 'inner.txt'), 'inner')
+  // Left by the system, so not uploaded.
+  await writeFile(join(photos, 'Team', 'Thumbs.db'), 'hidden')
   // A browser reads a folder 100 files at a time, so this takes more than one read.
   const names = Array.from({ length: 105 }, (_, number) => `file-${String(number).padStart(3, '0')}.txt`)
   await Promise.all(names.map((name) => writeFile(join(photos, name), name)))
@@ -32,4 +34,31 @@ test('drop a folder from the computer and find everything in it uploaded', async
   expect((await listed(request, `${folder}/Photos/Team`)).items.map((item) => item.name)).toEqual(['inner.txt'])
   const inside = await request.get('/api/folders', { params: { parent: `${folder}/Photos/Team` } })
   expect((await inside.json()).map((item: { name: string }) => item.name)).toEqual(['Empty'])
+})
+
+test('ask before leaving the page while a file is being uploaded', async ({ page, request }) => {
+  const folder = await newFolder(request, 'leave')
+  await page.goto('/')
+  await page.getByRole('button', { name: folder.slice(1), exact: true }).click()
+  let release = () => {}
+  const held = new Promise<void>((go) => (release = go))
+  await page.route('**/api/assets', async (route) => {
+    if (route.request().method() === 'POST') await held
+    await route.continue()
+  })
+  await page
+    .getByLabel('File', { exact: true })
+    .setInputFiles({ name: 'slow.txt', mimeType: 'text/plain', buffer: Buffer.from('slow') })
+  await page.getByRole('button', { name: 'Upload', exact: true }).click()
+  await expect(page.getByRole('progressbar', { name: 'Upload progress' })).toBeVisible()
+
+  const asked = page.waitForEvent('dialog')
+  await page.close({ runBeforeUnload: true })
+  const dialog = await asked
+  expect(dialog.type()).toBe('beforeunload')
+  await dialog.dismiss()
+
+  // Staying lets the upload finish.
+  release()
+  await expect(page.getByText('Uploaded slow.txt')).toBeVisible()
 })

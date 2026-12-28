@@ -7,6 +7,9 @@ export type Dropped = {
   unreadable: string[]
 }
 
+/** Files that Windows and macOS keep in folders without showing them. */
+const SYSTEM_FILE = /^(thumbs\.db|desktop\.ini|\.ds_store|\._.*)$/i
+
 /** Reads the files and folders of a drop, with everything in the folders. */
 export function readDrop(data: DataTransfer): Promise<Dropped> {
   // Taken before the first wait, as the browser empties the drop when its event is over.
@@ -20,6 +23,8 @@ export function readDrop(data: DataTransfer): Promise<Dropped> {
 }
 
 async function add(entry: FileSystemEntry, folder: string, dropped: Dropped) {
+  // One dropped by itself was meant, but in a folder the user may not know it is there.
+  if (entry.isFile && folder && SYSTEM_FILE.test(entry.name)) return
   const path = folder ? `${folder}/${entry.name}` : entry.name
   try {
     if (entry.isFile) {

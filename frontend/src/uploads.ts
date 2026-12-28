@@ -23,6 +23,15 @@ export function useUploads(onUploaded: () => void) {
   const queue = useRef<Promise<unknown>>(Promise.resolve())
   const queued = useRef(0)
   const nextId = useRef(0)
+  const uploading = progress !== undefined
+
+  useEffect(() => {
+    if (!uploading) return
+    // The browser asks before leaving, in its own words, as that would stop the uploads.
+    const ask = (event: BeforeUnloadEvent) => event.preventDefault()
+    window.addEventListener('beforeunload', ask)
+    return () => window.removeEventListener('beforeunload', ask)
+  }, [uploading])
 
   /** Runs the work once everything before it is finished. */
   function enqueue<T>(work: () => Promise<T>): Promise<T> {
