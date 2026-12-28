@@ -1,51 +1,133 @@
 import { useEffect, useRef, useState } from 'react'
-import { uploadAsset } from './api.ts'
+import { ensureFolder, uploadAsset } from './api.ts'
+import { readDrop, type Dropped } from './drops.ts'
+import { parentOf } from './paths.ts'
 
-export type UploadResult = { id: number; folder: string; name: string; error?: string }
-
-/** Uploads files one by one, so that one failure does not stop the rest. */
-export function useUploads(onUploaded: () => void) {
-  const [results, setResults] = useState<UploadResult[]>([])
-  const [running, setRunning] = useState(0)
-  const active = useRef(0)
-  const nextId = useRef(0)
-
-  /** Returns the files that could not be uploaded. */
-  async function upload(folder: string, files: File[]) {
-    // Files added while others are still going up join the same report.
-    if (active.current === 0) setResults([])
-    active.current += 1
-    setRunning(active.current)
-    const failed: File[] = []
-    for (const file of files) {
-      const result: UploadResult = { id: nextId.current++, folder, name: file.name }
-      try {
-        result.name = (await uploadAsset(folder, file)).name
-        onUploaded()
-      } catch (failure) {
-        result.error = (failure as Error).message
-        failed.push(file)
-      }
-      setResults((earlier) => [...earlier, result])
-    }
-    active.current -= 1
-    setRunning(active.current)
-    return failed
-  }
-
-  return { results, uploading: running > 0, upload }
+export type UploadResult = {
+  id: number
+  /** The folder that was open. */
+  folder: string
+  name: string
+  error?: string
+  /** For a folder, how many files were uploaded into it. */
+  files?: number
 }
 
 /**
- * Takes over files dragged onto the page, which the browser would otherwise open in place of the
- * app. Without a handler they are ignored.
+ * Uploads files one by one, so that one failure does not stop the rest. Uploads started while
+ * others are still going wait their turn.
  */
-export function useFileDrop(onFiles?: (files: File[]) => void) {
+export function useUploads(onUploaded: () => void) {
+  const [results, setResults] = useState<UploadResult[]>([])
+  const [progress, setProgress] = useState<{ done: number; total: number }>()
+  const queue = useRef<Promise<unknown>>(Promise.resolve())
+  const queued = useRef(0)
+  const nextId = useRef(0)
+
+  /** Runs the work once everything before it is finished. */
+  function enqueue<T>(work: () => Promise<T>): Promise<T> {
+    // Files added while others are still going up join the same report.
+    if (queued.current === 0) {
+      setResults([])
+      setProgress({ done: 0, total: 0 })
+    }
+    queued.current += 1
+    const result = queue.current.then(work).finally(() => {
+      queued.current -= 1
+      if (queued.current === 0) setProgress(undefined)
+    })
+    queue.current = result.catch(() => {})
+    return result
+  }
+
+  const count = (done: number, total: number) =>
+    setProgress((current) => current && { done: current.done + done, total: current.total + total })
+
+  function report(result: Omit<UploadResult, 'id'>) {
+    const id = nextId.current++
+    setResults((earlier) => [...earlier, { ...result, id }])
+  }
+
+  /** Returns the files that could not be uploaded. */
+  function upload(folder: string, files: File[]) {
+    const result = enqueue(async () => {
+      const failed: File[] = []
+      for (const file of files) {
+        try {
+          const { name } = await uploadAsset(folder, file)
+          onUploaded()
+          report({ folder, name })
+        } catch (failure) {
+          report({ folder, name: file.name, error: (failure as Error).message })
+          failed.push(file)
+        }
+        count(1, 0)
+      }
+      return failed
+    })
+    count(0, files.length)
+    return result
+  }
+
+  /** Creates the dropped folders in the open one, and uploads every file to its place. */
+  function uploadDrop(open: string, reading: Promise<Dropped>) {
+    void enqueue(async () => sendDrop(open, await reading))
+    // Counted as soon as it is read, even if its turn comes later.
+    void reading.then(({ files }) => count(0, files.length))
+  }
+
+  async function sendDrop(open: string, { folders, files, unreadable }: Dropped) {
+    for (const name of unreadable) report({ folder: open, name, error: 'Could not read it' })
+    const placeOf = (folder: string) => `${open}/${folder}`.replace(/^\/+|\/+$/g, '').replace(/^/, '/')
+    const missing: string[] = []
+    const isMissing = (folder: string) => missing.some((gone) => `${folder}/`.startsWith(`${gone}/`))
+    for (const folder of folders) {
+      // The folder it is in was reported, which covers this one.
+      if (isMissing(folder)) continue
+      const place = placeOf(folder)
+      try {
+        await ensureFolder(parentOf(place), place.slice(place.lastIndexOf('/') + 1))
+      } catch (failure) {
+        missing.push(folder)
+        report({ folder: open, name: folder, error: `${(failure as Error).message}. Nothing in it was uploaded` })
+      }
+    }
+    if (folders.length > 0) onUploaded()
+
+    const counts = new Map(folders.filter((folder) => !folder.includes('/') && !isMissing(folder)).map((folder) => [folder, 0]))
+    for (const { folder, file } of files) {
+      if (isMissing(folder)) {
+        count(1, 0)
+        continue
+      }
+      try {
+        const { name } = await uploadAsset(placeOf(folder), file)
+        const [top] = folder.split('/')
+        if (top) counts.set(top, counts.get(top)! + 1)
+        else report({ folder: open, name })
+      } catch (failure) {
+        const name = folder ? `${folder}/${file.name}` : file.name
+        report({ folder: open, name, error: (failure as Error).message })
+      }
+      count(1, 0)
+    }
+    for (const [name, uploaded] of counts) report({ folder: open, name, files: uploaded })
+    onUploaded()
+  }
+
+  return { results, progress, upload, uploadDrop }
+}
+
+/**
+ * Takes over files and folders dragged onto the page, which the browser would otherwise open in
+ * place of the app. Without a handler they are ignored.
+ */
+export function useFileDrop(onDrop?: (reading: Promise<Dropped>) => void) {
   useEffect(() => {
     function handle(event: DragEvent) {
       if (!event.dataTransfer?.types.includes('Files')) return
       event.preventDefault()
-      if (event.type === 'drop') onFiles?.(Array.from(event.dataTransfer.files))
+      if (event.type === 'drop') onDrop?.(readDrop(event.dataTransfer))
     }
     window.addEventListener('dragover', handle)
     window.addEventListener('drop', handle)
@@ -53,5 +135,5 @@ export function useFileDrop(onFiles?: (files: File[]) => void) {
       window.removeEventListener('dragover', handle)
       window.removeEventListener('drop', handle)
     }
-  }, [onFiles])
+  }, [onDrop])
 }

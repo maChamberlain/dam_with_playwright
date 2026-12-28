@@ -166,9 +166,19 @@ export async function createFolder(parent: string, name: string): Promise<void> 
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ parent, name }),
-  })
-  if (!response.ok) {
-    const problem = await response.json().catch(() => null)
+  }).catch(() => null)
+  if (!response?.ok) {
+    const problem = await response?.json().catch(() => null)
     throw new Error(problem?.detail ?? 'Could not create the folder')
+  }
+}
+
+/** Creates a folder, unless there already is one. */
+export async function ensureFolder(parent: string, name: string): Promise<void> {
+  try {
+    await createFolder(parent, name)
+  } catch (refusal) {
+    const existing = await listFolders(parent).catch(() => [])
+    if (!existing.some((folder) => folder.name === name)) throw refusal
   }
 }

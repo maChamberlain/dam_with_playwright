@@ -42,7 +42,7 @@ function FolderBrowser() {
   const place = inTrash ? 'trash' : search === undefined ? `folder:${path}` : `search:${search}`
   const selection = useSelection(place, reload)
   // Search results and the trash are not folders, so files dropped on them have nowhere to go.
-  useFileDrop(search === undefined && !inTrash ? (files) => uploads.upload(path, files) : undefined)
+  useFileDrop(search === undefined && !inTrash ? (reading) => uploads.uploadDrop(path, reading) : undefined)
 
   if (inTrash) {
     return (
@@ -178,7 +178,7 @@ function FolderBrowser() {
         <AssetList key={`files:${path}`} folder={path} version={version} selection={selection}>
           <UploadForm
             results={uploads.results.filter((result) => result.folder === path)}
-            uploading={uploads.uploading}
+            progress={uploads.progress}
             onUpload={(files) => uploads.upload(path, files)}
           />
         </AssetList>

@@ -3,11 +3,12 @@ import type { UploadResult } from './uploads.ts'
 
 type Props = {
   results: UploadResult[]
-  uploading: boolean
+  /** Set while files are being uploaded. */
+  progress?: { done: number; total: number }
   onUpload: (files: File[]) => Promise<File[]>
 }
 
-function UploadForm({ results, uploading, onUpload }: Props) {
+function UploadForm({ results, progress, onUpload }: Props) {
   const [chosen, setChosen] = useState<File[]>([])
 
   async function submit(event: SubmitEvent<HTMLFormElement>) {
@@ -25,12 +26,18 @@ function UploadForm({ results, uploading, onUpload }: Props) {
         File{' '}
         <input type="file" multiple onChange={(event) => setChosen(Array.from(event.target.files ?? []))} />
       </label>{' '}
-      <button type="submit" disabled={chosen.length === 0 || uploading}>
-        {uploading ? 'Uploading…' : 'Upload'}
+      <button type="submit" disabled={chosen.length === 0 || progress !== undefined}>
+        {progress ? 'Uploading…' : 'Upload'}
       </button>
-      <p>You can also drag files onto the page.</p>
+      <p>You can also drag files and folders onto the page.</p>
+      {progress && progress.total > 0 && (
+        <p>
+          {`${progress.done} of ${progress.total} files done`}{' '}
+          <progress aria-label="Upload progress" value={progress.done} max={progress.total} />
+        </p>
+      )}
       <div aria-live="polite">
-        {results.map((result) => !result.error && <p key={result.id}>Uploaded {result.name}</p>)}
+        {results.map((result) => !result.error && <p key={result.id}>{describe(result)}</p>)}
       </div>
       {results.map(
         (result) =>
@@ -42,6 +49,11 @@ function UploadForm({ results, uploading, onUpload }: Props) {
       )}
     </form>
   )
+}
+
+function describe({ name, files }: UploadResult) {
+  if (files === undefined) return `Uploaded ${name}`
+  return `Uploaded folder ${name} with ${files === 1 ? '1 file' : `${files} files`}`
 }
 
 export default UploadForm

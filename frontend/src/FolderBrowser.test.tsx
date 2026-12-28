@@ -1088,3 +1088,135 @@ test('opens the panel from anywhere on the row but the checkbox', async () => {
   fireEvent.click(screen.getByRole('cell', { name: 'image/png' }))
   expect(detailsPanel()).toBeInTheDocument()
 })
+
+type Entry = { isFile: boolean; isDirectory: boolean; name: string }
+
+const fileEntry = (name: string) => ({
+  isFile: true,
+  isDirectory: false,
+  name,
+  file: (found: (file: File) => void) => found(pictures(name)[0]),
+})
+
+/** A dragged folder. As in a browser, what is in it comes in parts until there is no more. */
+const folderEntry = (name: string, ...children: Entry[]) => ({
+  isFile: false,
+  isDirectory: true,
+  name,
+  createReader: () => {
+    const left = [...children]
+    return { readEntries: (found: (entries: Entry[]) => void) => found(left.splice(0, 2)) }
+  },
+})
+
+const drop = (...entries: Entry[]) =>
+  fireEvent.drop(document.body, {
+    dataTransfer: {
+      types: ['Files'],
+      files: [],
+      items: entries.map((entry) => ({ kind: 'file', webkitGetAsEntry: () => entry })),
+    },
+  })
+
+test('uploads a dropped folder with its subfolders and files', async () => {
+  acceptNamedUploads()
+  render(<FolderBrowser />)
+  fireEvent.click(await screen.findByRole('button', { name: 'Marketing' }))
+  await screen.findByRole('button', { name: '2026' })
+
+  drop(
+    folderEntry(
+      'Photos',
+      fileEntry('a.png'),
+      folderEntry('Team', fileEntry('b.png')),
+      folderEntry('Empty'),
+    ),
+    fileEntry('loose.png'),
+  )
+
+  expect(await screen.findByText('Uploaded folder Photos with 2 files')).toBeInTheDocument()
+  expect(screen.getByText('Uploaded loose.png')).toBeInTheDocument()
+  expect(await screen.findByRole('button', { name: 'Photos' })).toBeInTheDocument()
+  expect(folders['/Marketing/Photos'].map((folder) => folder.name)).toEqual(['Team', 'Empty'])
+  expect(files).toEqual({
+    '/Marketing': ['loose.png'],
+    '/Marketing/Photos': ['a.png'],
+    '/Marketing/Photos/Team': ['b.png'],
+  })
+})
+
+test('adds to a dropped folder that is already there', async () => {
+  acceptNamedUploads()
+  render(<FolderBrowser />)
+  await screen.findByRole('button', { name: 'Marketing' })
+
+  drop(folderEntry('Marketing', fileEntry('a.png'), folderEntry('2026', fileEntry('b.png'))))
+
+  expect(await screen.findByText('Uploaded folder Marketing with 2 files')).toBeInTheDocument()
+  expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  expect(files).toEqual({ '/Marketing': ['a.png'], '/Marketing/2026': ['b.png'] })
+})
+
+test('says what in a dropped folder failed, and uploads the rest', async () => {
+  acceptNamedUploads('bad.png')
+  server.use(
+    http.post('*/api/folders', async ({ request }) => {
+      const { name } = (await request.clone().json()) as { name: string }
+      if (name !== 'a:b') return undefined
+      return HttpResponse.json({ detail: 'A folder name cannot contain :' }, { status: 400 })
+    }),
+  )
+  const unreadable = { ...fileEntry('locked.png'), file: (_: unknown, failed: () => void) => failed() }
+  render(<FolderBrowser />)
+
+  drop(
+    folderEntry(
+      'Photos',
+      fileEntry('bad.png'),
+      unreadable,
+      folderEntry('a:b', fileEntry('lost.png'), folderEntry('Deep')),
+      fileEntry('good.png'),
+    ),
+  )
+
+  expect(await screen.findByText('Uploaded folder Photos with 1 file')).toBeInTheDocument()
+  expect(screen.getAllByRole('alert').map((alert) => alert.textContent)).toEqual([
+    'Photos/locked.png: Could not read it',
+    'Photos/a:b: A folder name cannot contain :. Nothing in it was uploaded',
+    'Photos/bad.png: A file with that name already exists',
+  ])
+  expect(files).toEqual({ '/Photos': ['good.png'] })
+})
+
+test('queues drops, says how far it is, and finishes one before the next', async () => {
+  acceptNamedUploads()
+  const waiting: (() => void)[] = []
+  const started: string[] = []
+  server.use(
+    http.post('*/api/assets', async ({ request }) => {
+      started.push(/Content-Type: image\/png\r\n\r\n(.*)\r\n/.exec(await request.clone().text())![1])
+      await new Promise<void>((go) => waiting.push(go))
+      return undefined
+    }),
+  )
+  render(<FolderBrowser />)
+
+  drop(folderEntry('One', fileEntry('a.png'), fileEntry('b.png')))
+  drop(folderEntry('Two', fileEntry('c.png')))
+
+  expect(await screen.findByText('0 of 3 files done')).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Uploading…' })).toBeDisabled()
+  await waitFor(() => expect(started).toEqual(['a.png']))
+  waiting.shift()!()
+  expect(await screen.findByText('1 of 3 files done')).toBeInTheDocument()
+  await waitFor(() => expect(started).toEqual(['a.png', 'b.png']))
+  expect(folders['/'].map((folder) => folder.name)).toEqual(['Marketing', 'One'])
+  waiting.shift()!()
+  await waitFor(() => expect(started).toEqual(['a.png', 'b.png', 'c.png']))
+  waiting.shift()!()
+
+  expect(await screen.findByText('Uploaded folder Two with 1 file')).toBeInTheDocument()
+  expect(screen.getByText('Uploaded folder One with 2 files')).toBeInTheDocument()
+  expect(screen.queryByText(/of 3 files/)).not.toBeInTheDocument()
+  expect(uploadButton()).toBeInTheDocument()
+})

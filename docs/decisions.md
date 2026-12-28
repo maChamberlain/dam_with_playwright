@@ -104,3 +104,8 @@
   do not all fit, the folders move above the files. On a narrow window the panel is below the files
   and is scrolled to. Clicking a row opens it; the checkbox still only selects for deleting.
 - Playwright can run beside servers that are already up: E2E_PORT_OFFSET moves both of its ports.
+- A dropped folder is read in the browser and sent through the existing endpoints: folders first,
+  then files one by one. Uploads and drops share one queue, so a second drop waits for the first.
+- A dropped folder that is already there is added to, and files in it whose name is taken are
+  numbered. So dropping the same folder twice makes a second copy of each file.
+- A dropped folder is reported in one line with its number of files. Only failures are named.

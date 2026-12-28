@@ -4,7 +4,7 @@ A digital asset management (DAM) app for storing, organising and finding files. 
 
 You can:
 
-- upload one or several files, by picking or dropping them (up to 100 MB each)
+- upload files by picking or dropping them, and whole folders by dropping them (up to 100 MB a file)
 - organise files in folders, and rename, move or delete files and folders
 - restore deleted files and folders from the trash, or delete them forever
 - edit file details such as title and tags

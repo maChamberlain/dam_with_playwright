@@ -39,3 +39,5 @@
 - 2026-12-28: Committed plan 005 and the numbering of files, fast-forwarded main and pushed it.
 - 2026-12-28: Plan 006 done: details of a file in a panel beside the list. UI tests, build, lint and all 140 Playwright tests pass; screenshots checked at three widths. No backend change.
 - 2026-12-28: Updated the jcr-testing, playwright, tdd-cycle and ui-testing skills; made the e2e ports configurable. Committed with plan 006, fast-forwarded main and pushed it.
+- 2026-12-28: Plan 007 done: folders can be dropped to upload them with everything in them, in one queue with progress. UI tests, build, lint and all 141 Playwright tests pass. No backend change.
+- 2026-12-28: Committed plan 007, fast-forwarded main and pushed it.
