@@ -1,0 +1,325 @@
+import { expect, test, type APIRequestContext } from '@playwright/test'
+import {
+  createFolder,
+  expectRefusal,
+  expectThumbnailStatus,
+  list,
+  listed,
+  newFolder,
+  saveMetadata,
+  text,
+  unique,
+  uploaded,
+  uploadImage,
+} from './client.ts'
+
+// Emptying the trash affects every test that uses it, so they are all in this file, including the
+// journey through the page. Tests in one file run one after another.
+
+type TrashItem = { id: string; kind: 'file' | 'folder'; name: string; path: string; deleted: string }
+
+async function trash(request: APIRequestContext): Promise<TrashItem[]> {
+  const response = await request.get('/api/trash')
+  expect(response.status()).toBe(200)
+  return response.json()
+}
+
+/** Deletes a file or folder, and returns it as it is in the trash. */
+async function trashed(request: APIRequestContext, kind: 'assets' | 'folders', path: string) {
+  const params = { path, ...(kind === 'folders' && { recursive: true }) }
+  expect((await request.delete(`/api/${kind}`, { params })).status()).toBe(204)
+  const item = (await trash(request)).find((candidate) => candidate.path === path)
+  expect(item, `${path} in the trash`).toBeDefined()
+  return item!
+}
+
+const restore = (request: APIRequestContext, id: string) => request.post(`/api/trash/${id}/restore`)
+
+test('moves a deleted file to the trash, out of lists and searches', async ({ request }) => {
+  const folder = await newFolder(request)
+  const name = `${unique('gone')}.txt`
+  await uploaded(request, folder, name)
+  const before = Date.now()
+
+  const item = await trashed(request, 'assets', `${folder}/${name}`)
+
+  expect(item).toMatchObject({ kind: 'file', name, path: `${folder}/${name}` })
+  expect(Math.abs(Date.parse(item.deleted) - before)).toBeLessThan(60_000)
+  expect((await listed(request, folder)).total).toBe(0)
+  const search = await request.get('/api/assets/search', { params: { q: name } })
+  expect((await search.json()).total).toBe(0)
+})
+
+test('restores a file with its bytes, details and thumbnail', async ({ request }) => {
+  const folder = await newFolder(request)
+  const path = `${folder}/a.png`
+  await uploadImage(request, folder, 'a.png')
+  await saveMetadata(request, path, '{"title": "Team", "tags": ["brand"]}')
+  const [original] = (await listed(request, folder)).items
+  const { id } = await trashed(request, 'assets', path)
+
+  expect((await restore(request, id)).status()).toBe(200)
+
+  expect((await listed(request, folder)).items).toEqual([original])
+  await expectThumbnailStatus(request, path, 'ready')
+  expect((await request.get('/api/assets/thumbnail', { params: { path } })).status()).toBe(200)
+  expect((await trash(request)).some((item) => item.id === id)).toBe(false)
+  expect((await restore(request, id)).status()).toBe(404)
+})
+
+test('restores a folder with everything in it', async ({ request }) => {
+  const folder = await newFolder(request)
+  await createFolder(request, folder, 'inner')
+  await uploaded(request, `${folder}/inner`, 'a.txt')
+
+  const item = await trashed(request, 'folders', folder)
+  expect(item).toMatchObject({ kind: 'folder', name: folder.slice(1) })
+  expect((await list(request, folder)).status()).toBe(404)
+
+  expect((await restore(request, item.id)).status()).toBe(200)
+  const stored = await request.get('/api/assets/content', { params: { path: `${folder}/inner/a.txt` } })
+  expect(await stored.body()).toEqual(text)
+})
+
+test('keeps files with the same path apart, latest first', async ({ request }) => {
+  const folder = await newFolder(request)
+  const path = `${folder}/a.txt`
+  await uploaded(request, folder, 'a.txt', Buffer.from('first'))
+  await trashed(request, 'assets', path)
+  await uploaded(request, folder, 'a.txt', Buffer.from('second'))
+  await trashed(request, 'assets', path)
+
+  const [latest, earlier] = (await trash(request)).filter((item) => item.path === path)
+  expect((await restore(request, latest.id)).status()).toBe(200)
+
+  const stored = await request.get('/api/assets/content', { params: { path } })
+  expect((await stored.body()).toString()).toBe('second')
+  const second = await restore(request, earlier.id)
+  expect(await second.json()).toEqual({ path: `${folder}/a(1).txt`, left: [] })
+  const numbered = await request.get('/api/assets/content', { params: { path: `${folder}/a(1).txt` } })
+  expect((await numbered.body()).toString()).toBe('first')
+})
+
+/** Uploads a file and deletes it, and returns its name in the trash. */
+async function trashedName(request: APIRequestContext, folder: string, name: string) {
+  await uploaded(request, folder, name)
+  return (await trashed(request, 'assets', `${folder}/${name}`)).name
+}
+
+test('numbers files in the trash that had the same path, until they are restored', async ({ request }) => {
+  const folder = await newFolder(request)
+  expect(await trashedName(request, folder, 'logo.jpg')).toBe('logo.jpg')
+  expect(await trashedName(request, folder, 'logo.jpg')).toBe('logo(1).jpg')
+  expect(await trashedName(request, folder, 'logo.jpg')).toBe('logo(2).jpg')
+
+  const items = (await trash(request)).filter((item) => item.path === `${folder}/logo.jpg`)
+  expect(items.map((item) => item.name)).toEqual(['logo(2).jpg', 'logo(1).jpg', 'logo.jpg'])
+  expect((await restore(request, items[1].id)).status()).toBe(200)
+
+  // It has its own name again, and its number is free for the next one.
+  expect((await listed(request, folder)).items.map((item) => item.name)).toEqual(['logo.jpg'])
+  expect((await trashed(request, 'assets', `${folder}/logo.jpg`)).name).toBe('logo(1).jpg')
+})
+
+test('does not number files with the same name from different folders', async ({ request }) => {
+  const [first, second] = [await newFolder(request), await newFolder(request)]
+
+  expect(await trashedName(request, first, 'logo.jpg')).toBe('logo.jpg')
+  expect(await trashedName(request, second, 'logo.jpg')).toBe('logo.jpg')
+})
+
+test('skips a number that a file really has in its name', async ({ request }) => {
+  const folder = await newFolder(request)
+  await trashedName(request, folder, 'logo(1).jpg')
+  await trashedName(request, folder, 'logo.jpg')
+
+  expect(await trashedName(request, folder, 'logo.jpg')).toBe('logo(2).jpg')
+})
+
+test('numbers folders after the whole name', async ({ request }) => {
+  const folder = await newFolder(request)
+  const names: string[] = []
+  for (let count = 0; count < 2; count++) {
+    await createFolder(request, folder, 'v1.0')
+    names.push((await trashed(request, 'folders', `${folder}/v1.0`)).name)
+  }
+
+  expect(names).toEqual(['v1.0', 'v1.0(1)'])
+})
+
+test('recreates only the missing folders when restoring a file', async ({ request }) => {
+  const top = await newFolder(request)
+  const middle = `${top}/middle`
+  const inner = `${middle}/inner`
+  await createFolder(request, top, 'middle')
+  await createFolder(request, middle, 'inner')
+  await createFolder(request, middle, 'sibling')
+  await uploaded(request, inner, 'wanted.txt')
+  await uploaded(request, inner, 'other.txt')
+  await uploaded(request, middle, 'above.txt')
+  const file = await trashed(request, 'assets', `${inner}/wanted.txt`)
+  const folder = await trashed(request, 'folders', middle)
+
+  expect((await restore(request, file.id)).status()).toBe(200)
+
+  // The file is back in its place, and nothing else came with it.
+  const files = await listed(request, top, { recursive: true })
+  expect(files.items.map((item) => item.path)).toEqual([`${inner}/wanted.txt`])
+  const folders = await request.get('/api/folders', { params: { parent: middle } })
+  expect(await folders.json()).toEqual([{ name: 'inner', path: inner }])
+
+  // The rest is still in the trash, and joins the recreated folders when restored.
+  expect((await trash(request)).some((item) => item.id === folder.id)).toBe(true)
+  const rest = await restore(request, folder.id)
+  expect(rest.status()).toBe(200)
+  expect(await rest.json()).toEqual({ path: middle, left: [] })
+  const all = await listed(request, top, { recursive: true })
+  expect(all.items.map((item) => item.path)).toEqual([
+    `${middle}/above.txt`,
+    `${inner}/other.txt`,
+    `${inner}/wanted.txt`,
+  ])
+  const both = await request.get('/api/folders', { params: { parent: middle } })
+  expect((await both.json()).map((item: { name: string }) => item.name)).toEqual(['inner', 'sibling'])
+  expect((await trash(request)).some((item) => item.id === folder.id)).toBe(false)
+})
+
+test('merges a restored folder, numbering files whose names are taken', async ({ request }) => {
+  const top = await newFolder(request)
+  await createFolder(request, top, 'inner')
+  await uploaded(request, top, 'free.txt')
+  await uploaded(request, `${top}/inner`, 'taken.txt', Buffer.from('old'))
+  await createFolder(request, top, 'kind')
+  await uploaded(request, `${top}/kind`, 'inside.txt')
+  const folder = await trashed(request, 'folders', top)
+  await createFolder(request, '/', top.slice(1))
+  await createFolder(request, top, 'inner')
+  await uploaded(request, `${top}/inner`, 'taken.txt', Buffer.from('new'))
+  await uploaded(request, top, 'kind')
+  const taken = { params: { path: `${top}/inner/taken.txt` } }
+
+  const merged = await restore(request, folder.id)
+
+  expect(merged.status()).toBe(200)
+  // A folder is not numbered, so it stays in the trash when a file has its name.
+  expect(await merged.json()).toEqual({ path: top, left: [`${top}/kind`] })
+  expect((await listed(request, top)).items.map((item) => item.name)).toEqual(['free.txt', 'kind'])
+  expect((await listed(request, `${top}/inner`)).items.map((item) => item.name)).toEqual([
+    'taken(1).txt',
+    'taken.txt',
+  ])
+  expect((await (await request.get('/api/assets/content', taken)).body()).toString()).toBe('new')
+
+  // What was left can be restored once its name is free.
+  await trashed(request, 'assets', `${top}/kind`)
+  expect(await (await restore(request, folder.id)).json()).toEqual({ path: top, left: [] })
+  expect((await listed(request, `${top}/kind`)).total).toBe(1)
+  expect((await trash(request)).some((item) => item.id === folder.id)).toBe(false)
+})
+
+test('recreates the missing folders when restoring a folder', async ({ request }) => {
+  const top = await newFolder(request)
+  await createFolder(request, top, 'inner')
+  await uploaded(request, `${top}/inner`, 'a.txt')
+  const inner = await trashed(request, 'folders', `${top}/inner`)
+  await trashed(request, 'folders', top)
+
+  expect((await restore(request, inner.id)).status()).toBe(200)
+
+  expect((await listed(request, `${top}/inner`)).total).toBe(1)
+})
+
+test('does not restore when a file has taken the place of a missing folder', async ({ request }) => {
+  const top = await newFolder(request)
+  await createFolder(request, top, 'place')
+  await createFolder(request, `${top}/place`, 'inner')
+  await uploaded(request, `${top}/place/inner`, 'a.txt')
+  const file = await trashed(request, 'assets', `${top}/place/inner/a.txt`)
+  await trashed(request, 'folders', `${top}/place`)
+  await uploaded(request, top, 'place')
+
+  await expectRefusal(
+    await restore(request, file.id),
+    409,
+    `The folder ${top}/place cannot be recreated, as a file now has that name`,
+  )
+
+  expect((await trash(request)).some((item) => item.id === file.id)).toBe(true)
+})
+
+test('deletes one item for good', async ({ request }) => {
+  const folder = await newFolder(request)
+  await uploaded(request, folder, 'a.txt')
+  await uploaded(request, folder, 'b.txt')
+  const a = await trashed(request, 'assets', `${folder}/a.txt`)
+  const b = await trashed(request, 'assets', `${folder}/b.txt`)
+
+  expect((await request.delete(`/api/trash/${a.id}`)).status()).toBe(204)
+
+  await expectRefusal(await restore(request, a.id), 404, 'That is no longer in the trash')
+  expect((await request.delete(`/api/trash/${a.id}`)).status()).toBe(404)
+  expect((await restore(request, b.id)).status()).toBe(200)
+})
+
+for (const id of ['nothing', '00000000-0000-0000-0000-000000000000', '..', '*']) {
+  test(`finds nothing in the trash under "${id}"`, async ({ request }) => {
+    expect((await restore(request, encodeURIComponent(id))).ok()).toBe(false)
+    if (id !== '..') expect((await request.delete(`/api/trash/${encodeURIComponent(id)}`)).status()).toBe(404)
+  })
+}
+
+test('empties the trash', async ({ request }) => {
+  const folder = await newFolder(request)
+  await uploaded(request, folder, 'a.txt')
+  await uploaded(request, folder, 'keep.txt')
+  const item = await trashed(request, 'assets', `${folder}/a.txt`)
+
+  expect((await request.delete('/api/trash')).status()).toBe(204)
+
+  expect((await trash(request)).some(({ id }) => id === item.id)).toBe(false)
+  expect((await listed(request, folder)).items.map(({ name }) => name)).toEqual(['keep.txt'])
+})
+
+test('delete a file in the page, restore it, then delete it forever', async ({ page, request }) => {
+  const folder = await newFolder(request, 'bin')
+  const name = `${unique('page')}.txt`
+  await uploaded(request, folder, name)
+  const asked: string[] = []
+  page.on('dialog', (dialog) => {
+    asked.push(dialog.message())
+    return dialog.accept()
+  })
+  const folderButton = page.getByRole('button', { name: folder.slice(1), exact: true })
+  const deleteFile = async () => {
+    await page.getByRole('button', { name, exact: true }).click()
+    await page.getByRole('button', { name: 'Delete file' }).click()
+    await expect(page.getByText('No files yet')).toBeVisible()
+    await page.getByRole('button', { name: 'Trash', exact: true }).click()
+  }
+  await page.goto('/')
+  await folderButton.click()
+
+  await deleteFile()
+  const row = page.getByRole('row', { name })
+  await expect(row.getByRole('cell', { name: folder, exact: true })).toBeVisible()
+  await page.setViewportSize({ width: 360, height: 800 })
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth),
+  ).toBe(0)
+  await page.screenshot({ path: '../_temporary/playwright/trash-narrow.png' })
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await page.screenshot({ path: '../_temporary/playwright/trash-wide.png' })
+  await page.getByRole('button', { name: `Restore ${name}` }).click()
+  await expect(row).toBeHidden()
+
+  await page.getByRole('button', { name: 'Back to files' }).click()
+  await deleteFile()
+  await page.getByRole('button', { name: `Delete ${name} forever` }).click()
+  await expect(row).toBeHidden()
+  expect(asked).toEqual([
+    `Move "${name}" to the trash?`,
+    `Move "${name}" to the trash?`,
+    `Delete "${name}" forever? This cannot be undone.`,
+  ])
+  expect((await trash(request)).some((item) => item.name === name)).toBe(false)
+})

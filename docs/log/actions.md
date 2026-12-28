@@ -32,3 +32,8 @@
 - 2026-12-28: Committed plan 004, the All assets fix and the API tests in TypeScript; fast-forwarded main and pushed it.
 - 2026-12-28: Added visible labels to the main sections of the page; UI tests, build, lint and all 116 Playwright tests pass; screenshots checked.
 - 2026-12-28: Committed the section labels, fast-forwarded main and pushed it.
+- 2026-12-28: Plan 005 done: deleting moves to a trash that can restore, delete for good or be emptied. Backend, UI, build, lint and all 128 Playwright tests pass; screenshots checked.
+- 2026-12-28: Restoring from the trash recreates missing folders on the path, and only those; backend, UI, build, lint and Playwright tests pass.
+- 2026-12-28: Restoring a folder merges it into one that has taken its place; what has a taken name stays in the trash. All 131 Playwright tests, backend, UI, build and lint pass.
+- 2026-12-28: Files whose name is taken are numbered on upload, move, rename and restore, and in the trash; backend, UI, build, lint and all 139 Playwright tests pass.
+- 2026-12-28: Committed plan 005 and the numbering of files, fast-forwarded main and pushed it.

@@ -15,14 +15,14 @@ class FolderService {
 
 	private final DamContent content;
 
-	private final ThumbnailService thumbnails;
+	private final TrashService trash;
 
-	FolderService(DamContent content, ThumbnailService thumbnails) {
+	FolderService(DamContent content, TrashService trash) {
 		this.content = content;
-		this.thumbnails = thumbnails;
+		this.trash = trash;
 	}
 
-	/** Removes a folder. Anything in it goes too, but only if that was asked for. */
+	/** Moves a folder to the trash. Anything in it goes too, but only if that was asked for. */
 	void delete(String path, boolean recursive) throws RepositoryException {
 		if ("/".equals(path)) {
 			throw DamException.invalid("The top folder cannot be deleted");
@@ -32,8 +32,7 @@ class FolderService {
 			if (!recursive && folder.getNodes().hasNext()) {
 				throw DamException.notEmpty();
 			}
-			removeThumbnails(folder);
-			folder.remove();
+			trash.add(folder);
 			return null;
 		}));
 	}
@@ -47,23 +46,9 @@ class FolderService {
 				current -> toFolder(DamContent.move(DamContent.folder(current, path), destination))));
 	}
 
-	private void removeThumbnails(Node folder) throws RepositoryException {
-		NodeIterator children = folder.getNodes();
-		while (children.hasNext()) {
-			Node child = children.nextNode();
-			if (child.isNodeType("nt:file")) {
-				thumbnails.remove(child.getNode("jcr:content"));
-			}
-			else if (child.isNodeType("nt:folder")) {
-				removeThumbnails(child);
-			}
-		}
-	}
-
 	Folder create(String parent, String name) throws RepositoryException {
 		DamContent.requireValidName("folder", name);
-		return content.inSession(session -> toFolder(
-				content.addChild(session, parent, name, node -> node.addNode(name, "nt:folder"))));
+		return content.inSession(session -> toFolder(content.addFolder(session, parent, name)));
 	}
 
 	List<Folder> list(String parent) throws RepositoryException {

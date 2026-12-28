@@ -97,7 +97,7 @@ function AssetDetails({ asset, onSaved, onDeleted, onMoved, onClose }: Props) {
         <p>
           <DeleteButton
             label="Delete file"
-            question={`Delete "${asset.name}"? This cannot be undone.`}
+            question={`Move "${asset.name}" to the trash?`}
             onDelete={async () => {
               await deleteAsset(asset.path)
               onDeleted()

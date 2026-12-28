@@ -100,8 +100,14 @@ main {
   }
 }
 
-section[aria-label='Search'] > * + * {
+section[aria-label='Search'] > * + *,
+section[aria-label='Trash'] > * + * {
   margin-top: 1rem;
+}
+
+/* Only as wide as its text, not the whole row. */
+.browser > .open-trash {
+  justify-self: start;
 }
 
 .panel {
@@ -242,6 +248,11 @@ th,
 td:last-child {
   overflow-wrap: normal;
   white-space: nowrap;
+}
+
+/* The buttons go under each other when there is no room. */
+td.actions {
+  white-space: normal;
 }
 
 td img {

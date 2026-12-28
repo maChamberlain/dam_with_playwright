@@ -33,9 +33,12 @@ class AssetService {
 
 	private final ThumbnailService thumbnails;
 
-	AssetService(DamContent content, ThumbnailService thumbnails) {
+	private final TrashService trash;
+
+	AssetService(DamContent content, ThumbnailService thumbnails, TrashService trash) {
 		this.content = content;
 		this.thumbnails = thumbnails;
+		this.trash = trash;
 	}
 
 	/**
@@ -90,11 +93,10 @@ class AssetService {
 		}));
 	}
 
+	/** Moves a file to the trash. */
 	void delete(String path) throws RepositoryException {
 		content.inSession(session -> content.change(session, current -> {
-			Node file = DamContent.file(current, path);
-			thumbnails.remove(file.getNode("jcr:content"));
-			file.remove();
+			trash.add(DamContent.file(current, path));
 			return null;
 		}));
 	}
@@ -200,8 +202,8 @@ class AssetService {
 			try (InputStream stream = file.getInputStream()) {
 				binary = session.getValueFactory().createBinary(stream);
 			}
-			Node node = content.addChild(session, folder, name, parent -> {
-				Node added = parent.addNode(name, "nt:file");
+			Node node = content.addFile(session, folder, name, (parent, free) -> {
+				Node added = parent.addNode(free, "nt:file");
 				Node resource = added.addNode("jcr:content", "nt:resource");
 				resource.setProperty("jcr:data", binary);
 				resource.setProperty("jcr:mimeType", mimeType);

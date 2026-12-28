@@ -10,8 +10,9 @@ const deleteFolder = (request: APIRequestContext, path: string, recursive?: bool
 const thumbnail = async (request: APIRequestContext, path: string) =>
   (await request.get('/api/assets/thumbnail', { params: { path } })).status()
 
-// That the stored thumbnail is removed too cannot be seen here. The backend's ThumbnailCleanupTest checks it.
-test('deletes a file with its thumbnail', async ({ request }) => {
+// What happens to deleted items is in trash.spec.ts. That a stored thumbnail goes once its file is deleted
+// for good cannot be seen here. The backend's ThumbnailCleanupTest checks it.
+test('deletes a file, which takes its thumbnail with it', async ({ request }) => {
   const folder = await newFolder(request)
   await uploadImage(request, folder, 'a.png')
 

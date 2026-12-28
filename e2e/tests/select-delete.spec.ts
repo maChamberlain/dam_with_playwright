@@ -45,7 +45,7 @@ test('see files from every folder under All assets, then select and delete files
   await expect(page.getByText('No folders yet')).toBeVisible()
   await expect(page.getByRole('cell', { name: 'two.txt' })).toBeHidden()
   await expect(page.getByRole('cell', { name: 'keep.txt' })).toBeVisible()
-  expect(asked).toContain('Delete 1 folder with everything in it and 2 files?')
+  expect(asked).toContain('Move 1 folder with everything in it and 2 files to the trash?')
   const left = await request.get(`/api/assets?folder=/${folder}&recursive=true`)
   expect((await left.json()).total).toBe(1)
 })

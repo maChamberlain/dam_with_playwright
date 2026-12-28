@@ -90,8 +90,22 @@ class ThumbnailService {
 		return session.nodeExists(path) ? session.getNode(path).getProperty("status").getString() : "none";
 	}
 
-	/** Forgets a file's thumbnail. The caller saves, together with removing the file. */
-	void remove(Node resource) throws RepositoryException {
+	/**
+	 * Forgets the thumbnail of a file, or of every file in a folder. The caller saves, together with
+	 * removing the file or folder.
+	 */
+	void removeAll(Node node) throws RepositoryException {
+		if (node.isNodeType("nt:file")) {
+			remove(node.getNode("jcr:content"));
+			return;
+		}
+		NodeIterator children = node.getNodes();
+		while (children.hasNext()) {
+			removeAll(children.nextNode());
+		}
+	}
+
+	private void remove(Node resource) throws RepositoryException {
 		String path = pathFor(resource.getIdentifier());
 		if (resource.getSession().nodeExists(path)) {
 			resource.getSession().getNode(path).remove();

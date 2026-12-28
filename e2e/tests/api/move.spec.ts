@@ -45,15 +45,19 @@ test('renames and moves a file, keeping its details and thumbnail', async ({ req
   expect((await listed(request, `${top}/inner`)).items[0].name).toBe('b.png')
 })
 
-test('never overwrites', async ({ request }) => {
+test('never overwrites, and numbers a file whose new name is taken', async ({ request }) => {
   await uploaded(request, top, 'a.txt')
   await uploaded(request, top, 'b.txt')
 
   const ontoFile = await move(request, 'assets', `${top}/a.txt`, top, 'b.txt')
-  await expectRefusal(ontoFile, 409, 'A file with that name already exists')
-  const ontoFolder = await move(request, 'assets', `${top}/a.txt`, top, 'inner')
-  await expectRefusal(ontoFolder, 409, 'A folder with that name already exists')
-  const folderOntoFile = await move(request, 'folders', `${top}/inner`, top, 'a.txt')
+  expect((await ontoFile.json()).path).toBe(`${top}/b(1).txt`)
+  // It already has the first free number.
+  const again = await move(request, 'assets', `${top}/b(1).txt`, top, 'b.txt')
+  expect((await again.json()).path).toBe(`${top}/b(1).txt`)
+  const ontoFolder = await move(request, 'assets', `${top}/b(1).txt`, top, 'inner')
+  expect((await ontoFolder.json()).path).toBe(`${top}/inner(1)`)
+  // Folders are not numbered.
+  const folderOntoFile = await move(request, 'folders', `${top}/inner`, top, 'b.txt')
   await expectRefusal(folderOntoFile, 409, 'A file with that name already exists')
 
   expect((await listed(request, top)).total).toBe(2)

@@ -6,6 +6,7 @@ You can:
 
 - upload one or several files, by picking or dropping them (up to 100 MB each)
 - organise files in folders, and rename, move or delete files and folders
+- restore deleted files and folders from the trash, or delete them forever
 - edit file details such as title and tags
 - search all folders by name, title or tag
 - see image thumbnails, open images at full size and download files

@@ -1,9 +1,15 @@
 import { useState } from 'react'
 
-type Props = { label: string; question: string; onDelete: () => Promise<void> }
+type Props = {
+  label: string
+  /** For screen readers, when the label alone does not say what is deleted. */
+  name?: string
+  question: string
+  onDelete: () => Promise<void>
+}
 
 /** Asks before deleting, and says if it did not work. */
-function DeleteButton({ label, question, onDelete }: Props) {
+function DeleteButton({ label, name, question, onDelete }: Props) {
   const [deleting, setDeleting] = useState(false)
   const [error, setError] = useState('')
 
@@ -22,7 +28,7 @@ function DeleteButton({ label, question, onDelete }: Props) {
 
   return (
     <>
-      <button type="button" disabled={deleting} onClick={click}>
+      <button type="button" aria-label={name} disabled={deleting} onClick={click}>
         {label}
       </button>
       {error && <p role="alert">{error}</p>}

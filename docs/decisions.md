@@ -41,7 +41,7 @@
   not detected, the last one wins.
 - Limits: title 200, description 2000, 20 tags of 50 characters. Tags cannot contain commas, and
   duplicates differing only in case are dropped.
-- Delete is permanent: there is no trash or versioning yet, so the UI always asks first.
+- Delete was permanent until plan 005 added the trash. The UI still asks first.
 - A folder with contents is only deleted when the request says recursive=true (else 409), and the
   asset root never.
 - Deleting does not reclaim disk space: binaries stay in the file data store until a garbage
@@ -86,3 +86,17 @@
   search uses an index, and restarts. The Java API tests
   were removed, so `mvnw test` alone no longer checks the API: run the Playwright tests too.
 - Each main section has a small muted heading: Search, Location, Folders, Files or Search results. The table caption says the same words as its section, so it is kept for screen readers only.
+- Deleting moves the item to /var/dam/trash, outside the asset tree, so lists and search need no
+  change to leave it out. Each item has a node of its own, so equal names do not clash.
+- A stored thumbnail stays with a file in the trash and goes when the file is deleted for good.
+- Restoring creates any missing folders on the item's path, empty, so it takes one step. Nothing
+  else that was in them is restored.
+- A restored folder is merged into a folder that has taken its place, or a recreated folder would
+  block the deleted one. A folder inside it whose name a file has stays in the trash, and the answer
+  lists it.
+- A file whose name is taken gets the first free number, as in logo(1).jpg, wherever it is uploaded,
+  moved, renamed or restored to. Nothing is overwritten. Folders are not numbered: creating, renaming
+  or moving one onto a taken name is still refused, as two like-named folders are rarely meant.
+- In the trash, files and folders from the same place with the same name are numbered too, but only
+  for show: they are restored under their own name. The same name from other places is not numbered.
+- The trash is only emptied by hand, and its list is not paged. Files in it still use disk space.

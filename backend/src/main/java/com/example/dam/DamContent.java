@@ -75,19 +75,34 @@ class DamContent {
 	}
 
 	interface ChildFactory {
-		Node addTo(Node parent) throws RepositoryException;
+		Node addTo(Node parent, String name) throws RepositoryException;
+	}
+
+	/** Adds a folder and saves it. Refused if the name is taken. */
+	Node addFolder(Session session, String parent, String name) throws RepositoryException {
+		return addChild(session, parent, node -> {
+			requireFree(node, name);
+			return node.addNode(name, "nt:folder");
+		});
+	}
+
+	/** Adds a file and saves it. It gets a number if the name is taken. */
+	Node addFile(Session session, String folder, String name, ChildFactory factory) throws RepositoryException {
+		return addChild(session, folder, node -> factory.addTo(node, FreeName.forFile(name, node::hasNode)));
+	}
+
+	private interface Addition {
+		Node to(Node parent) throws RepositoryException;
 	}
 
 	/**
-	 * Adds a named child to a folder and saves it. Synchronized because Oak merges identical
+	 * Adds a child to a folder and saves it. Synchronized because Oak merges identical
 	 * concurrent additions instead of rejecting them. This only protects a single server instance.
 	 */
-	synchronized Node addChild(Session session, String folder, String name, ChildFactory factory)
+	private synchronized Node addChild(Session session, String folder, Addition addition)
 			throws RepositoryException {
 		session.refresh(false);
-		Node parent = folder(session, folder);
-		requireFree(parent, name);
-		Node child = factory.addTo(parent);
+		Node child = addition.to(folder(session, folder));
 		session.save();
 		return child;
 	}
@@ -110,7 +125,10 @@ class DamContent {
 		return result;
 	}
 
-	/** Moves a file or folder. The caller saves, through {@link #change}. */
+	/**
+	 * Moves a file or folder. If the name is taken, a file gets a number and a folder is refused. The
+	 * caller saves, through {@link #change}.
+	 */
 	static Node move(Node node, Destination destination) throws RepositoryException {
 		String name = destination.name();
 		requireValidName(node.isNodeType("nt:folder") ? "folder" : "file", name);
@@ -119,11 +137,14 @@ class DamContent {
 		if ((parent.getPath() + "/").startsWith(node.getPath() + "/")) {
 			throw DamException.invalid("A folder cannot be moved into itself");
 		}
-		String target = parent.getPath() + "/" + name;
+		String prefix = parent.getPath() + "/";
+		// What is being moved does not stand in its own way.
+		FreeName.Taken taken = other -> parent.hasNode(other) && !(prefix + other).equals(node.getPath());
+		String target = prefix + (node.isNodeType("nt:file") ? FreeName.forFile(name, taken) : name);
 		if (target.equals(node.getPath())) {
 			return node;
 		}
-		requireFree(parent, name);
+		requireFree(parent, target.substring(prefix.length()));
 		session.move(node.getPath(), target);
 		return session.getNode(target);
 	}
@@ -143,6 +164,21 @@ class DamContent {
 			files.add(found.nextNode());
 		}
 		return files;
+	}
+
+	/** Creates the folders on a path that do not exist, all empty. The caller saves. */
+	static void createMissingFolders(Session session, String path) throws RepositoryException {
+		Node folder = session.getNode(ROOT);
+		for (String name : path.substring(1).split("/")) {
+			if (name.isEmpty()) {
+				continue;
+			}
+			folder = folder.hasNode(name) ? folder.getNode(name) : folder.addNode(name, "nt:folder");
+			if (!folder.isNodeType("nt:folder")) {
+				throw DamException.conflict("The folder " + relativePath(folder)
+						+ " cannot be recreated, as a file now has that name");
+			}
+		}
 	}
 
 	/** The file at a path relative to the asset root. */

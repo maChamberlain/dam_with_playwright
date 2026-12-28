@@ -367,7 +367,7 @@ test('deletes a file after asking', async () => {
   fireEvent.click(screen.getByRole('button', { name: 'Delete file' }))
 
   expect(await screen.findByText('No files yet')).toBeInTheDocument()
-  expect(confirm).toHaveBeenCalledWith('Delete "old.png"? This cannot be undone.')
+  expect(confirm).toHaveBeenCalledWith('Move "old.png" to the trash?')
   expect(deleted).toEqual(['/old.png'])
 })
 
@@ -396,7 +396,7 @@ test('deletes the open folder after asking, and goes to its parent', async () =>
 
   expect(await screen.findByText('No folders yet')).toBeInTheDocument()
   expect(confirm).toHaveBeenCalledWith(
-    'Delete the folder "Marketing" and everything in it? This cannot be undone.',
+    'Move the folder "Marketing" and everything in it to the trash?',
   )
   expect(deleted).toEqual(['/Marketing recursive=true'])
 })
@@ -852,7 +852,7 @@ test('deletes the selected files and folders after asking once', async () => {
   expect(screen.queryByText(/selected/)).not.toBeInTheDocument()
   expect(deleted).toEqual(['/Marketing recursive=true', '/a.png', '/b.png'])
   expect(confirm).toHaveBeenCalledExactlyOnceWith(
-    'Delete 1 folder with everything in it and 2 files? This cannot be undone.\n\n/Marketing\n/a.png\n/b.png',
+    'Move 1 folder with everything in it and 2 files to the trash?\n\n/Marketing\n/a.png\n/b.png',
   )
 })
 
@@ -921,4 +921,130 @@ test('labels each main section with a heading', async () => {
   search('logo')
   await screen.findByRole('table', { name: 'Search results' })
   expect(headings()).toEqual(['Search', 'Search results'])
+})
+
+/** Stands in for the trash, holding a file and a folder, and records what was asked. */
+function acceptTrash() {
+  let items = [
+    { id: '1', kind: 'file', name: 'old.png', path: '/Marketing/old.png', deleted: '2026-12-28T10:00:00Z' },
+    { id: '2', kind: 'folder', name: 'Sales', path: '/Sales', deleted: '2026-12-27T10:00:00Z' },
+  ]
+  const asked: string[] = []
+  const take = (what: string, id: unknown) => {
+    asked.push(`${what} ${id}`)
+    items = items.filter((item) => item.id !== id)
+    return new HttpResponse(null, { status: 204 })
+  }
+  server.use(
+    http.get('*/api/trash', () => HttpResponse.json(items)),
+    http.post('*/api/trash/:id/restore', ({ params }) => {
+      take('restore', params.id)
+      return HttpResponse.json({ path: '/Marketing/old.png', left: [] })
+    }),
+    http.delete('*/api/trash/:id', ({ params }) => take('delete', params.id)),
+    http.delete('*/api/trash', () => {
+      asked.push('empty')
+      items = []
+      return new HttpResponse(null, { status: 204 })
+    }),
+  )
+  return asked
+}
+
+async function openTrash() {
+  render(<FolderBrowser />)
+  fireEvent.click(await screen.findByRole('button', { name: 'Trash' }))
+}
+
+test('shows what is in the trash and where it was, and goes back', async () => {
+  acceptTrash()
+  await openTrash()
+
+  expect(await screen.findByRole('cell', { name: 'old.png' })).toBeInTheDocument()
+  expect(screen.getByRole('heading', { name: 'Trash' })).toBeInTheDocument()
+  expect(screen.getByRole('cell', { name: '/Marketing' })).toBeInTheDocument()
+  expect(screen.getByRole('cell', { name: 'Folder' })).toBeInTheDocument()
+
+  fireEvent.click(screen.getByRole('button', { name: 'Back to files' }))
+  expect(await screen.findByRole('button', { name: 'Marketing' })).toBeInTheDocument()
+})
+
+test('restores from the trash without asking', async () => {
+  const asked = acceptTrash()
+  const confirm = answerConfirm(true)
+  await openTrash()
+
+  fireEvent.click(await screen.findByRole('button', { name: 'Restore old.png' }))
+
+  await waitFor(() => expect(screen.queryByRole('cell', { name: 'old.png' })).not.toBeInTheDocument())
+  expect(asked).toEqual(['restore 1'])
+  expect(confirm).not.toHaveBeenCalled()
+})
+
+test('says why something could not be restored', async () => {
+  acceptTrash()
+  server.use(
+    http.post('*/api/trash/:id/restore', () =>
+      HttpResponse.json({ detail: 'A file with that name already exists' }, { status: 409 }),
+    ),
+  )
+  await openTrash()
+
+  fireEvent.click(await screen.findByRole('button', { name: 'Restore old.png' }))
+
+  expect(await screen.findByRole('alert')).toHaveTextContent('old.png: A file with that name already exists')
+  expect(screen.getByRole('cell', { name: 'old.png' })).toBeInTheDocument()
+})
+
+test('deletes one item forever, or empties the trash, after asking', async () => {
+  const asked = acceptTrash()
+  const confirm = answerConfirm(true)
+  await openTrash()
+
+  fireEvent.click(await screen.findByRole('button', { name: 'Delete old.png forever' }))
+  await waitFor(() => expect(screen.queryByRole('cell', { name: 'old.png' })).not.toBeInTheDocument())
+  fireEvent.click(screen.getByRole('button', { name: 'Empty trash' }))
+
+  expect(await screen.findByText('The trash is empty')).toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: 'Empty trash' })).not.toBeInTheDocument()
+  expect(asked).toEqual(['delete 1', 'empty'])
+  expect(confirm.mock.calls).toEqual([
+    ['Delete "old.png" forever? This cannot be undone.'],
+    ['Delete everything in the trash forever? This cannot be undone.'],
+  ])
+})
+
+test('shows when the trash cannot be loaded', async () => {
+  server.use(http.get('*/api/trash', () => HttpResponse.error()))
+  await openTrash()
+
+  expect(await screen.findByRole('alert')).toHaveTextContent('Cannot load the trash')
+})
+
+test('says what stayed in the trash when a folder was merged', async () => {
+  acceptTrash()
+  server.use(
+    http.post('*/api/trash/:id/restore', () => HttpResponse.json({ path: '/Sales', left: ['/Sales/a', '/Sales/b'] })),
+  )
+  await openTrash()
+
+  fireEvent.click(await screen.findByRole('button', { name: 'Restore Sales' }))
+
+  expect(
+    await screen.findByText('Sales was restored, except for these, whose names are taken: /Sales/a, /Sales/b'),
+  ).toBeInTheDocument()
+})
+
+test('says when a restored file got a number, as its name was taken', async () => {
+  acceptTrash()
+  server.use(
+    http.post('*/api/trash/:id/restore', () =>
+      HttpResponse.json({ path: '/Marketing/old(1).png', left: [] }),
+    ),
+  )
+  await openTrash()
+
+  fireEvent.click(await screen.findByRole('button', { name: 'Restore old.png' }))
+
+  expect(await screen.findByText('Restored as /Marketing/old(1).png, as its name was taken')).toBeInTheDocument()
 })

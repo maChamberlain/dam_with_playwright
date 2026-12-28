@@ -14,10 +14,9 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.mock.web.MockMultipartFile;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.awaitility.Awaitility.await;
 
-/** Stored thumbnails cannot be seen through the API. The rest of deleting is tested in e2e/tests/api. */
+/** Stored thumbnails cannot be seen through the API. The rest of the trash is tested in e2e/tests/api. */
 @SpringBootTest
 class ThumbnailCleanupTest {
 
@@ -29,6 +28,9 @@ class ThumbnailCleanupTest {
 
 	@Autowired
 	FolderService folders;
+
+	@Autowired
+	TrashService trash;
 
 	private final String name = "cleanup-" + UUID.randomUUID();
 
@@ -54,22 +56,28 @@ class ThumbnailCleanupTest {
 		return content.inSession(session -> session.nodeExists("/var/dam/thumbnails/" + contentId));
 	}
 
+	private String trashedAs(String path) throws Exception {
+		return trash.list().stream().filter(item -> item.path().equals(path)).findFirst().orElseThrow().id();
+	}
+
 	@Test
-	void deletingAFileRemovesItsStoredThumbnail() throws Exception {
+	void aFileKeepsItsStoredThumbnailUntilItIsDeletedForGood() throws Exception {
 		assets.delete(folder + "/a.png");
+		assertThat(hasThumbnail()).isTrue();
+
+		trash.delete(trashedAs(folder + "/a.png"));
 
 		assertThat(hasThumbnail()).isFalse();
 	}
 
 	@Test
-	void deletingAFolderRemovesTheStoredThumbnailsInsideIt() throws Exception {
+	void aFolderKeepsTheStoredThumbnailsInsideItUntilTheTrashIsEmptied() throws Exception {
 		folders.create("/", name + "-outer");
 		folders.move(folder, new Destination(folder + "-outer", "inner"));
-
-		assertThatThrownBy(() -> folders.delete(folder + "-outer", false)).isInstanceOf(DamException.class);
+		folders.delete(folder + "-outer", true);
 		assertThat(hasThumbnail()).isTrue();
 
-		folders.delete(folder + "-outer", true);
+		trash.empty();
 
 		assertThat(hasThumbnail()).isFalse();
 	}

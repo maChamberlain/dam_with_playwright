@@ -85,23 +85,54 @@ export async function uploadAsset(folder: string, file: File): Promise<Asset> {
   return response.json()
 }
 
-async function remove(url: string, fallback: string) {
+async function send(method: 'DELETE' | 'POST', url: string, fallback: string) {
   // A lost connection rejects, so it gets the same message as a refusal without one.
-  const response = await fetch(url, { method: 'DELETE' }).catch(() => null)
+  const response = await fetch(url, { method }).catch(() => null)
   if (!response?.ok) {
     const problem = await response?.json().catch(() => null)
     throw new Error(problem?.detail ?? fallback)
   }
+  return response
 }
 
-export function deleteAsset(path: string) {
-  return remove(`/api/assets?${new URLSearchParams({ path })}`, 'Could not delete the file')
+/** Moves a file to the trash. */
+export async function deleteAsset(path: string) {
+  await send('DELETE', `/api/assets?${new URLSearchParams({ path })}`, 'Could not delete the file')
 }
 
-/** Deletes a folder and everything in it. */
-export function deleteFolder(path: string) {
+/** Moves a folder and everything in it to the trash. */
+export async function deleteFolder(path: string) {
   const query = new URLSearchParams({ path, recursive: 'true' })
-  return remove(`/api/folders?${query}`, 'Could not delete the folder')
+  await send('DELETE', `/api/folders?${query}`, 'Could not delete the folder')
+}
+
+/** Something in the trash. The path is where it was. */
+export type TrashItem = {
+  id: string
+  kind: 'file' | 'folder'
+  name: string
+  path: string
+  deleted: string
+}
+
+export async function listTrash(signal?: AbortSignal): Promise<TrashItem[]> {
+  const response = await fetch('/api/trash', { signal })
+  if (!response.ok) throw new Error(`HTTP ${response.status}`)
+  return response.json()
+}
+
+/** Returns where the item is now, and the paths of folders that stayed in the trash, as files have their names. */
+export async function restore(id: string): Promise<{ path: string; left: string[] }> {
+  const response = await send('POST', `/api/trash/${id}/restore`, 'Could not restore it')
+  return response.json()
+}
+
+export async function deleteForever(id: string) {
+  await send('DELETE', `/api/trash/${id}`, 'Could not delete it')
+}
+
+export async function emptyTrash() {
+  await send('DELETE', '/api/trash', 'Could not empty the trash')
 }
 
 /** Where to move something to: the folder, and the name it will have there. */

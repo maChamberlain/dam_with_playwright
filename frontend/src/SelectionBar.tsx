@@ -46,7 +46,7 @@ function question(items: Item[]) {
   const paths = [...folders, ...files].map((item) => item.path)
   const named = paths.slice(0, MOST_NAMED)
   if (paths.length > MOST_NAMED) named.push(`and ${paths.length - MOST_NAMED} more`)
-  return `Delete ${what.join(' and ')}? This cannot be undone.\n\n${named.join('\n')}`
+  return `Move ${what.join(' and ')} to the trash?\n\n${named.join('\n')}`
 }
 
 export default SelectionBar

@@ -25,10 +25,14 @@ class DamException extends RuntimeException {
 	}
 
 	static DamException notEmpty() {
-		return new DamException(HttpStatus.CONFLICT, "The folder is not empty");
+		return conflict("The folder is not empty");
 	}
 
 	static DamException duplicate(String message) {
+		return conflict(message);
+	}
+
+	static DamException conflict(String message) {
 		return new DamException(HttpStatus.CONFLICT, message);
 	}
 }

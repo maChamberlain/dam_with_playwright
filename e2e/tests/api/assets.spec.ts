@@ -1,7 +1,6 @@
 import { expect, test } from '@playwright/test'
 import {
   createFolder,
-  expectRefusal,
   list,
   listed,
   newFolder,
@@ -22,15 +21,37 @@ test('uploads a file and returns the asset', async ({ request }) => {
   expect(await stored.body()).toEqual(text)
 })
 
-test('rejects a duplicate name and keeps the original', async ({ request }) => {
+test('numbers a file whose name is taken and keeps the original', async ({ request }) => {
   const folder = await newFolder(request)
   await uploaded(request, folder, 'a.txt')
 
-  const second = await upload(request, folder, 'a.txt', Buffer.from('something else'))
+  const second = await uploaded(request, folder, 'a.txt', Buffer.from('something else'))
+  const third = await uploaded(request, folder, 'a.txt')
 
-  await expectRefusal(second, 409, 'A file with that name already exists')
+  expect(second).toMatchObject({ name: 'a(1).txt', path: `${folder}/a(1).txt` })
+  expect(third.name).toBe('a(2).txt')
   const kept = await request.get('/api/assets/content', { params: { path: `${folder}/a.txt` } })
   expect(await kept.body()).toEqual(text)
+})
+
+for (const [name, numbered] of [
+  ['README', 'README(1)'],
+  ['.env', '.env(1)'],
+  ['a.b.txt', 'a.b(1).txt'],
+]) {
+  test(`numbers a second "${name}" as "${numbered}"`, async ({ request }) => {
+    const folder = await newFolder(request)
+    await uploaded(request, folder, name)
+
+    expect((await uploaded(request, folder, name)).name).toBe(numbered)
+  })
+}
+
+test('numbers a file whose name a folder has', async ({ request }) => {
+  const folder = await newFolder(request)
+  await createFolder(request, folder, 'v1.0')
+
+  expect((await uploaded(request, folder, 'v1.0')).name).toBe('v1(1).0')
 })
 
 test('reports a missing folder', async ({ request }) => {
@@ -66,7 +87,7 @@ test('uses a generic type when the client sends none', async ({ request }) => {
   expect((await response.json()).mimeType).toBe('application/octet-stream')
 })
 
-test('creates only one item when uploads and folders race', async ({ request }) => {
+test('keeps every file and at most one folder when uploads and folders race', async ({ request }) => {
   const folder = await newFolder(request)
   for (let round = 0; round < 20; round++) {
     const name = `contested-${round}`
@@ -75,8 +96,13 @@ test('creates only one item when uploads and folders race', async ({ request }) 
       [0, 1, 2].flatMap(() => [upload(request, folder, name), createFolder(request, folder, name)]),
     )
 
-    const statuses = responses.map((response) => response.status()).sort()
-    expect(statuses).toEqual([201, 409, 409, 409, 409, 409])
+    const [files, folders] = [0, 1].map((kind) => responses.filter((_, index) => index % 2 === kind))
+    expect(files.map((response) => response.status())).toEqual([201, 201, 201])
+    const names = await Promise.all(files.map(async (response) => (await response.json()).name))
+    expect(new Set(names).size).toBe(3)
+    const created = folders.filter((response) => response.status() === 201)
+    expect(created.length).toBeLessThanOrEqual(1)
+    expect(folders.filter((response) => response.status() === 409)).toHaveLength(3 - created.length)
   }
 })
 

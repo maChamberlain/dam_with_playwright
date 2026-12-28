@@ -4,6 +4,7 @@ import DeleteButton from './DeleteButton.tsx'
 import MoveForm from './MoveForm.tsx'
 import SelectBox from './SelectBox.tsx'
 import SelectionBar from './SelectionBar.tsx'
+import Trash from './Trash.tsx'
 import UploadForm from './UploadForm.tsx'
 import { createFolder, deleteFolder, listFolders, moveFolder, type Folder } from './api.ts'
 import { parentOf } from './paths.ts'
@@ -20,6 +21,7 @@ function FolderBrowser() {
   const [version, setVersion] = useState(0)
   // While this is set, the search results replace the open folder.
   const [search, setSearch] = useState<string>()
+  const [inTrash, setInTrash] = useState(false)
 
   useEffect(() => {
     // Aborting stops a slow response for a previous folder from replacing this one.
@@ -37,9 +39,22 @@ function FolderBrowser() {
   const segments = path.split('/').filter(Boolean)
   // Held here so that the report of an upload outlasts a look at another folder or a search.
   const uploads = useUploads(reload)
-  const selection = useSelection(search === undefined ? `folder:${path}` : `search:${search}`, reload)
-  // Search results are not a folder, so files dropped on them have nowhere to go.
-  useFileDrop(search === undefined ? (files) => uploads.upload(path, files) : undefined)
+  const place = inTrash ? 'trash' : search === undefined ? `folder:${path}` : `search:${search}`
+  const selection = useSelection(place, reload)
+  // Search results and the trash are not folders, so files dropped on them have nowhere to go.
+  useFileDrop(search === undefined && !inTrash ? (files) => uploads.upload(path, files) : undefined)
+
+  if (inTrash) {
+    return (
+      <Trash
+        onClose={() => {
+          setInTrash(false)
+          // Something may have been restored.
+          reload()
+        }}
+      />
+    )
+  }
 
   if (search !== undefined) {
     return (
@@ -83,6 +98,10 @@ function FolderBrowser() {
           </button>
         ))}
       </nav>
+
+      <button type="button" className="open-trash" onClick={() => setInTrash(true)}>
+        Trash
+      </button>
 
       <SelectionBar selection={selection} />
 
@@ -144,7 +163,7 @@ function FolderBrowser() {
           <DeleteButton
             key={`delete:${path}`}
             label="Delete folder"
-            question={`Delete the folder "${segments.at(-1)}" and everything in it? This cannot be undone.`}
+            question={`Move the folder "${segments.at(-1)}" and everything in it to the trash?`}
             onDelete={async () => {
               await deleteFolder(path)
               const parent = parentOf(path)

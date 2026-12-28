@@ -22,7 +22,7 @@ test('upload a file into a folder, and be told why when it cannot be uploaded', 
 
   await choose('notes.txt', 10)
   await upload.click()
-  await expect(page.getByRole('alert')).toHaveText('notes.txt: A file with that name already exists')
+  await expect(page.getByText('Uploaded notes(1).txt')).toBeVisible()
 
   // Playwright only accepts in-memory files up to 50 MB.
   const huge = testInfo.outputPath('huge.txt')
