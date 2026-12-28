@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { http, HttpResponse } from 'msw'
 import { setupServer } from 'msw/node'
 import { afterAll, afterEach, beforeAll, beforeEach, expect, test, vi } from 'vitest'
@@ -1047,4 +1047,44 @@ test('says when a restored file got a number, as its name was taken', async () =
   fireEvent.click(await screen.findByRole('button', { name: 'Restore old.png' }))
 
   expect(await screen.findByText('Restored as /Marketing/old(1).png, as its name was taken')).toBeInTheDocument()
+})
+
+const detailsPanel = () => screen.queryByRole('complementary', { name: 'File details' })
+
+test('opens a panel beside the files with the metadata of the selected one', async () => {
+  files = { '/Marketing': ['a.png', 'b.png'] }
+  render(<FolderBrowser />)
+  await screen.findByRole('button', { name: 'a.png' })
+  expect(detailsPanel()).not.toBeInTheDocument()
+
+  fireEvent.click(screen.getByRole('button', { name: 'a.png' }))
+
+  const panel = within(detailsPanel()!)
+  expect(panel.getByRole('heading', { name: 'a.png' })).toBeInTheDocument()
+  expect(panel.getAllByRole('definition').map((value) => value.textContent)).toEqual([
+    '/Marketing',
+    'image/png',
+    '2 KB',
+  ])
+  expect(panel.getByLabelText('Title')).toBeInTheDocument()
+  expect(screen.getByRole('region', { name: 'File list' })).not.toContainElement(detailsPanel())
+  expect(screen.getByRole('button', { name: 'a.png' })).toHaveAttribute('aria-current', 'true')
+
+  fireEvent.click(screen.getByRole('button', { name: 'b.png' }))
+  expect(within(detailsPanel()!).getByRole('heading', { name: 'b.png' })).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'a.png' })).not.toHaveAttribute('aria-current')
+
+  fireEvent.click(screen.getByRole('button', { name: 'Close' }))
+  expect(detailsPanel()).not.toBeInTheDocument()
+})
+
+test('opens the panel from anywhere on the row but the checkbox', async () => {
+  files = { '/': ['a.png'] }
+  render(<FolderBrowser />)
+
+  await tick('Select a.png')
+  expect(detailsPanel()).not.toBeInTheDocument()
+
+  fireEvent.click(screen.getByRole('cell', { name: 'image/png' }))
+  expect(detailsPanel()).toBeInTheDocument()
 })

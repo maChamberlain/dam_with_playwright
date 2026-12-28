@@ -1,9 +1,10 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import AssetDetails from './AssetDetails.tsx'
 import { listAssets, searchAssets, thumbnailUrl, type Asset, type AssetPage } from './api.ts'
 import { parentOf } from './paths.ts'
 import SelectBox from './SelectBox.tsx'
 import type { Item, Selection } from './selection.ts'
+import { readableSize } from './sizes.ts'
 
 const PAGE_SIZE = 20
 const RECHECK_MS = 1000
@@ -13,12 +14,15 @@ type Listing = { offset: number; page?: AssetPage; failed?: boolean }
 type Props = ({ folder: string; search?: never } | { search: string; folder?: never }) & {
   version: number
   selection: Selection
+  /** Shown above the list. */
+  children?: ReactNode
 }
 
 const asItem = ({ name, path }: Asset): Item => ({ kind: 'file', name, path })
 
-/** The files of one folder (of every folder, for the top one), or those a search finds. A change of version loads them again. */
-function AssetList({ folder, search, version, selection }: Props) {
+/** The files of one folder (of every folder, for the top one), or those a search finds, with the details of the
+ * one that is open in a panel beside them. A change of version loads them again. */
+function AssetList({ folder, search, version, selection, children }: Props) {
   // Files from several folders are listed, so each one says where it is.
   const everywhere = search !== undefined || folder === '/'
   const [offset, setOffset] = useState(0)
@@ -84,81 +88,94 @@ function AssetList({ folder, search, version, selection }: Props) {
 
   const notice = <p aria-live="polite">{movedTo && `Moved to ${movedTo}`}</p>
 
-  if (failed) return <p role="alert">Cannot load files</p>
-  if (!page) return <p>Loading files…</p>
-  if (page.total === 0) {
+  function show(asset: Asset) {
+    setMovedTo('')
+    setSelected(asset.path)
+  }
+
+  function contents() {
+    if (failed) return <p role="alert">Cannot load files</p>
+    if (!page) return <p>Loading files…</p>
+    if (page.total === 0) {
+      return (
+        <>
+          <p>{search === undefined ? 'No files yet' : 'No files match'}</p>
+          {notice}
+        </>
+      )
+    }
+
+    const last = offset + page.items.length
     return (
       <>
-        <p>{search === undefined ? 'No files yet' : 'No files match'}</p>
+        <table>
+          <caption>{title}</caption>
+          <thead>
+            <tr>
+              {/* Named, so that a row is not read out with its file name twice. */}
+              <th scope="col" aria-label="Select">
+                <SelectBox
+                  label="Select all files on this page"
+                  items={page.items.map(asItem)}
+                  selection={selection}
+                />
+              </th>
+              <th scope="col">Preview</th>
+              <th scope="col">Name</th>
+              {everywhere && <th scope="col">Folder</th>}
+              <th scope="col">Type</th>
+              <th scope="col">Size</th>
+            </tr>
+          </thead>
+          <tbody>
+            {page.items.map((asset) => (
+              // The row is a larger target for the mouse. The name is the button for everyone.
+              <tr key={asset.path} className="file" onClick={() => show(asset)}>
+                <td aria-label="Select" onClick={(event) => event.stopPropagation()}>
+                  <SelectBox label={`Select ${asset.name}`} items={[asItem(asset)]} selection={selection} />
+                </td>
+                <td>
+                  <Preview asset={asset} />
+                </td>
+                <td>
+                  <button type="button" aria-current={asset === open || undefined}>
+                    {asset.name}
+                  </button>
+                </td>
+                {everywhere && <td>{parentOf(asset.path)}</td>}
+                <td>{asset.mimeType}</td>
+                <td>{readableSize(asset.size)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        {page.total > PAGE_SIZE && (
+          <nav aria-label="File pages">
+            <button type="button" disabled={offset === 0} onClick={() => setOffset(offset - PAGE_SIZE)}>
+              Previous page
+            </button>{' '}
+            <span>
+              {offset + 1}–{last} of {page.total}
+            </span>{' '}
+            <button type="button" disabled={last >= page.total} onClick={() => setOffset(offset + PAGE_SIZE)}>
+              Next page
+            </button>
+          </nav>
+        )}
         {notice}
       </>
     )
   }
 
-  const last = offset + page.items.length
-  const open = page.items.find((asset) => asset.path === selected)
+  const title = search === undefined ? 'Files' : 'Search results'
+  const open = failed ? undefined : page?.items.find((asset) => asset.path === selected)
   return (
     <>
-      <table>
-        <caption>{search === undefined ? 'Files' : 'Search results'}</caption>
-        <thead>
-          <tr>
-            {/* Named, so that a row is not read out with its file name twice. */}
-            <th scope="col" aria-label="Select">
-              <SelectBox
-                label="Select all files on this page"
-                items={page.items.map(asItem)}
-                selection={selection}
-              />
-            </th>
-            <th scope="col">Preview</th>
-            <th scope="col">Name</th>
-            {everywhere && <th scope="col">Folder</th>}
-            <th scope="col">Type</th>
-            <th scope="col">Size</th>
-          </tr>
-        </thead>
-        <tbody>
-          {page.items.map((asset) => (
-            <tr key={asset.path}>
-              <td aria-label="Select">
-                <SelectBox label={`Select ${asset.name}`} items={[asItem(asset)]} selection={selection} />
-              </td>
-              <td>
-                <Preview asset={asset} />
-              </td>
-              <td>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setMovedTo('')
-                    setSelected(asset.path)
-                  }}
-                >
-                  {asset.name}
-                </button>
-              </td>
-              {everywhere && <td>{parentOf(asset.path)}</td>}
-              <td>{asset.mimeType}</td>
-              <td>{readableSize(asset.size)}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-      {page.total > PAGE_SIZE && (
-        <nav aria-label="File pages">
-          <button type="button" disabled={offset === 0} onClick={() => setOffset(offset - PAGE_SIZE)}>
-            Previous page
-          </button>{' '}
-          <span>
-            {offset + 1}–{last} of {page.total}
-          </span>{' '}
-          <button type="button" disabled={last >= page.total} onClick={() => setOffset(offset + PAGE_SIZE)}>
-            Next page
-          </button>
-        </nav>
-      )}
-      {notice}
+      <section aria-label="File list" className="panel files">
+        <h2>{title}</h2>
+        {children}
+        {contents()}
+      </section>
       {open && (
         <AssetDetails
           key={open.path}
@@ -184,12 +201,6 @@ function Preview({ asset }: { asset: Asset }) {
     return <img src={thumbnailUrl(asset.path)} alt={`Thumbnail of ${asset.name}`} />
   }
   return null
-}
-
-function readableSize(bytes: number) {
-  if (bytes < 1024) return `${bytes} B`
-  if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`
-  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`
 }
 
 export default AssetList

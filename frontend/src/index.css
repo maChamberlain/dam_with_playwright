@@ -82,22 +82,87 @@ main {
   padding: 1rem;
 }
 
-/* One column when narrow; folders beside files when there is room. */
-.browser {
+.browser,
+.panels {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   align-items: start;
   gap: 1rem;
 }
 
+/* Folders beside files when there is room. The details of a file always go on the right, with the
+   folders above the files if all three do not fit. */
 @media (min-width: 52rem) {
-  .browser {
+  .panels:has(> .folders) {
     grid-template-columns: minmax(0, 18rem) minmax(0, 1fr);
   }
 
-  .browser > :not(.panel) {
-    grid-column: 1 / -1;
+  .panels:has(> .details) {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 20rem);
+    grid-template-rows: auto 1fr;
   }
+
+  /* Stays in view while the files scroll, below the bar for the selection. */
+  .details {
+    position: sticky;
+    top: 4rem;
+    grid-area: 1 / -2 / span 2 / -1;
+    max-height: calc(100vh - 5rem);
+    overflow-y: auto;
+  }
+}
+
+@media (min-width: 75rem) {
+  .panels:has(> .folders):has(> .details) {
+    grid-template-columns: minmax(0, 18rem) minmax(0, 1fr) minmax(0, 20rem);
+  }
+}
+
+.details {
+  scroll-margin-top: 4rem;
+}
+
+.details-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.details-top h2 {
+  margin: 0;
+}
+
+.details h3 {
+  margin-block: 0.75rem;
+}
+
+.details img {
+  display: block;
+  max-width: 100%;
+  max-height: 12rem;
+  border-radius: 0.3rem;
+}
+
+.details dl {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 0.25rem 0.75rem;
+}
+
+.details dt {
+  color: var(--muted);
+}
+
+.details dd {
+  margin: 0;
+}
+
+.details label {
+  display: block;
+}
+
+.details :is(input, textarea) {
+  width: 100%;
 }
 
 section[aria-label='Search'] > * + *,
@@ -253,6 +318,19 @@ td:last-child {
 /* The buttons go under each other when there is no room. */
 td.actions {
   white-space: normal;
+}
+
+tr.file {
+  cursor: pointer;
+}
+
+/* The file whose details are open. */
+tr.file:has([aria-current]) {
+  background: var(--page);
+}
+
+tr.file [aria-current] {
+  border-color: var(--accent);
 }
 
 td img {

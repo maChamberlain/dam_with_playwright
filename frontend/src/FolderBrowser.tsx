@@ -70,10 +70,9 @@ function FolderBrowser() {
           onClear={() => setSearch(undefined)}
         />
         <SelectionBar selection={selection} />
-        <section aria-label="File list" className="panel">
-          <h2>Search results</h2>
+        <div className="panels">
           <AssetList key={`search:${search}`} search={search} version={version} selection={selection} />
-        </section>
+        </div>
       </section>
     )
   }
@@ -105,86 +104,85 @@ function FolderBrowser() {
 
       <SelectionBar selection={selection} />
 
-      <section aria-label="Folder list" className="panel">
-        <h2>Folders</h2>
-        {current.failed ? (
-          <p role="alert">Cannot load folders</p>
-        ) : !current.folders ? (
-          <p>Loading folders…</p>
-        ) : current.folders.length === 0 ? (
-          <p>No folders yet</p>
-        ) : (
-          <>
-            <label>
-              <SelectBox
-                label="Select all folders"
-                items={current.folders.map(asItem)}
-                selection={selection}
-              />{' '}
-              Select all
-            </label>
-            <ul>
-              {current.folders.map((folder) => (
-                <li key={folder.path}>
-                  <SelectBox
-                    label={`Select folder ${folder.name}`}
-                    items={[asItem(folder)]}
-                    selection={selection}
-                  />
-                  <button type="button" onClick={() => setPath(folder.path)}>
-                    {folder.name}
-                  </button>
-                </li>
-              ))}
-            </ul>
-          </>
-        )}
+      <div className="panels">
+        <section aria-label="Folder list" className="panel folders">
+          <h2>Folders</h2>
+          {current.failed ? (
+            <p role="alert">Cannot load folders</p>
+          ) : !current.folders ? (
+            <p>Loading folders…</p>
+          ) : current.folders.length === 0 ? (
+            <p>No folders yet</p>
+          ) : (
+            <>
+              <label>
+                <SelectBox
+                  label="Select all folders"
+                  items={current.folders.map(asItem)}
+                  selection={selection}
+                />{' '}
+                Select all
+              </label>
+              <ul>
+                {current.folders.map((folder) => (
+                  <li key={folder.path}>
+                    <SelectBox
+                      label={`Select folder ${folder.name}`}
+                      items={[asItem(folder)]}
+                      selection={selection}
+                    />
+                    <button type="button" onClick={() => setPath(folder.path)}>
+                      {folder.name}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
 
-        {/* Keyed by path so a typed name or error does not follow you to another folder. */}
-        <NewFolderForm key={path} parent={path} onCreated={reload} />
+          {/* Keyed by path so a typed name or error does not follow you to another folder. */}
+          <NewFolderForm key={path} parent={path} onCreated={reload} />
 
-        {segments.length > 0 && (
-          <MoveForm
-            key={`move:${path}`}
-            path={path}
-            nameLabel="Folder name"
-            folderLabel="Inside folder"
-            button="Rename or move folder"
-            onMove={async (destination) => {
-              const moved = await moveFolder(path, destination)
-              // Stay put if the user has already moved somewhere else.
-              setPath((current) => (current === path ? moved.path : current))
-              reload()
-            }}
-          />
-        )}
+          {segments.length > 0 && (
+            <MoveForm
+              key={`move:${path}`}
+              path={path}
+              nameLabel="Folder name"
+              folderLabel="Inside folder"
+              button="Rename or move folder"
+              onMove={async (destination) => {
+                const moved = await moveFolder(path, destination)
+                // Stay put if the user has already moved somewhere else.
+                setPath((current) => (current === path ? moved.path : current))
+                reload()
+              }}
+            />
+          )}
 
-        {segments.length > 0 && (
-          <DeleteButton
-            key={`delete:${path}`}
-            label="Delete folder"
-            question={`Move the folder "${segments.at(-1)}" and everything in it to the trash?`}
-            onDelete={async () => {
-              await deleteFolder(path)
-              const parent = parentOf(path)
-              // Stay put if the user has already moved somewhere else.
-              setPath((current) => (current === path ? parent : current))
-              reload()
-            }}
-          />
-        )}
-      </section>
-      <section aria-label="File list" className="panel">
-        <h2>Files</h2>
-        <UploadForm
-          key={`upload:${path}`}
-          results={uploads.results.filter((result) => result.folder === path)}
-          uploading={uploads.uploading}
-          onUpload={(files) => uploads.upload(path, files)}
-        />
+          {segments.length > 0 && (
+            <DeleteButton
+              key={`delete:${path}`}
+              label="Delete folder"
+              question={`Move the folder "${segments.at(-1)}" and everything in it to the trash?`}
+              onDelete={async () => {
+                await deleteFolder(path)
+                const parent = parentOf(path)
+                // Stay put if the user has already moved somewhere else.
+                setPath((current) => (current === path ? parent : current))
+                reload()
+              }}
+            />
+          )}
+        </section>
         {/* Keyed by path so each folder opens at its first page. */}
-        <AssetList key={`files:${path}`} folder={path} version={version} selection={selection} />
-      </section>
+        <AssetList key={`files:${path}`} folder={path} version={version} selection={selection}>
+          <UploadForm
+            results={uploads.results.filter((result) => result.folder === path)}
+            uploading={uploads.uploading}
+            onUpload={(files) => uploads.upload(path, files)}
+          />
+        </AssetList>
+      </div>
     </section>
   )
 }

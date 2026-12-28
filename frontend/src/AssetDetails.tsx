@@ -1,7 +1,9 @@
-import { useState, type SubmitEvent } from 'react'
-import { contentUrl, deleteAsset, moveAsset, saveMetadata, type Asset } from './api.ts'
+import { useEffect, useRef, useState, type SubmitEvent } from 'react'
+import { contentUrl, deleteAsset, moveAsset, saveMetadata, thumbnailUrl, type Asset } from './api.ts'
 import DeleteButton from './DeleteButton.tsx'
 import MoveForm from './MoveForm.tsx'
+import { parentOf } from './paths.ts'
+import { readableSize } from './sizes.ts'
 
 type Props = {
   asset: Asset
@@ -11,7 +13,7 @@ type Props = {
   onClose: () => void
 }
 
-/** Shows and edits one file's title, description and tags, and can move or delete the file. */
+/** A panel with everything about one file. It can be described, downloaded, moved and deleted here. */
 function AssetDetails({ asset, onSaved, onDeleted, onMoved, onClose }: Props) {
   // Kept here, so reloading the list does not overwrite what is being typed.
   const [title, setTitle] = useState(asset.title)
@@ -20,6 +22,13 @@ function AssetDetails({ asset, onSaved, onDeleted, onMoved, onClose }: Props) {
   const [saved, setSaved] = useState(false)
   const [error, setError] = useState('')
   const [saving, setSaving] = useState(false)
+
+  const panel = useRef<HTMLElement>(null)
+  useEffect(() => {
+    // On a narrow window the panel is below the list, so opening it would otherwise go unseen.
+    const top = panel.current!.getBoundingClientRect().top
+    if (top < 0 || top > window.innerHeight * 0.75) panel.current!.scrollIntoView({ block: 'start' })
+  }, [])
 
   function edit(set: (value: string) => void) {
     return (event: { target: { value: string } }) => {
@@ -53,23 +62,39 @@ function AssetDetails({ asset, onSaved, onDeleted, onMoved, onClose }: Props) {
   }
 
   return (
-    <>
+    <aside ref={panel} aria-label="File details" className="panel details">
+      <div className="details-top">
+        <h2>Details</h2>
+        <button type="button" onClick={onClose}>
+          Close
+        </button>
+      </div>
+      <h3>{asset.name}</h3>
+      {/* The list describes the same picture, so it is only decoration here. */}
+      {asset.thumbnail === 'ready' && <img src={thumbnailUrl(asset.path)} alt="" />}
+      <dl>
+        <dt>Folder</dt>
+        <dd>{parentOf(asset.path)}</dd>
+        <dt>Type</dt>
+        <dd>{asset.mimeType}</dd>
+        <dt>Size</dt>
+        <dd>{readableSize(asset.size)}</dd>
+      </dl>
+      <p>
+        <a href={contentUrl(asset.path)} download>
+          Download
+        </a>
+        {/* Only images that could be read get a thumbnail, so these can be shown. */}
+        {asset.thumbnail === 'ready' && (
+          <>
+            {' '}
+            <a href={contentUrl(asset.path, true)} target="_blank" rel="noreferrer">
+              Open full size
+            </a>
+          </>
+        )}
+      </p>
       <form aria-label={`Details of ${asset.name}`} onSubmit={submit}>
-        <h3>{asset.name}</h3>
-        <p>
-          <a href={contentUrl(asset.path)} download>
-            Download
-          </a>
-          {/* Only images that could be read get a thumbnail, so these can be shown. */}
-          {asset.thumbnail === 'ready' && (
-            <>
-              {' '}
-              <a href={contentUrl(asset.path, true)} target="_blank" rel="noreferrer">
-                Open full size
-              </a>
-            </>
-          )}
-        </p>
         <p>
           <label>
             Title <input value={title} maxLength={200} onChange={edit(setTitle)} />
@@ -88,22 +113,9 @@ function AssetDetails({ asset, onSaved, onDeleted, onMoved, onClose }: Props) {
         </p>
         <button type="submit" disabled={saving}>
           Save
-        </button>{' '}
-        <button type="button" onClick={onClose}>
-          Close
         </button>
         <p aria-live="polite">{saved && 'Saved'}</p>
         {error && <p role="alert">{error}</p>}
-        <p>
-          <DeleteButton
-            label="Delete file"
-            question={`Move "${asset.name}" to the trash?`}
-            onDelete={async () => {
-              await deleteAsset(asset.path)
-              onDeleted()
-            }}
-          />
-        </p>
       </form>
       <MoveForm
         path={asset.path}
@@ -112,7 +124,15 @@ function AssetDetails({ asset, onSaved, onDeleted, onMoved, onClose }: Props) {
         button="Rename or move file"
         onMove={async (destination) => onMoved(await moveAsset(asset.path, destination))}
       />
-    </>
+      <DeleteButton
+        label="Delete file"
+        question={`Move "${asset.name}" to the trash?`}
+        onDelete={async () => {
+          await deleteAsset(asset.path)
+          onDeleted()
+        }}
+      />
+    </aside>
   )
 }
 
