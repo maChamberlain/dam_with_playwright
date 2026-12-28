@@ -75,7 +75,7 @@ npx playwright install chromium
 
 To run only the API tests, use `npx playwright test tests/api` in `e2e/`.
 
-The end-to-end and API tests start both servers themselves, so stop your own first to free ports 8080 and 5173. They use a separate content folder and do not touch your files.
+The end-to-end and API tests start both servers themselves, on ports 8080 and 5173. If you have your own running, stop them first or set the environment variable `E2E_PORT_OFFSET` to `10000` to use other ports. They use a separate content folder and do not touch your files.
 
 ## Project layout
 

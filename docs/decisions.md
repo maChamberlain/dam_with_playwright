@@ -100,3 +100,7 @@
 - In the trash, files and folders from the same place with the same name are numbered too, but only
   for show: they are restored under their own name. The same name from other places is not numbered.
 - The trash is only emptied by hand, and its list is not paged. Files in it still use disk space.
+- A file's details open in a panel on the right, not under the table. If folders, files and details
+  do not all fit, the folders move above the files. On a narrow window the panel is below the files
+  and is scrolled to. Clicking a row opens it; the checkbox still only selects for deleting.
+- Playwright can run beside servers that are already up: E2E_PORT_OFFSET moves both of its ports.

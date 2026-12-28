@@ -37,3 +37,5 @@
 - 2026-12-28: Restoring a folder merges it into one that has taken its place; what has a taken name stays in the trash. All 131 Playwright tests, backend, UI, build and lint pass.
 - 2026-12-28: Files whose name is taken are numbered on upload, move, rename and restore, and in the trash; backend, UI, build, lint and all 139 Playwright tests pass.
 - 2026-12-28: Committed plan 005 and the numbering of files, fast-forwarded main and pushed it.
+- 2026-12-28: Plan 006 done: details of a file in a panel beside the list. UI tests, build, lint and all 140 Playwright tests pass; screenshots checked at three widths. No backend change.
+- 2026-12-28: Updated the jcr-testing, playwright, tdd-cycle and ui-testing skills; made the e2e ports configurable. Committed with plan 006, fast-forwarded main and pushed it.

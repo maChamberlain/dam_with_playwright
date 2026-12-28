@@ -1,8 +1,8 @@
 # Progress
 
-**Plan:** docs/plans/005-trash.md (complete)
-**Slice:** 15 (trash in the UI) done and merged to main, with numbering of files whose name is taken
-**Next step:** agree the next plan (the "Later" list in plan 003: permissions and sign-in,
-versioning, workflows).
+**Plan:** docs/plans/006-details-panel.md (complete)
+**Slice:** 16 (details panel) done and merged to main
+**Next step:** agree the next plan (the "Later" list in plan 003:
+permissions and sign-in, versioning, workflows).
 **Failing test:** none
 **Open questions:** none
