@@ -73,3 +73,15 @@
   not a grid, so it keeps its column headings and the existing tests are unchanged. Long names wrap.
 - The backend's not-found page is one static file that Spring Boot picks up by name. It links to
   the development address of the app, http://localhost:5173. API clients still get JSON errors.
+- All assets lists the files of every folder, with a Folder column, as its name says. The API does
+  this with recursive=true; without it, a listing is still of one folder. Uploads there still go
+  into the top folder. It reads every file to sort and count them, so it slows as the store grows.
+- A selection belongs to one open folder or search and is dropped on leaving it, so nothing out of
+  sight is deleted by surprise. It is kept while paging, and the question before deleting names it.
+- A selection is deleted one request at a time through the existing endpoints, folders first. A
+  selected file inside a deleted folder went with it, so it is not asked for again.
+- All e2e and API tests are to be written in TypeScript (rule in the tdd-cycle skill).
+- API tests are in e2e/tests/api and use Playwright's request client, so they run against the real
+  server. What HTTP cannot show stays in Java: that a deleted file's stored thumbnail is gone, that
+  search uses an index, and restarts. The Java API tests
+  were removed, so `mvnw test` alone no longer checks the API: run the Playwright tests too.

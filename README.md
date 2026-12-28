@@ -63,7 +63,7 @@ Uploaded files are saved in `backend/data/`, which Git ignores. To use another f
 | --- | --- | --- |
 | Backend | `backend/` | `./mvnw test` |
 | Frontend | `frontend/` | `npm test` |
-| End to end | `e2e/` | `npm test` |
+| End to end and API | `e2e/` | `npm test` |
 
 Before the first end-to-end run, install the frontend packages as above, then run this in `e2e/`:
 
@@ -72,7 +72,9 @@ npm install
 npx playwright install chromium
 ```
 
-The end-to-end tests start both servers themselves, so stop your own first to free ports 8080 and 5173. They use a separate content folder and do not touch your files.
+To run only the API tests, use `npx playwright test tests/api` in `e2e/`.
+
+The end-to-end and API tests start both servers themselves, so stop your own first to free ports 8080 and 5173. They use a separate content folder and do not touch your files.
 
 ## Project layout
 

@@ -10,3 +10,5 @@ description: Use when adding or changing any behaviour or fixing a bug in this p
 6. Update progress.md and add one line to docs/log/actions.md.
 
 Never weaken or delete a test to make it pass without asking.
+
+All e2e and API tests should be written in TypeScript.

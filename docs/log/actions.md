@@ -24,3 +24,9 @@
 - 2026-12-28: Added README.md: how to run the backend, frontend and tests; start commands checked with the status e2e test.
 - 2026-12-28: Added a not-found page to the backend (static/error/404.html) that links to the app; backend tests pass.
 - 2026-12-28: Committed the README and not-found page, fast-forwarded main to include slices 6 to 11, and pushed main. UI tests, build and lint pass; full e2e not rerun (port 8080 in use).
+- 2026-12-28: Plan 004 slices 12 and 13 done: select files and folders and delete the selection. No backend change for these. Backend, UI, build, lint and e2e pass.
+- 2026-12-28: Fixed All assets showing only the top folder's files; regression tests in the API, UI and e2e. Four UI tests updated for the new behaviour.
+- 2026-12-28: Added to the tdd-cycle skill: all e2e and API tests are written in TypeScript.
+- 2026-12-28: Covered the nine Java API test classes in TypeScript (e2e/tests/api, 99 tests); jcr-testing skill updated to match. All 116 Playwright tests pass. Java tests unchanged.
+- 2026-12-28: Removed the Java API tests now covered in e2e/tests/api. ThumbnailCleanupTest and SearchIndexTest keep the two internal checks; backend tests pass.
+- 2026-12-28: Committed plan 004, the All assets fix and the API tests in TypeScript; fast-forwarded main and pushed it.

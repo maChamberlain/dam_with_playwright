@@ -7,7 +7,7 @@ description: Use when writing backend code or tests that touch JCR or Oak (nodes
 - Sessions are not thread safe: one per request or task.
 - Call session.save() and verify from a second session, so unsaved changes cannot pass a test.
 - Queries: use JCR-SQL2 with bind variables, never string concatenation. Define an Oak index for each production query.
-- Controllers: test with MockMvc; assert on the JSON contract, not node structure.
+- Controllers: test over HTTP in TypeScript, in e2e/tests/api/; assert on the JSON contract, not node structure.
 - Async work (thumbnails): wait on a condition, never a fixed sleep.
 - Check Oak APIs against the version in pom.xml before using them.
 - Add asset-tree nodes through DamContent.addChild: it locks, refreshes the session and rejects duplicate names.
