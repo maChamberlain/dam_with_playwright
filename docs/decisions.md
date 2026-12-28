@@ -71,3 +71,5 @@
   there is no switch in the app.
 - Folders sit beside files on a wide window and above them on a narrow one. Files stay a table,
   not a grid, so it keeps its column headings and the existing tests are unchanged. Long names wrap.
+- The backend's not-found page is one static file that Spring Boot picks up by name. It links to
+  the development address of the app, http://localhost:5173. API clients still get JSON errors.

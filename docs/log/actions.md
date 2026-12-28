@@ -21,3 +21,6 @@
 - 2026-12-23: Committed slice 9. Slice 10 done: upload several files by picking or dropping them; UI tests, build, lint and e2e pass. No backend change.
 - 2026-12-23: Committed slice 10. Slice 11 done: header, folder and file areas, narrow windows, light and dark; UI tests, build, lint and e2e pass; screenshots checked. No backend change.
 - 2026-12-23: Committed slice 11. Plan 003 complete.
+- 2026-12-28: Added README.md: how to run the backend, frontend and tests; start commands checked with the status e2e test.
+- 2026-12-28: Added a not-found page to the backend (static/error/404.html) that links to the app; backend tests pass.
+- 2026-12-28: Committed the README and not-found page, fast-forwarded main to include slices 6 to 11, and pushed main. UI tests, build and lint pass; full e2e not rerun (port 8080 in use).

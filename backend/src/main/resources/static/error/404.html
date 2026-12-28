@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Page not found - Digital Assets</title>
+    <style>
+      /* Colours match frontend/src/index.css. */
+      :root {
+        color-scheme: light dark;
+        --page: #f4f5f7;
+        --panel: #ffffff;
+        --text: #1c1e21;
+        --line: #d5d9df;
+        --accent: #1a5fb4;
+      }
+
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --page: #15171a;
+          --panel: #1f2226;
+          --text: #e6e8eb;
+          --line: #3a3f46;
+          --accent: #8ab8f5;
+        }
+      }
+
+      body {
+        margin: 0;
+        padding: 1rem;
+        background: var(--page);
+        color: var(--text);
+        font-family: system-ui, sans-serif;
+        line-height: 1.4;
+      }
+
+      main {
+        max-width: 32rem;
+        margin: 10vh auto 0;
+        padding: 1.5rem;
+        background: var(--panel);
+        border: 1px solid var(--line);
+      }
+
+      h1 {
+        margin: 0;
+        font-size: 1.4rem;
+      }
+
+      a {
+        color: var(--accent);
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Page not found</h1>
+      <p>This is the Digital Assets server. It has no page at this address.</p>
+      <p><a href="http://localhost:5173">Open the Digital Assets app</a></p>
+    </main>
+  </body>
+</html>
