@@ -108,21 +108,28 @@ class AssetService {
 		return content.inSession(session -> page(DamContent.search(session, text.strip()), offset, limit));
 	}
 
-	/** A page of a folder's files in name order. */
-	AssetPage list(String folder, int offset, int limit) throws RepositoryException {
+	/** A page of the files in a folder and, if recursive, in every folder inside it, in name order. */
+	AssetPage list(String folder, boolean recursive, int offset, int limit) throws RepositoryException {
 		requireValidPage(offset, limit);
 		return content.inSession(session -> {
 			// Reads every child to sort and count them. Use an indexed query if folders grow large.
 			List<Node> files = new ArrayList<>();
-			NodeIterator children = DamContent.folder(session, folder).getNodes();
-			while (children.hasNext()) {
-				Node child = children.nextNode();
-				if (child.isNodeType("nt:file")) {
-					files.add(child);
-				}
-			}
+			addFiles(DamContent.folder(session, folder), recursive, files);
 			return page(files, offset, limit);
 		});
+	}
+
+	private static void addFiles(Node folder, boolean recursive, List<Node> files) throws RepositoryException {
+		NodeIterator children = folder.getNodes();
+		while (children.hasNext()) {
+			Node child = children.nextNode();
+			if (child.isNodeType("nt:file")) {
+				files.add(child);
+			}
+			else if (recursive && child.isNodeType("nt:folder")) {
+				addFiles(child, true, files);
+			}
+		}
 	}
 
 	private static void requireValidPage(int offset, int limit) {

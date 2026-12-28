@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react'
 import AssetDetails from './AssetDetails.tsx'
 import { listAssets, searchAssets, thumbnailUrl, type Asset, type AssetPage } from './api.ts'
 import { parentOf } from './paths.ts'
+import SelectBox from './SelectBox.tsx'
+import type { Item, Selection } from './selection.ts'
 
 const PAGE_SIZE = 20
 const RECHECK_MS = 1000
@@ -10,10 +12,15 @@ type Listing = { offset: number; page?: AssetPage; failed?: boolean }
 
 type Props = ({ folder: string; search?: never } | { search: string; folder?: never }) & {
   version: number
+  selection: Selection
 }
 
-/** The files of one folder, or those a search finds. A change of version loads them again. */
-function AssetList({ folder, search, version }: Props) {
+const asItem = ({ name, path }: Asset): Item => ({ kind: 'file', name, path })
+
+/** The files of one folder (of every folder, for the top one), or those a search finds. A change of version loads them again. */
+function AssetList({ folder, search, version, selection }: Props) {
+  // Files from several folders are listed, so each one says where it is.
+  const everywhere = search !== undefined || folder === '/'
   const [offset, setOffset] = useState(0)
   const [listing, setListing] = useState<Listing>({ offset: 0 })
 
@@ -59,8 +66,9 @@ function AssetList({ folder, search, version }: Props) {
   }
 
   function showMoved(from: string, moved: Asset) {
-    // Search results cover every folder, so a moved file is still among them.
-    const stayed = search !== undefined || parentOf(moved.path) === folder
+    selection.drop(from)
+    // A list that covers every folder still has the file after a move.
+    const stayed = everywhere || parentOf(moved.path) === folder
     setMovedTo(stayed ? '' : moved.path)
     // A renamed file is still here, so keep its details open under the new path.
     setSelected(stayed ? moved.path : undefined)
@@ -95,9 +103,17 @@ function AssetList({ folder, search, version }: Props) {
         <caption>{search === undefined ? 'Files' : 'Search results'}</caption>
         <thead>
           <tr>
+            {/* Named, so that a row is not read out with its file name twice. */}
+            <th scope="col" aria-label="Select">
+              <SelectBox
+                label="Select all files on this page"
+                items={page.items.map(asItem)}
+                selection={selection}
+              />
+            </th>
             <th scope="col">Preview</th>
             <th scope="col">Name</th>
-            {search !== undefined && <th scope="col">Folder</th>}
+            {everywhere && <th scope="col">Folder</th>}
             <th scope="col">Type</th>
             <th scope="col">Size</th>
           </tr>
@@ -105,6 +121,9 @@ function AssetList({ folder, search, version }: Props) {
         <tbody>
           {page.items.map((asset) => (
             <tr key={asset.path}>
+              <td aria-label="Select">
+                <SelectBox label={`Select ${asset.name}`} items={[asItem(asset)]} selection={selection} />
+              </td>
               <td>
                 <Preview asset={asset} />
               </td>
@@ -119,7 +138,7 @@ function AssetList({ folder, search, version }: Props) {
                   {asset.name}
                 </button>
               </td>
-              {search !== undefined && <td>{parentOf(asset.path)}</td>}
+              {everywhere && <td>{parentOf(asset.path)}</td>}
               <td>{asset.mimeType}</td>
               <td>{readableSize(asset.size)}</td>
             </tr>
@@ -146,6 +165,7 @@ function AssetList({ folder, search, version }: Props) {
           asset={open}
           onSaved={showSaved}
           onDeleted={() => {
+            selection.drop(open.path)
             setSelected(undefined)
             setCheck((current) => current + 1)
           }}

@@ -41,13 +41,19 @@ export function thumbnailUrl(path: string) {
 
 export type AssetPage = { items: Asset[]; total: number; offset: number; limit: number }
 
+/** The files of a folder. For the top folder, the files of every folder. */
 export async function listAssets(
   folder: string,
   offset: number,
   limit: number,
   signal?: AbortSignal,
 ): Promise<AssetPage> {
-  const query = new URLSearchParams({ folder, offset: String(offset), limit: String(limit) })
+  const query = new URLSearchParams({
+    folder,
+    offset: String(offset),
+    limit: String(limit),
+    ...(folder === '/' && { recursive: 'true' }),
+  })
   const response = await fetch(`/api/assets?${query}`, { signal })
   if (!response.ok) throw new Error(`HTTP ${response.status}`)
   return response.json()

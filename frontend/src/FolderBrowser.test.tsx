@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { http, HttpResponse } from 'msw'
 import { setupServer } from 'msw/node'
 import { afterAll, afterEach, beforeAll, beforeEach, expect, test, vi } from 'vitest'
@@ -28,10 +28,14 @@ const server = setupServer(
     const folder = params.get('folder')!
     const offset = Number(params.get('offset'))
     const limit = Number(params.get('limit'))
-    const names = files[folder] ?? []
-    const items = names.slice(offset, offset + limit).map((name) => ({
-      name,
-      path: `${folder === '/' ? '' : folder}/${name}`,
+    // As the server does: the files of this folder only, unless asked for those in every folder.
+    const found = Object.entries(files)
+      .filter(([parent]) => parent === folder || (folder === '/' && params.get('recursive') === 'true'))
+      .flatMap(([parent, names]) =>
+        names.map((name) => ({ name, path: `${parent === '/' ? '' : parent}/${name}` })),
+      )
+    const items = found.slice(offset, offset + limit).map((file) => ({
+      ...file,
       mimeType: 'image/png',
       size: 2048,
       thumbnail: 'none',
@@ -39,7 +43,7 @@ const server = setupServer(
       description: '',
       tags: [],
     }))
-    return HttpResponse.json({ items, total: names.length, offset, limit })
+    return HttpResponse.json({ items, total: found.length, offset, limit })
   }),
   http.post('*/api/assets', async ({ request }) => {
     const form = await request.text()
@@ -167,16 +171,15 @@ const numbered = (count: number) =>
 test('lists the files of the open folder with their type and size', async () => {
   files = { '/Marketing': ['brief.png'] }
   render(<FolderBrowser />)
-  expect(await screen.findByText('No files yet')).toBeInTheDocument()
 
-  fireEvent.click(screen.getByRole('button', { name: 'Marketing' }))
+  fireEvent.click(await screen.findByRole('button', { name: 'Marketing' }))
 
-  expect(await screen.findByRole('row', { name: 'brief.png image/png 2 KB' })).toBeInTheDocument()
+  expect(await screen.findByRole('row', { name: 'Select brief.png image/png 2 KB' })).toBeInTheDocument()
   expect(screen.queryByRole('button', { name: 'Next page' })).not.toBeInTheDocument()
 })
 
 test('pages through the files and starts at the first page in another folder', async () => {
-  files = { '/': numbered(21), '/Marketing': numbered(21) }
+  files = { '/Marketing': numbered(21) }
   render(<FolderBrowser />)
   expect(await screen.findByText('1–20 of 21')).toBeInTheDocument()
   expect(screen.getByRole('button', { name: 'Previous page' })).toBeDisabled()
@@ -326,19 +329,28 @@ test('shows why details could not be saved and keeps what was typed', async () =
 /** Answers the confirmation dialog, and returns it to check what was asked. */
 const answerConfirm = (answer: boolean) => vi.spyOn(window, 'confirm').mockReturnValue(answer)
 
+function removeFile(path: string) {
+  for (const [folder, names] of Object.entries(files)) {
+    files[folder] = names.filter((name) => `${folder === '/' ? '' : folder}/${name}` !== path)
+  }
+}
+
 function acceptDeletes() {
   const deleted: string[] = []
   server.use(
     http.delete('*/api/assets', ({ request }) => {
       const path = new URL(request.url).searchParams.get('path')!
       deleted.push(path)
-      files['/'] = files['/'].filter((name) => `/${name}` !== path)
+      removeFile(path)
       return new HttpResponse(null, { status: 204 })
     }),
     http.delete('*/api/folders', ({ request }) => {
       const params = new URL(request.url).searchParams
       deleted.push(`${params.get('path')} recursive=${params.get('recursive')}`)
       folders['/'] = []
+      for (const folder of Object.keys(files)) {
+        if (folder === params.get('path')) delete files[folder]
+      }
       return new HttpResponse(null, { status: 204 })
     }),
   )
@@ -442,7 +454,7 @@ function acceptMoves() {
       const path = new URL(request.url).searchParams.get('path')!
       const to = (await request.json()) as { folder: string; name: string }
       moved.push({ path, ...to })
-      files['/'] = files['/'].filter((name) => `/${name}` !== path)
+      removeFile(path)
       files[to.folder] = [...(files[to.folder] ?? []), to.name]
       return HttpResponse.json({
         name: to.name,
@@ -490,15 +502,18 @@ test('renames a file and keeps its details open', async () => {
 })
 
 test('moves a file to another folder and says where it went', async () => {
-  files = { '/': ['old.png'] }
+  files = { '/Marketing': ['old.png'] }
   acceptMoves()
-  await openFile('old.png')
+  render(<FolderBrowser />)
+  fireEvent.click(await screen.findByRole('button', { name: 'Marketing' }))
+  await screen.findByRole('button', { name: '2026' })
+  fireEvent.click(await screen.findByRole('button', { name: 'old.png' }))
 
-  type('In folder', '/Marketing')
+  type('In folder', '/')
   fireEvent.click(screen.getByRole('button', { name: 'Rename or move file' }))
 
   expect(await screen.findByText('No files yet')).toBeInTheDocument()
-  expect(screen.getByText('Moved to /Marketing/old.png')).toBeInTheDocument()
+  expect(screen.getByText('Moved to /old.png')).toBeInTheDocument()
 })
 
 test('shows why a file could not be moved and keeps what was typed', async () => {
@@ -581,7 +596,7 @@ test('searches every folder, shows where each file is, and goes back', async () 
   fireEvent.click(screen.getByRole('button', { name: 'Clear search' }))
 
   expect(await screen.findByRole('button', { name: 'notes.txt' })).toBeInTheDocument()
-  expect(screen.queryByRole('button', { name: 'logo-old.png' })).not.toBeInTheDocument()
+  expect(screen.queryByRole('table', { name: 'Search results' })).not.toBeInTheDocument()
   expect(screen.getByLabelText('Search all files')).toHaveValue('')
 })
 
@@ -724,4 +739,172 @@ test('keeps the results of an upload with the folder it went into', async () => 
 
   fireEvent.click(screen.getByRole('button', { name: 'All assets' }))
   expect(screen.getByRole('alert')).toHaveTextContent('a.png')
+})
+
+const checkbox = (name: string) => screen.getByRole('checkbox', { name })
+const tick = async (name: string) => fireEvent.click(await screen.findByRole('checkbox', { name }))
+
+test('selects files and folders, says how many, and clears them', async () => {
+  files = { '/': ['a.png', 'b.png'] }
+  render(<FolderBrowser />)
+
+  await tick('Select a.png')
+  await tick('Select folder Marketing')
+
+  expect(screen.getByText('2 selected')).toBeInTheDocument()
+  expect(checkbox('Select a.png')).toBeChecked()
+  expect(checkbox('Select b.png')).not.toBeChecked()
+
+  fireEvent.click(checkbox('Select a.png'))
+  expect(screen.getByText('1 selected')).toBeInTheDocument()
+
+  fireEvent.click(screen.getByRole('button', { name: 'Clear selection' }))
+  expect(checkbox('Select folder Marketing')).not.toBeChecked()
+  expect(screen.queryByText(/selected/)).not.toBeInTheDocument()
+})
+
+test('selects every file on the page, and keeps them selected on another page', async () => {
+  files = { '/': numbered(21) }
+  render(<FolderBrowser />)
+
+  await tick('Select all files on this page')
+  expect(screen.getByText('20 selected')).toBeInTheDocument()
+  fireEvent.click(screen.getByRole('button', { name: 'Next page' }))
+  await tick('Select photo-21.png')
+  expect(screen.getByText('21 selected')).toBeInTheDocument()
+
+  fireEvent.click(screen.getByRole('button', { name: 'Previous page' }))
+  expect(await screen.findByRole('checkbox', { name: 'Select photo-01.png' })).toBeChecked()
+  fireEvent.click(checkbox('Select photo-01.png'))
+  expect(checkbox('Select all files on this page')).toBePartiallyChecked()
+  fireEvent.click(checkbox('Select all files on this page'))
+  fireEvent.click(checkbox('Select all files on this page'))
+  expect(screen.getByText('1 selected')).toBeInTheDocument()
+})
+
+test('selects every folder', async () => {
+  folders['/'].push({ name: 'Sales', path: '/Sales' })
+  render(<FolderBrowser />)
+
+  await tick('Select all folders')
+
+  expect(checkbox('Select folder Marketing')).toBeChecked()
+  expect(checkbox('Select folder Sales')).toBeChecked()
+})
+
+test('drops the selection on opening another folder, and does not bring it back', async () => {
+  files = { '/': ['a.png'] }
+  render(<FolderBrowser />)
+  await tick('Select a.png')
+
+  fireEvent.click(screen.getByRole('button', { name: 'Marketing' }))
+  await screen.findByRole('button', { name: '2026' })
+  expect(screen.queryByText('1 selected')).not.toBeInTheDocument()
+
+  fireEvent.click(screen.getByRole('button', { name: 'All assets' }))
+  expect(await screen.findByRole('checkbox', { name: 'Select a.png' })).not.toBeChecked()
+})
+
+test('drops a file from the selection once it is deleted on its own', async () => {
+  files = { '/': ['a.png', 'b.png'] }
+  acceptDeletes()
+  answerConfirm(true)
+  render(<FolderBrowser />)
+  await tick('Select a.png')
+  await tick('Select b.png')
+  fireEvent.click(screen.getByRole('button', { name: 'a.png' }))
+
+  fireEvent.click(screen.getByRole('button', { name: 'Delete file' }))
+
+  expect(await screen.findByText('1 selected')).toBeInTheDocument()
+})
+
+test('shows the files of every folder under All assets, and where each one is', async () => {
+  files = { '/': ['top.png'], '/Marketing': ['uploaded.png'] }
+  render(<FolderBrowser />)
+  fireEvent.click(await screen.findByRole('button', { name: 'Marketing' }))
+  expect(await screen.findByRole('button', { name: 'uploaded.png' })).toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: 'top.png' })).not.toBeInTheDocument()
+
+  fireEvent.click(screen.getByRole('button', { name: 'All assets' }))
+
+  expect(await screen.findByRole('button', { name: 'top.png' })).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'uploaded.png' })).toBeInTheDocument()
+  expect(screen.getByRole('cell', { name: '/Marketing' })).toBeInTheDocument()
+})
+
+const deleteSelected = () => fireEvent.click(screen.getByRole('button', { name: 'Delete selected' }))
+
+test('deletes the selected files and folders after asking once', async () => {
+  files = { '/': ['a.png', 'b.png', 'keep.png'] }
+  const deleted = acceptDeletes()
+  const confirm = answerConfirm(true)
+  render(<FolderBrowser />)
+  await tick('Select a.png')
+  await tick('Select b.png')
+  await tick('Select folder Marketing')
+
+  deleteSelected()
+
+  expect(await screen.findByText('No folders yet')).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'keep.png' })).toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: 'a.png' })).not.toBeInTheDocument()
+  expect(screen.queryByText(/selected/)).not.toBeInTheDocument()
+  expect(deleted).toEqual(['/Marketing recursive=true', '/a.png', '/b.png'])
+  expect(confirm).toHaveBeenCalledExactlyOnceWith(
+    'Delete 1 folder with everything in it and 2 files? This cannot be undone.\n\n/Marketing\n/a.png\n/b.png',
+  )
+})
+
+test('keeps the selection when the answer is no', async () => {
+  files = { '/': ['a.png'] }
+  const deleted = acceptDeletes()
+  answerConfirm(false)
+  render(<FolderBrowser />)
+  await tick('Select a.png')
+
+  deleteSelected()
+
+  expect(deleted).toEqual([])
+  expect(screen.getByText('1 selected')).toBeInTheDocument()
+})
+
+test('does not ask the server for a file that went with its folder', async () => {
+  files = { '/Marketing': ['inside.png'] }
+  const deleted = acceptDeletes()
+  answerConfirm(true)
+  render(<FolderBrowser />)
+  await tick('Select inside.png')
+  await tick('Select folder Marketing')
+
+  deleteSelected()
+
+  expect(await screen.findByText('No files yet')).toBeInTheDocument()
+  expect(deleted).toEqual(['/Marketing recursive=true'])
+  expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+})
+
+test('says which items could not be deleted, keeps them selected and deletes the rest', async () => {
+  files = { '/': ['a.png', 'b.png'] }
+  acceptDeletes()
+  server.use(
+    http.delete('*/api/assets', ({ request }) => {
+      if (new URL(request.url).searchParams.get('path') !== '/a.png') return undefined
+      return HttpResponse.json({ detail: 'The file is locked' }, { status: 409 })
+    }),
+  )
+  answerConfirm(true)
+  render(<FolderBrowser />)
+  await tick('Select a.png')
+  await tick('Select b.png')
+
+  deleteSelected()
+
+  expect(await screen.findByRole('alert')).toHaveTextContent('/a.png: The file is locked')
+  expect(screen.getByText('1 selected')).toBeInTheDocument()
+  await waitFor(() => expect(screen.queryByRole('button', { name: 'b.png' })).not.toBeInTheDocument())
+  expect(checkbox('Select a.png')).toBeChecked()
+
+  fireEvent.click(screen.getByRole('button', { name: 'Clear selection' }))
+  expect(screen.queryByRole('alert')).not.toBeInTheDocument()
 })

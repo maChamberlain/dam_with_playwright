@@ -29,10 +29,12 @@ class AssetController {
 		this.assets = assets;
 	}
 
+	/** The files in a folder and, if recursive, in every folder inside it. */
 	@GetMapping
-	AssetPage list(@RequestParam(defaultValue = "/") String folder, @RequestParam(defaultValue = "0") int offset,
+	AssetPage list(@RequestParam(defaultValue = "/") String folder,
+			@RequestParam(defaultValue = "false") boolean recursive, @RequestParam(defaultValue = "0") int offset,
 			@RequestParam(defaultValue = "20") int limit) throws RepositoryException {
-		return assets.list(folder, offset, limit);
+		return assets.list(folder, recursive, offset, limit);
 	}
 
 	/** Files in any folder whose name, title or tag contains the text. */

@@ -118,6 +118,35 @@ nav {
   margin-top: 0.35rem;
 }
 
+/* Stays in view while scrolling through a long list. */
+.selection {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  max-height: 50vh;
+  overflow-y: auto;
+  padding: 0.5rem 1rem;
+  background: var(--panel);
+  border: 1px solid var(--accent);
+  border-radius: 0.5rem;
+}
+
+/* A long folder name wraps beside its checkbox, not under it. */
+.panel li {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+input[type='checkbox'] {
+  flex: none;
+  width: 1.1rem;
+  height: 1.1rem;
+  margin: 0;
+  vertical-align: middle;
+  accent-color: var(--accent);
+}
+
 form {
   margin-block: 0.75rem;
 }

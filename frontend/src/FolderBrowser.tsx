@@ -2,12 +2,17 @@ import { useCallback, useEffect, useState, type SubmitEvent } from 'react'
 import AssetList from './AssetList.tsx'
 import DeleteButton from './DeleteButton.tsx'
 import MoveForm from './MoveForm.tsx'
+import SelectBox from './SelectBox.tsx'
+import SelectionBar from './SelectionBar.tsx'
 import UploadForm from './UploadForm.tsx'
 import { createFolder, deleteFolder, listFolders, moveFolder, type Folder } from './api.ts'
 import { parentOf } from './paths.ts'
+import { useSelection, type Item } from './selection.ts'
 import { useFileDrop, useUploads } from './uploads.ts'
 
 type Listing = { path: string; folders?: Folder[]; failed?: boolean }
+
+const asItem = ({ name, path }: Folder): Item => ({ kind: 'folder', name, path })
 
 function FolderBrowser() {
   const [path, setPath] = useState('/')
@@ -32,6 +37,7 @@ function FolderBrowser() {
   const segments = path.split('/').filter(Boolean)
   // Held here so that the report of an upload outlasts a look at another folder or a search.
   const uploads = useUploads(reload)
+  const selection = useSelection(search === undefined ? `folder:${path}` : `search:${search}`, reload)
   // Search results are not a folder, so files dropped on them have nowhere to go.
   useFileDrop(search === undefined ? (files) => uploads.upload(path, files) : undefined)
 
@@ -48,8 +54,9 @@ function FolderBrowser() {
           }}
           onClear={() => setSearch(undefined)}
         />
+        <SelectionBar selection={selection} />
         <section aria-label="File list" className="panel">
-          <AssetList key={`search:${search}`} search={search} version={version} />
+          <AssetList key={`search:${search}`} search={search} version={version} selection={selection} />
         </section>
       </section>
     )
@@ -75,6 +82,8 @@ function FolderBrowser() {
         ))}
       </nav>
 
+      <SelectionBar selection={selection} />
+
       <section aria-label="Folder list" className="panel">
         {current.failed ? (
           <p role="alert">Cannot load folders</p>
@@ -83,15 +92,30 @@ function FolderBrowser() {
         ) : current.folders.length === 0 ? (
           <p>No folders yet</p>
         ) : (
-          <ul>
-            {current.folders.map((folder) => (
-              <li key={folder.path}>
-                <button type="button" onClick={() => setPath(folder.path)}>
-                  {folder.name}
-                </button>
-              </li>
-            ))}
-          </ul>
+          <>
+            <label>
+              <SelectBox
+                label="Select all folders"
+                items={current.folders.map(asItem)}
+                selection={selection}
+              />{' '}
+              Select all
+            </label>
+            <ul>
+              {current.folders.map((folder) => (
+                <li key={folder.path}>
+                  <SelectBox
+                    label={`Select folder ${folder.name}`}
+                    items={[asItem(folder)]}
+                    selection={selection}
+                  />
+                  <button type="button" onClick={() => setPath(folder.path)}>
+                    {folder.name}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </>
         )}
 
         {/* Keyed by path so a typed name or error does not follow you to another folder. */}
@@ -136,7 +160,7 @@ function FolderBrowser() {
           onUpload={(files) => uploads.upload(path, files)}
         />
         {/* Keyed by path so each folder opens at its first page. */}
-        <AssetList key={`files:${path}`} folder={path} version={version} />
+        <AssetList key={`files:${path}`} folder={path} version={version} selection={selection} />
       </section>
     </section>
   )

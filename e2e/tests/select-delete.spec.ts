@@ -1,0 +1,51 @@
+import { expect, test } from '@playwright/test'
+
+test('see files from every folder under All assets, then select and delete files and a folder', async ({
+  page,
+  request,
+}) => {
+  const unique = `${Date.now()}`
+  const folder = `select-${unique}`
+  await request.post('/api/folders', { data: { parent: '/', name: folder } })
+  await request.post('/api/folders', { data: { parent: `/${folder}`, name: 'inner' } })
+  async function upload(to: string, name: string) {
+    const response = await request.post('/api/assets', {
+      multipart: { folder: to, file: { name, mimeType: 'text/plain', buffer: Buffer.from('hello') } },
+    })
+    expect(response.status()).toBe(201)
+  }
+  // Named to sort first, as All assets also lists the files of tests running at the same time.
+  await upload(`/${folder}`, `!one-${unique}.txt`)
+  await upload(`/${folder}`, 'two.txt')
+  await upload(`/${folder}`, 'keep.txt')
+  await upload(`/${folder}/inner`, 'inside.txt')
+
+  await page.goto('/')
+  await page.getByRole('button', { name: folder }).click()
+  await expect(page.getByRole('button', { name: 'inner' })).toBeVisible()
+  await page.getByRole('button', { name: 'All assets' }).click()
+  const row = page.getByRole('row', { name: `!one-${unique}.txt` })
+  await expect(row).toBeVisible()
+  await expect(row.getByRole('cell', { name: `/${folder}` })).toBeVisible()
+
+  await page.getByRole('button', { name: folder }).click()
+  await page.getByRole('checkbox', { name: 'Select folder inner' }).check()
+  await page.getByRole('checkbox', { name: 'Select all files on this page' }).check()
+  await page.getByRole('checkbox', { name: 'Select keep.txt' }).uncheck()
+  await expect(page.getByText('3 selected')).toBeVisible()
+  await page.screenshot({ path: '../_temporary/playwright/select-wide.png' })
+
+  let asked = ''
+  page.on('dialog', (dialog) => {
+    asked = dialog.message()
+    return dialog.accept()
+  })
+  await page.getByRole('button', { name: 'Delete selected' }).click()
+
+  await expect(page.getByText('No folders yet')).toBeVisible()
+  await expect(page.getByRole('cell', { name: 'two.txt' })).toBeHidden()
+  await expect(page.getByRole('cell', { name: 'keep.txt' })).toBeVisible()
+  expect(asked).toContain('Delete 1 folder with everything in it and 2 files?')
+  const left = await request.get(`/api/assets?folder=/${folder}&recursive=true`)
+  expect((await left.json()).total).toBe(1)
+})

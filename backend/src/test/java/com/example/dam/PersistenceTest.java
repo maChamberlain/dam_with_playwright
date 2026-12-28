@@ -59,7 +59,7 @@ class PersistenceTest {
 		}
 
 		try (var app = start()) {
-			Asset kept = app.getBean(AssetService.class).list("/Kept", 0, 1).items().getFirst();
+			Asset kept = app.getBean(AssetService.class).list("/Kept", false, 0, 1).items().getFirst();
 			assertThat(kept.title()).isEqualTo("Big");
 			assertThat(kept.tags()).containsExactly("kept");
 		}
@@ -78,7 +78,7 @@ class PersistenceTest {
 		try (var app = start()) {
 			AssetService assets = app.getBean(AssetService.class);
 			assets.upload("/", new MockMultipartFile("file", "photo.png", "image/png", png.toByteArray()));
-			await().until(() -> assets.list("/", 0, 1).items().getFirst().thumbnail().equals("ready"));
+			await().until(() -> assets.list("/", false, 0, 1).items().getFirst().thumbnail().equals("ready"));
 
 			// Put it back to how it looks if the server stops before the work is done.
 			Session session = app.getBean(Repository.class)
@@ -97,7 +97,7 @@ class PersistenceTest {
 
 		try (var app = start()) {
 			AssetService assets = app.getBean(AssetService.class);
-			await().until(() -> assets.list("/", 0, 1).items().getFirst().thumbnail().equals("ready"));
+			await().until(() -> assets.list("/", false, 0, 1).items().getFirst().thumbnail().equals("ready"));
 			assertThat(assets.thumbnail("/photo.png")).isNotEmpty();
 		}
 	}
