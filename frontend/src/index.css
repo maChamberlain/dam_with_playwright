@@ -53,7 +53,21 @@ h1 {
   font-size: 1.4rem;
 }
 
+/* The label of a main section. */
 h2 {
+  margin: 0 0 0.5rem;
+  color: var(--muted);
+  font-size: 0.95rem;
+  font-weight: 600;
+}
+
+/* On a line of its own, above the folders of the breadcrumb. */
+nav h2 {
+  flex-basis: 100%;
+  margin-bottom: 0.15rem;
+}
+
+h3 {
   font-size: 1.15rem;
 }
 
@@ -205,9 +219,14 @@ table {
   border-collapse: collapse;
 }
 
+/* Names the table for screen readers. The label of its section already shows the same words. */
 caption {
-  text-align: left;
-  font-weight: 600;
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 
 th,

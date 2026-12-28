@@ -56,6 +56,7 @@ function FolderBrowser() {
         />
         <SelectionBar selection={selection} />
         <section aria-label="File list" className="panel">
+          <h2>Search results</h2>
           <AssetList key={`search:${search}`} search={search} version={version} selection={selection} />
         </section>
       </section>
@@ -68,6 +69,7 @@ function FolderBrowser() {
       <SearchForm key="browse" onSearch={setSearch} />
 
       <nav aria-label="Breadcrumb">
+        <h2>Location</h2>
         <button type="button" onClick={() => setPath('/')}>
           All assets
         </button>
@@ -85,6 +87,7 @@ function FolderBrowser() {
       <SelectionBar selection={selection} />
 
       <section aria-label="Folder list" className="panel">
+        <h2>Folders</h2>
         {current.failed ? (
           <p role="alert">Cannot load folders</p>
         ) : !current.folders ? (
@@ -153,6 +156,7 @@ function FolderBrowser() {
         )}
       </section>
       <section aria-label="File list" className="panel">
+        <h2>Files</h2>
         <UploadForm
           key={`upload:${path}`}
           results={uploads.results.filter((result) => result.folder === path)}
@@ -182,6 +186,7 @@ function SearchForm({ searched = '', onSearch, onClear }: SearchProps) {
 
   return (
     <form role="search" onSubmit={submit}>
+      <h2>Search</h2>
       <label>
         Search all files <input type="search" value={text} onChange={(event) => setText(event.target.value)} />
       </label>{' '}

@@ -85,3 +85,4 @@
   server. What HTTP cannot show stays in Java: that a deleted file's stored thumbnail is gone, that
   search uses an index, and restarts. The Java API tests
   were removed, so `mvnw test` alone no longer checks the API: run the Playwright tests too.
+- Each main section has a small muted heading: Search, Location, Folders, Files or Search results. The table caption says the same words as its section, so it is kept for screen readers only.

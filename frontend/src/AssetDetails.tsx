@@ -55,7 +55,7 @@ function AssetDetails({ asset, onSaved, onDeleted, onMoved, onClose }: Props) {
   return (
     <>
       <form aria-label={`Details of ${asset.name}`} onSubmit={submit}>
-        <h2>{asset.name}</h2>
+        <h3>{asset.name}</h3>
         <p>
           <a href={contentUrl(asset.path)} download>
             Download

@@ -908,3 +908,17 @@ test('says which items could not be deleted, keeps them selected and deletes the
   fireEvent.click(screen.getByRole('button', { name: 'Clear selection' }))
   expect(screen.queryByRole('alert')).not.toBeInTheDocument()
 })
+
+test('labels each main section with a heading', async () => {
+  files = { '/': ['logo.png'] }
+  acceptSearches()
+  render(<FolderBrowser />)
+  await screen.findByRole('button', { name: 'logo.png' })
+  const headings = () => screen.getAllByRole('heading').map((heading) => heading.textContent)
+
+  expect(headings()).toEqual(['Search', 'Location', 'Folders', 'Files'])
+
+  search('logo')
+  await screen.findByRole('table', { name: 'Search results' })
+  expect(headings()).toEqual(['Search', 'Search results'])
+})

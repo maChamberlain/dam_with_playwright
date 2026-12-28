@@ -30,3 +30,5 @@
 - 2026-12-28: Covered the nine Java API test classes in TypeScript (e2e/tests/api, 99 tests); jcr-testing skill updated to match. All 116 Playwright tests pass. Java tests unchanged.
 - 2026-12-28: Removed the Java API tests now covered in e2e/tests/api. ThumbnailCleanupTest and SearchIndexTest keep the two internal checks; backend tests pass.
 - 2026-12-28: Committed plan 004, the All assets fix and the API tests in TypeScript; fast-forwarded main and pushed it.
+- 2026-12-28: Added visible labels to the main sections of the page; UI tests, build, lint and all 116 Playwright tests pass; screenshots checked.
+- 2026-12-28: Committed the section labels, fast-forwarded main and pushed it.
