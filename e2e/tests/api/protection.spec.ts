@@ -14,6 +14,7 @@ import {
   upload,
   uploaded,
   uploadImage,
+  everything,
 } from './client.ts'
 
 // What happens to protected content and the trash is in trash.spec.ts.
@@ -88,9 +89,9 @@ test('a protected folder protects everything inside it, and takes nothing new', 
   const response = await protect(request, 'folder', folder)
 
   expect(response.status()).toBe(200)
-  expect(await response.json()).toEqual({ name: folder.slice(1), path: folder, protectedBy: folder })
+  expect(await response.json()).toEqual({ name: folder.slice(1), path: folder, protectedBy: folder, may: everything })
   const folders = await (await request.get('/api/folders', { params: { parent: folder } })).json()
-  expect(folders).toEqual([{ name: 'inner', path: inner, protectedBy: folder }])
+  expect(folders).toEqual([{ name: 'inner', path: inner, protectedBy: folder, may: everything }])
   expect((await listed(request, inner)).items[0].protectedBy).toBe(folder)
   const refused = {
     ...changes(request, path),
@@ -170,13 +171,13 @@ test('says whether a folder is protected, and by what', async ({ request }) => {
   await createFolder(request, folder, 'inner')
   const ask = async (path: string) =>
     (await request.get('/api/folders/protection', { params: { path } })).json()
-  expect(await ask(folder)).toEqual({ protectedBy: null })
-  expect(await ask('/')).toEqual({ protectedBy: null })
+  expect(await ask(folder)).toEqual({ protectedBy: null, may: everything })
+  expect(await ask('/')).toEqual({ protectedBy: null, may: everything })
 
   await protectedNow(request, 'folder', folder)
 
-  expect(await ask(folder)).toEqual({ protectedBy: folder })
-  expect(await ask(`${folder}/inner`)).toEqual({ protectedBy: folder })
+  expect(await ask(folder)).toEqual({ protectedBy: folder, may: everything })
+  expect(await ask(`${folder}/inner`)).toEqual({ protectedBy: folder, may: everything })
 })
 
 test('refuses what cannot be protected', async ({ request }) => {

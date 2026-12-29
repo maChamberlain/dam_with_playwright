@@ -14,8 +14,8 @@ This also happens once after an update from a version without accounts. Your fil
 
 | | Owner | General user |
 | --- | --- | --- |
-| Files, folders, attachments, protection and the trash | Everything | Everything |
-| Accounts | Adds, changes and removes them | Only their own password |
+| Files, folders, attachments, protection and the trash | Everything, always | Everything, unless an owner [limits it](permissions.md) |
+| Accounts and permissions | Manages them | Only their own password |
 
 All owners have the same rights, so an owner can also remove another one.
 

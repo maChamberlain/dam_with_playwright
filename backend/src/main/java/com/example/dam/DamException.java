@@ -40,6 +40,10 @@ class DamException extends RuntimeException {
 		return new DamException(HttpStatus.UNAUTHORIZED, message);
 	}
 
+	static DamException forbidden(String message) {
+		return new DamException(HttpStatus.FORBIDDEN, message);
+	}
+
 	static DamException tooManyAttempts(String message) {
 		return new DamException(HttpStatus.TOO_MANY_REQUESTS, message);
 	}

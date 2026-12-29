@@ -15,14 +15,14 @@ class ProtectionService {
 		this.content = content;
 	}
 
-	/** What protects a folder, or null. */
-	String ofFolder(String path) throws RepositoryException {
-		return content.inSession(session -> DamContent.protectedBy(DamContent.folder(session, path)));
+	/** A folder, with what protects it and what whoever asks may do with it. */
+	Folder ofFolder(String path) throws RepositoryException {
+		return content.inSession(session -> FolderService.toFolder(DamContent.folderToPass(session, path)));
 	}
 
 	void protectFile(String path, boolean on) throws RepositoryException {
 		content.inSession(session -> content.change(session, current -> {
-			Node file = DamContent.file(current, path);
+			Node file = DamContent.file(current, path, Permission.PROTECT);
 			set(file, on);
 			Who.changed(file);
 			return null;
@@ -34,7 +34,7 @@ class ProtectionService {
 			throw DamException.invalid("All assets cannot be protected");
 		}
 		return content.inSession(session -> content.change(session, current -> {
-			Node folder = DamContent.folder(current, path);
+			Node folder = DamContent.folder(current, path, Permission.PROTECT);
 			set(folder, on);
 			return FolderService.toFolder(folder);
 		}));

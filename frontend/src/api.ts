@@ -67,11 +67,22 @@ export async function setAccountPassword(id: string, password: string) {
   await send('PUT', `/api/accounts/${id}/password`, 'Could not set the password', json({ password }))
 }
 
+export type Permission = 'view' | 'edit' | 'attach' | 'protect' | 'delete'
+
+/**
+ * Whether whoever is signed in may do something with it. This only decides what the page offers. The server
+ * refuses the rest, so while nothing is known yet, everything is offered.
+ */
+export function can(item: { may?: Permission[] } | undefined, permission: Permission) {
+  return item?.may?.includes(permission) ?? true
+}
+
 export type Folder = {
   name: string
   path: string
   /** What has to be freed before this can change: its own path, or that of a folder it is in. */
   protectedBy?: string | null
+  may?: Permission[]
 }
 
 export async function listFolders(parent: string, signal?: AbortSignal): Promise<Folder[]> {
@@ -97,6 +108,7 @@ export type Asset = {
   uploadedBy?: string | null
   changedBy?: string | null
   changed?: string | null
+  may?: Permission[]
 } & Metadata
 
 /** Text that belongs to a file. The size is in bytes. */
@@ -206,11 +218,33 @@ export async function protectFolder(path: string, on: boolean): Promise<Folder> 
   return (await send('PUT', url, 'Could not change the protection', json({ protected: on }))).json()
 }
 
-/** The path of what protects a folder, or null. */
-export async function folderProtectedBy(path: string, signal?: AbortSignal): Promise<string | null> {
+/** What protects a folder, and what may be done with it. */
+export type FolderState = Pick<Folder, 'protectedBy' | 'may'>
+
+export async function getFolderState(path: string, signal?: AbortSignal): Promise<FolderState> {
   const response = await call(`/api/folders/protection?${new URLSearchParams({ path })}`, { signal })
   if (!response.ok) throw new Error(`HTTP ${response.status}`)
-  return (await response.json()).protectedBy
+  return response.json()
+}
+
+/** What someone may do with a file or folder, and the path where that was set, if anywhere. */
+export type Setting = { account: Account; may: Permission[]; from: string | null }
+
+export async function listPermissions(path: string, signal?: AbortSignal): Promise<Setting[]> {
+  const response = await call(`/api/permissions?${new URLSearchParams({ path })}`, { signal })
+  if (!response.ok) throw new Error(`HTTP ${response.status}`)
+  return response.json()
+}
+
+const permissionUrl = (path: string, account: string) => `/api/permissions?${new URLSearchParams({ path, account })}`
+
+export async function setPermission(path: string, account: string, may: Permission[]) {
+  await send('PUT', permissionUrl(path, account), 'Could not save the permissions', json({ may }))
+}
+
+/** Leaves it to the folder above again. */
+export async function removePermission(path: string, account: string) {
+  await send('DELETE', permissionUrl(path, account), 'Could not remove the setting')
 }
 
 /** Replaces the bytes of a file. Its name, details and attachments stay. */
@@ -286,6 +320,7 @@ export type TrashItem = {
   deleted: string
   /** Nothing if that was before there were accounts. */
   deletedBy?: string | null
+  may?: Permission[]
 }
 
 export async function listTrash(signal?: AbortSignal): Promise<TrashItem[]> {

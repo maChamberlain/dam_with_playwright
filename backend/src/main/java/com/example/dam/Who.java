@@ -20,10 +20,15 @@ final class Who {
 	private Who() {
 	}
 
-	/** The name of whoever sent the request that is being answered, or null outside of one. */
-	static String name() {
+	/** Whoever sent the request that is being answered, or null outside of one. */
+	static Account account() {
 		var authentication = SecurityContextHolder.getContext().getAuthentication();
-		return authentication != null && authentication.getPrincipal() instanceof Account account ? account.name() : null;
+		return authentication != null && authentication.getPrincipal() instanceof Account account ? account : null;
+	}
+
+	static String name() {
+		Account account = account();
+		return account == null ? null : account.name();
 	}
 
 	/** Names are kept rather than accounts, so that they stay when an account goes. The caller saves. */

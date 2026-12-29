@@ -109,7 +109,7 @@ function App() {
         {account && (
           // Hidden rather than removed, so that uploads go on and nothing that was typed is lost.
           <div hidden={!browsing} key={account.id}>
-            <FolderBrowser active={browsing} visit={visit} />
+            <FolderBrowser active={browsing} visit={visit} owner={account.role === 'owner'} />
           </div>
         )}
       </main>

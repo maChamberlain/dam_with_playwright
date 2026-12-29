@@ -14,6 +14,7 @@ type Listing = { offset: number; page?: AssetPage; failed?: boolean }
 type Props = ({ folder: string; search?: never } | { search: string; folder?: never }) & {
   version: number
   selection: Selection
+  owner: boolean
   /** Opens a folder at its attachments. */
   onOpenFolder: (path: string) => void
   /** Shown above the list. */
@@ -24,7 +25,7 @@ const asItem = ({ name, path }: Asset): Item => ({ kind: 'file', name, path })
 
 /** The files of one folder (of every folder, for the top one), or those a search finds, with the details of the
  * one that is open in a panel beside them. A change of version loads them again. */
-function AssetList({ folder, search, version, selection, onOpenFolder, children }: Props) {
+function AssetList({ folder, search, version, selection, owner, onOpenFolder, children }: Props) {
   // Files from several folders are listed, so each one says where it is.
   const everywhere = search !== undefined || folder === '/'
   const [offset, setOffset] = useState(0)
@@ -212,6 +213,7 @@ function AssetList({ folder, search, version, selection, onOpenFolder, children 
           key={selected.id}
           asset={open}
           version={version}
+          owner={owner}
           onOpenFolder={onOpenFolder}
           onSaved={showSaved}
           onDeleted={() => {

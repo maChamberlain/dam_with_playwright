@@ -81,7 +81,7 @@ const server = setupServer(
       ),
     ),
   ),
-  http.get('*/api/folders/protection', () => only(() => HttpResponse.json({ protectedBy: null }))),
+  http.get('*/api/folders/protection', () => only(() => HttpResponse.json({ protectedBy: null, may: ['view', 'edit', 'attach', 'protect', 'delete'] }))),
   http.get('*/api/folders/attachments', () => only(() => HttpResponse.json([]))),
   http.get('*/api/assets', () => only(() => HttpResponse.json({ items: [], total: 0, offset: 0, limit: 20 }))),
 )

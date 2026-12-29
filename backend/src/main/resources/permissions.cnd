@@ -1,0 +1,6 @@
+<dam = 'http://example.com/dam/1.0'>
+
+// On a file or folder where someone may do more or less than in the folder above it. Each value is the id
+// of an account, a colon, and what it may do with commas in between.
+[dam:restricted] mixin
+  - dam:permissions (string) multiple

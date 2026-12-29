@@ -28,7 +28,8 @@ class FolderService {
 			throw DamException.invalid("The top folder cannot be deleted");
 		}
 		content.inSession(session -> content.change(session, current -> {
-			Node folder = DamContent.folder(current, path);
+			Node folder = DamContent.folder(current, path, Permission.EDIT);
+			Access.requireInside(folder, Permission.EDIT, path);
 			if (!recursive && folder.getNodes().hasNext()) {
 				throw DamException.notEmpty();
 			}
@@ -42,8 +43,11 @@ class FolderService {
 		if ("/".equals(path)) {
 			throw DamException.invalid("The top folder cannot be moved");
 		}
-		return content.inSession(session -> content.change(session,
-				current -> toFolder(DamContent.move(DamContent.folder(current, path), destination))));
+		return content.inSession(session -> content.change(session, current -> {
+			Node folder = DamContent.folder(current, path, Permission.EDIT);
+			Access.requireInside(folder, Permission.EDIT, path);
+			return toFolder(DamContent.move(folder, destination));
+		}));
 	}
 
 	Folder create(String parent, String name) throws RepositoryException {
@@ -51,13 +55,24 @@ class FolderService {
 		return content.inSession(session -> toFolder(content.addFolder(session, parent, name)));
 	}
 
+	/** Those that someone may view, or that are on the way to something they may view. */
 	List<Folder> list(String parent) throws RepositoryException {
 		return content.inSession(session -> {
 			List<Folder> folders = new ArrayList<>();
-			NodeIterator children = DamContent.folder(session, parent).getNodes();
+			NodeIterator children = DamContent.folderToPass(session, parent).getNodes();
+			List<String> openings = null;
 			while (children.hasNext()) {
 				Node child = children.nextNode();
-				if (child.isNodeType("nt:folder")) {
+				if (!child.isNodeType("nt:folder")) {
+					continue;
+				}
+				boolean shown = Access.canView(child);
+				if (!shown) {
+					// Only looked up when it is needed, and once.
+					openings = openings == null ? Access.openings(session) : openings;
+					shown = Access.leadsTo(child, openings);
+				}
+				if (shown) {
 					folders.add(toFolder(child));
 				}
 			}
@@ -67,6 +82,7 @@ class FolderService {
 	}
 
 	static Folder toFolder(Node node) throws RepositoryException {
-		return new Folder(node.getName(), DamContent.relativePath(node), DamContent.protectedBy(node));
+		return new Folder(node.getName(), DamContent.relativePath(node), DamContent.protectedBy(node),
+				Access.allowed(node));
 	}
 }

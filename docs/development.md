@@ -30,7 +30,7 @@ Set up the app first, as in the [README](../README.md#set-up).
 
 Each run of the Playwright tests creates an owner first (`e2e/tests/owner.setup.ts`), and every test is signed in as that owner. Import `test` from `e2e/tests/test.ts`, not from Playwright.
 
-The API is tested by the Playwright tests, so the backend tests alone do not cover it.
+The API is tested by the Playwright tests, so the backend tests alone do not cover it. The [testing strategy](testing.md) says which kind of test to write.
 
 Before the first end-to-end run, install Playwright and its browser in `e2e/`:
 

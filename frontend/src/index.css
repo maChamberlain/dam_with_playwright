@@ -231,6 +231,27 @@ main {
   margin: 0.25rem 0 0;
 }
 
+.permissions {
+  margin-block: 0.75rem;
+}
+
+.permissions fieldset {
+  min-width: 0;
+  margin: 0 0 0.75rem;
+  padding: 0.35rem 0.6rem 0.6rem;
+  border: 1px solid var(--line);
+  border-radius: 0.3rem;
+}
+
+.permissions label {
+  display: block;
+}
+
+.permissions fieldset button {
+  display: block;
+  margin-top: 0.35rem;
+}
+
 /* The sign on something protected, in a list. */
 .protected {
   display: inline-block;

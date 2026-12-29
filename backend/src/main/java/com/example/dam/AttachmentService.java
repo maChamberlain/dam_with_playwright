@@ -42,28 +42,29 @@ class AttachmentService {
 
 	/** Finds the file or folder that attachments belong to. */
 	interface Owner {
-		Node in(Session session) throws RepositoryException;
+		Node in(Session session, Permission needed) throws RepositoryException;
 	}
 
 	static Owner file(String path) {
-		return session -> DamContent.file(session, path);
+		return (session, needed) -> DamContent.file(session, path, needed);
 	}
 
 	static Owner folder(String path) {
-		return session -> DamContent.folder(session, path);
+		return (session, needed) -> DamContent.folder(session, path, needed);
 	}
 
 	List<Attachment> list(Owner owner) throws RepositoryException {
-		return content.inSession(session -> of(owner.in(session)));
+		return content.inSession(session -> of(owner.in(session, Permission.VIEW)));
 	}
 
 	/**
 	 * Everything that counts for a file: the attachments of the top folder, of each folder on the way, and
-	 * its own. Names can be there more than once. The closest to the file is last.
+	 * its own. Names can be there more than once. The closest to the file is last. Whoever may view the file
+	 * gets all of them, also from folders they may not view, as those count for it too.
 	 */
 	List<Applying> applying(String path, boolean withText) throws RepositoryException {
 		return content.inSession(session -> {
-			Node file = DamContent.file(session, path);
+			Node file = DamContent.file(session, path, Permission.VIEW);
 			List<Node> owners = new ArrayList<>(List.of(file));
 			while (!owners.getFirst().getPath().equals(DamContent.ROOT)) {
 				owners.addFirst(owners.getFirst().getParent());
@@ -97,7 +98,7 @@ class AttachmentService {
 	}
 
 	String read(Owner owner, String name) throws RepositoryException {
-		return content.inSession(session -> textOf(existing(owner.in(session), name)));
+		return content.inSession(session -> textOf(existing(owner.in(session, Permission.VIEW), name)));
 	}
 
 	private static String textOf(Node attachment) throws RepositoryException {
@@ -146,7 +147,7 @@ class AttachmentService {
 
 	/** The file or folder, to change what is attached to it. The caller saves. */
 	private static Node changeable(Owner owner, Session session) throws RepositoryException {
-		Node node = owner.in(session);
+		Node node = owner.in(session, Permission.ATTACH);
 		DamContent.requireFree(node);
 		if (node.isNodeType("nt:file")) {
 			Who.changed(node);

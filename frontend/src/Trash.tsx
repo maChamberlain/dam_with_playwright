@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import DeleteButton from './DeleteButton.tsx'
-import { deleteForever, emptyTrash, listTrash, restore, type TrashItem } from './api.ts'
+import { can, deleteForever, emptyTrash, listTrash, restore, type TrashItem } from './api.ts'
 import { parentOf } from './paths.ts'
 
 /** What was deleted, to put back or to delete for good. */
@@ -63,14 +63,16 @@ function Trash({ onClose }: { onClose: () => void }) {
           <p>The trash is empty</p>
         ) : (
           <>
-            <DeleteButton
-              label="Empty trash"
-              question="Delete everything in the trash forever? This cannot be undone."
-              onDelete={async () => {
-                await emptyTrash()
-                reload()
-              }}
-            />
+            {items.some((item) => can(item, 'delete')) && (
+              <DeleteButton
+                label="Empty trash"
+                question="Delete everything in the trash forever? This cannot be undone."
+                onDelete={async () => {
+                  await emptyTrash()
+                  reload()
+                }}
+              />
+            )}
             <table>
               <caption>Trash</caption>
               <thead>
@@ -93,23 +95,27 @@ function Trash({ onClose }: { onClose: () => void }) {
                     <td>{item.deletedBy ?? 'Unknown'}</td>
                     {/* Named, so that the cell is not read out as both of its buttons. */}
                     <td aria-label="Actions" className="actions">
-                      <button
-                        type="button"
-                        aria-label={`Restore ${item.name}`}
-                        disabled={restoring}
-                        onClick={() => putBack(item)}
-                      >
-                        Restore
-                      </button>{' '}
-                      <DeleteButton
-                        label="Delete forever"
-                        name={`Delete ${item.name} forever`}
-                        question={`Delete "${item.name}" forever? This cannot be undone.`}
-                        onDelete={async () => {
-                          await deleteForever(item.id)
-                          reload()
-                        }}
-                      />
+                      {can(item, 'edit') && (
+                        <button
+                          type="button"
+                          aria-label={`Restore ${item.name}`}
+                          disabled={restoring}
+                          onClick={() => putBack(item)}
+                        >
+                          Restore
+                        </button>
+                      )}{' '}
+                      {can(item, 'delete') && (
+                        <DeleteButton
+                          label="Delete forever"
+                          name={`Delete ${item.name} forever`}
+                          question={`Delete "${item.name}" forever? This cannot be undone.`}
+                          onDelete={async () => {
+                            await deleteForever(item.id)
+                            reload()
+                          }}
+                        />
+                      )}
                     </td>
                   </tr>
                 ))}

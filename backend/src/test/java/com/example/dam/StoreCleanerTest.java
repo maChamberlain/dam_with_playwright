@@ -102,7 +102,7 @@ class StoreCleanerTest {
 
 	private byte[] read(ConfigurableApplicationContext app, String path) throws Exception {
 		return app.getBean(DamContent.class).<byte[], IOException>inSession(session -> {
-			try (var stream = DamContent.file(session, path).getNode("jcr:content").getProperty("jcr:data").getBinary()
+			try (var stream = DamContent.file(session, path, Permission.VIEW).getNode("jcr:content").getProperty("jcr:data").getBinary()
 					.getStream()) {
 				return stream.readAllBytes();
 			}

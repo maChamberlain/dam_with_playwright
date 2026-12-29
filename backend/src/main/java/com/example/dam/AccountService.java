@@ -143,6 +143,10 @@ class AccountService {
 		});
 	}
 
+	Account get(String id) throws RepositoryException {
+		return content.inSession(session -> accountOf(existing(session, id)));
+	}
+
 	Account add(String name, String password, Role role) throws RepositoryException {
 		String cleaned = cleaned(name);
 		String hash = hash(password);

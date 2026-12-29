@@ -1,6 +1,7 @@
 package com.example.dam;
 
 import java.util.List;
+import java.util.Set;
 
 import javax.jcr.RepositoryException;
 
@@ -22,8 +23,8 @@ class FolderController {
 	record NewFolder(String parent, String name) {
 	}
 
-	/** What has to be freed before a folder can change, or null. */
-	record ProtectedBy(String protectedBy) {
+	/** What has to be freed before a folder can change, or null, and what whoever asks may do with it. */
+	record State(String protectedBy, Set<Permission> may) {
 	}
 
 	private final FolderService folders;
@@ -49,8 +50,9 @@ class FolderController {
 	}
 
 	@GetMapping("/protection")
-	ProtectedBy protection(@RequestParam String path) throws RepositoryException {
-		return new ProtectedBy(protection.ofFolder(path));
+	State protection(@RequestParam String path) throws RepositoryException {
+		Folder folder = protection.ofFolder(path);
+		return new State(folder.protectedBy(), folder.may());
 	}
 
 	/** Protects a folder and everything in it from every change, or frees it. */

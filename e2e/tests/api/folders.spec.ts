@@ -1,21 +1,21 @@
 import { expect, test } from '../test.ts'
-import { createFolder, expectRefusal, newFolder, unique } from './client.ts'
+import { createFolder, expectRefusal, newFolder, unique, everything } from './client.ts'
 
 test('creates a folder and lists it', async ({ request }) => {
   const name = unique('folder')
 
   const created = await createFolder(request, '/', name)
   expect(created.status()).toBe(201)
-  expect(await created.json()).toEqual({ name, path: `/${name}`, protectedBy: null })
+  expect(await created.json()).toEqual({ name, path: `/${name}`, protectedBy: null, may: everything })
   const child = await createFolder(request, `/${name}`, 'child')
   expect(child.status()).toBe(201)
   expect((await child.json()).path).toBe(`/${name}/child`)
 
   const top = await request.get('/api/folders', { params: { parent: '/' } })
   expect(top.status()).toBe(200)
-  expect(await top.json()).toContainEqual({ name, path: `/${name}`, protectedBy: null })
+  expect(await top.json()).toContainEqual({ name, path: `/${name}`, protectedBy: null, may: everything })
   const inside = await request.get('/api/folders', { params: { parent: `/${name}` } })
-  expect(await inside.json()).toEqual([{ name: 'child', path: `/${name}/child`, protectedBy: null }])
+  expect(await inside.json()).toEqual([{ name: 'child', path: `/${name}/child`, protectedBy: null, may: everything }])
 })
 
 test('rejects a duplicate name', async ({ request }) => {

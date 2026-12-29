@@ -5,7 +5,7 @@
 The API is at http://localhost:8080. Everything but the status needs an [account](accounts.md): [sign in](#sign-in) first.
 
 - **Paths** start with `/`, which is the top folder (All assets). For example `/Marketing/logo.png`. Escape special characters in an address, such as `%20` for a space.
-- **Errors** have a status code, and a `detail` that says what is wrong. 400 is a request that is not valid, 401 is not signed in, 403 is not allowed, 404 is something that is not there, 409 is a conflict such as a taken name, 413 is too large, 423 is [protected](#protection), and 429 is too many wrong passwords.
+- **Errors** have a status code, and a `detail` that says what is wrong. 400 is a request that is not valid, 401 is not signed in, 403 is not [allowed](permissions.md), 404 is something that is not there or that you may not view, 409 is a conflict such as a taken name, 413 is too large, 423 is [protected](#protection), and 429 is too many wrong passwords.
 - **Deleting** answers 204 without a body.
 
 The examples are for macOS, Linux or Git Bash. PowerShell treats the quotes differently, so use Git Bash on Windows. Run this in it first, or it changes paths such as `/Marketing` into Windows ones:
@@ -85,7 +85,8 @@ A file looks like this in every answer:
   "protectedBy": null,
   "uploadedBy": "Olive",
   "changedBy": "Olive",
-  "changed": "2026-12-28T10:05:00.000Z"
+  "changed": "2026-12-28T10:05:00.000Z",
+  "may": ["view", "edit", "attach", "protect", "delete"]
 }
 ```
 
@@ -94,6 +95,7 @@ A file looks like this in every answer:
 - `foundIn` is only filled in by a search.
 - `protectedBy` is the path of what [protects](#protection) the file: its own, or that of a folder it is in. It is `null` if nothing does.
 - `uploadedBy`, `changedBy` and `changed` say who uploaded the file, and who changed anything about it last and when. They are `null` for what happened before there were accounts.
+- `may` is what you may do with it. Folders and items in the trash have it too.
 
 Lists and searches come in pages: `{ "items": [...], "total": 42, "offset": 0, "limit": 20 }`. Set `offset` and `limit`, which can be 1 to 100.
 
@@ -116,7 +118,7 @@ dam "http://localhost:8080/api/assets/search?q=brochure"
 | `POST /api/folders/move?path=` | Renames or moves a folder. The body has `folder` and `name`, both needed |
 | `DELETE /api/folders?path=` | Moves a folder to the trash. One that is not empty needs `recursive=true` |
 
-A folder looks like this: `{ "name": "Marketing", "path": "/Marketing", "protectedBy": null }`.
+A folder looks like this: `{ "name": "Marketing", "path": "/Marketing", "protectedBy": null, "may": ["view", "edit"] }`. If `may` is empty, the folder is only on the way to something you may view.
 
 ## Protection
 
@@ -126,7 +128,7 @@ A folder looks like this: `{ "name": "Marketing", "path": "/Marketing", "protect
 | --- | --- |
 | `PUT /api/assets/protection?path=` | Protects a file, or frees it. The body is `{"protected": true}` or `false` |
 | `PUT /api/folders/protection?path=` | The same for a folder and everything in it |
-| `GET /api/folders/protection?path=` | What protects a folder: `{ "protectedBy": null }`, or a path |
+| `GET /api/folders/protection?path=` | What protects a folder, `null` or a path, and what you may do with it: `{ "protectedBy": null, "may": ["view"] }` |
 
 What a folder protects can only be freed at that folder.
 
@@ -175,7 +177,7 @@ To send a file as the text, use `--data-binary @agent-rules.md`.
 | `GET /api/trash` | Lists what is in the trash, latest first. Each item has an `id`, and `deletedBy` |
 | `POST /api/trash/{id}/restore` | Puts an item back. Answers with its `path` now, and in `left` any folders that had to stay |
 | `DELETE /api/trash/{id}` | Deletes one item for good |
-| `DELETE /api/trash` | Empties the trash |
+| `DELETE /api/trash` | Empties the trash of what you may delete for good |
 
 ## Accounts
 
@@ -190,6 +192,18 @@ Only for owners. A `role` is `owner` or `user`.
 | `DELETE /api/accounts/{id}` | Removes one |
 
 Removing the last owner, or making them a general user, answers 409.
+
+## Permissions
+
+Only for owners. See [Permissions](permissions.md) for what they do. The `path` is that of a file or a folder, or `/` for All assets.
+
+| Request | What it does |
+| --- | --- |
+| `GET /api/permissions?path=` | What everyone but owners may do there: a list of `{ "account": {…}, "may": ["view"], "from": "/Marketing" }`. `from` is where that was set, or `null` |
+| `PUT /api/permissions?path=&account=` | Sets it for one account, by its `id`. The body is `{"may": ["view", "edit"]}`. An empty list is nothing |
+| `DELETE /api/permissions?path=&account=` | Removes the setting there, so that the folder above counts again |
+
+`may` can have `view`, `edit`, `attach`, `protect` and `delete`. Everything else needs `view`.
 
 ## Status
 

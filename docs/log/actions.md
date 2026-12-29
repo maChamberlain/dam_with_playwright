@@ -61,3 +61,6 @@
 - 2026-12-28: Committed slice 28, fast-forwarded main and pushed it. Started slice 29.
 - 2026-12-28: Slice 29 done: sign in, owners and general users, who changed what. Added spring-boot-starter-security 4.2.1. Backend, 118 UI and 216 Playwright tests, build and lint pass; screenshots checked and every documented API command run.
 - 2026-12-28: Committed slice 29, fast-forwarded main and pushed it. Started slice 30.
+- 2026-12-28: Slice 30 done: permissions on folders and files, for each account. Backend, 127 UI and 236 Playwright tests, build and lint pass; screenshots checked.
+- 2026-12-28: Wrote docs/testing.md, the testing strategy, mainly for unit tests. No code change.
+- 2026-12-28: Committed slice 30 and the testing strategy, fast-forwarded main and pushed it. Started slice 31.

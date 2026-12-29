@@ -51,4 +51,6 @@ The order is from All assets down to the file, so the closest is last. Attachmen
 
 To save its work, an agent [replaces the contents](api.md#files) of the file, which keeps its details and attachments. Uploading it again would make a second file.
 
-Everyone with an account can change these rules, also an agent, unless the file or folder is [protected](using-the-app.md#protect-files-and-folders).
+Everyone who may [change attachments](permissions.md) can change these rules, also an agent. General users may at first. Take that away from an agent's account at All assets, or [protect](using-the-app.md#protect-files-and-folders) the file or folder.
+
+An agent that may view a file gets everything that counts for it, also from folders it may not view.

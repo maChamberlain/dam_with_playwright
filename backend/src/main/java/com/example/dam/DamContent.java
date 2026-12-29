@@ -58,6 +58,7 @@ class DamContent {
 			registerNodeTypes(session, "dam:attachable", "attachments.cnd");
 			registerNodeTypes(session, PROTECTED, "protection.cnd");
 			registerNodeTypes(session, Who.MIXIN, "tracked.cnd");
+			registerNodeTypes(session, Access.MIXIN, "permissions.cnd");
 			FullTextIndex.define(session);
 			JcrUtils.getOrCreateByPath(ROOT, "nt:folder", session);
 			session.save();
@@ -83,7 +84,7 @@ class DamContent {
 		T run(Session session) throws RepositoryException, E;
 	}
 
-	/** One session per operation. Permissions are a later plan, so this uses Oak's default admin. */
+	/** One session per operation, as Oak's admin. What someone may do is checked by {@link Access}. */
 	<T, E extends Exception> T inSession(SessionWork<T, E> work) throws RepositoryException, E {
 		Session session = repository.login(new SimpleCredentials("admin", "admin".toCharArray()));
 		try {
@@ -122,7 +123,7 @@ class DamContent {
 	private synchronized Node addChild(Session session, String folder, Addition addition)
 			throws RepositoryException {
 		session.refresh(false);
-		Node parent = folder(session, folder);
+		Node parent = folder(session, folder, Permission.EDIT);
 		requireFree(parent);
 		Node child = addition.to(parent);
 		session.save();
@@ -155,7 +156,7 @@ class DamContent {
 		String name = destination.name();
 		requireValidName(node.isNodeType("nt:folder") ? "folder" : "file", name);
 		Session session = node.getSession();
-		Node parent = folder(session, destination.folder());
+		Node parent = folder(session, destination.folder(), Permission.EDIT);
 		if ((parent.getPath() + "/").startsWith(node.getPath() + "/")) {
 			throw DamException.invalid("A folder cannot be moved into itself");
 		}
@@ -228,6 +229,7 @@ class DamContent {
 				continue;
 			}
 			if (!folder.hasNode(name)) {
+				Access.require(folder, Permission.EDIT, relativePath(folder));
 				requireFree(folder);
 				folder.addNode(name, "nt:folder");
 			}
@@ -287,23 +289,77 @@ class DamContent {
 		}
 	}
 
-	/** The file at a path relative to the asset root. */
-	static Node file(Session session, String path) throws RepositoryException {
+	/**
+	 * The file at a path relative to the asset root, for whoever sent the request to do something with. What
+	 * they may not view is not there for them.
+	 */
+	static Node file(Session session, String path, Permission needed) throws RepositoryException {
+		Node file = fileAt(session, path);
+		if (!Access.canView(file)) {
+			// The same as when the folder is not there, or this would tell that it is.
+			throw canPass(file.getParent()) ? DamException.notFound("File not found") : DamException.notFound();
+		}
+		Access.require(file, needed, path);
+		return file;
+	}
+
+	/** The folder at a path relative to the asset root, as {@link #file}. */
+	static Node folder(Session session, String path, Permission needed) throws RepositoryException {
+		Node folder = folderToPass(session, path);
+		Access.require(folder, needed, path);
+		return folder;
+	}
+
+	/** Also a folder that is only on the way to something they may view. Check what is in it. */
+	static Node folderToPass(Session session, String path) throws RepositoryException {
+		Node folder = folderAt(session, path);
+		if (!canPass(folder)) {
+			throw DamException.notFound();
+		}
+		return folder;
+	}
+
+	private static boolean canPass(Node folder) throws RepositoryException {
+		// There is always a top folder, also when there is nothing in it for someone.
+		return Access.canView(folder) || ROOT.equals(folder.getPath())
+				|| Access.leadsTo(folder, Access.openings(folder.getSession()));
+	}
+
+	/** Anything at a path, without a check of permissions. For owners. */
+	static Node fileOrFolder(Session session, String path) throws RepositoryException {
+		if ("/".equals(path)) {
+			return folderAt(session, path);
+		}
+		if (path == null || !path.startsWith("/")) {
+			throw DamException.invalid("A path must start with /");
+		}
+		int slash = path.lastIndexOf('/');
+		String name = path.substring(slash + 1);
+		requireValidName("file or folder", name);
+		Node parent = folderAt(session, slash == 0 ? "/" : path.substring(0, slash));
+		if (!parent.hasNode(name) || AttachmentService.isContainer(parent.getNode(name))) {
+			throw DamException.notFound("File or folder not found");
+		}
+		return parent.getNode(name);
+	}
+
+	/** Without a check of permissions. */
+	private static Node fileAt(Session session, String path) throws RepositoryException {
 		if (path == null || !path.startsWith("/")) {
 			throw DamException.invalid("A file path must start with /");
 		}
 		int slash = path.lastIndexOf('/');
 		String name = path.substring(slash + 1);
 		requireValidName("file", name);
-		Node folder = folder(session, slash == 0 ? "/" : path.substring(0, slash));
+		Node folder = folderAt(session, slash == 0 ? "/" : path.substring(0, slash));
 		if (!folder.hasNode(name) || !folder.getNode(name).isNodeType("nt:file")) {
 			throw DamException.notFound("File not found");
 		}
 		return folder.getNode(name);
 	}
 
-	/** The folder at a path relative to the asset root. */
-	static Node folder(Session session, String path) throws RepositoryException {
+	/** Without a check of permissions. */
+	private static Node folderAt(Session session, String path) throws RepositoryException {
 		if ("/".equals(path)) {
 			return session.getNode(ROOT);
 		}

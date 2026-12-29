@@ -39,7 +39,7 @@ class SecurityConfig {
 				.authorizeHttpRequests(requests -> requests
 						.dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
 						.requestMatchers(OPEN).permitAll()
-						.requestMatchers("/api/accounts", "/api/accounts/**").hasRole("OWNER")
+						.requestMatchers("/api/accounts", "/api/accounts/**", "/api/permissions").hasRole("OWNER")
 						.requestMatchers("/api/**").authenticated()
 						// Only the page that says where the app is.
 						.anyRequest().permitAll())

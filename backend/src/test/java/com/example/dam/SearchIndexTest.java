@@ -38,4 +38,13 @@ class SearchIndexTest {
 
 		assertThat(plan).contains("attachmentText").doesNotContain("traverse").doesNotContain("nodeType");
 	}
+
+	@Test
+	void findsPermissionsWithoutWalkingTheRepository() throws Exception {
+		String plan = content.inSession(session -> session.getWorkspace().getQueryManager()
+				.createQuery("explain " + Access.SETTINGS, Query.JCR_SQL2)
+				.execute().getRows().nextRow().getValue("plan").getString());
+
+		assertThat(plan).contains("nodeType").doesNotContain("traverse");
+	}
 }

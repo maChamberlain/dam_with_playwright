@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState, type SubmitEvent } from 'react'
-import { contentUrl, deleteAsset, moveAsset, protectAsset, saveMetadata, thumbnailUrl, type Asset } from './api.ts'
+import { can, contentUrl, deleteAsset, moveAsset, protectAsset, saveMetadata, thumbnailUrl, type Asset } from './api.ts'
 import Attachments from './Attachments.tsx'
 import FromFolders from './FromFolders.tsx'
 import DeleteButton from './DeleteButton.tsx'
 import MoveForm from './MoveForm.tsx'
+import Permissions from './Permissions.tsx'
 import Protection from './Protection.tsx'
 import ReplaceForm from './ReplaceForm.tsx'
 import { parentOf } from './paths.ts'
@@ -13,6 +14,8 @@ type Props = {
   asset: Asset
   /** A change means that something may have been attached to a folder. */
   version: number
+  /** Owners also see who may do what. */
+  owner: boolean
   onOpenFolder: (path: string) => void
   onSaved: (updated: Asset) => void
   onDeleted: () => void
@@ -21,7 +24,7 @@ type Props = {
 }
 
 /** A panel with everything about one file. It can be described, downloaded, moved and deleted here. */
-function AssetDetails({ asset, version, onOpenFolder, onSaved, onDeleted, onMoved, onClose }: Props) {
+function AssetDetails({ asset, version, owner, onOpenFolder, onSaved, onDeleted, onMoved, onClose }: Props) {
   // Kept here, so reloading the list does not overwrite what is being typed.
   const [title, setTitle] = useState(asset.title)
   const [description, setDescription] = useState(asset.description)
@@ -30,7 +33,8 @@ function AssetDetails({ asset, version, onOpenFolder, onSaved, onDeleted, onMove
   const [error, setError] = useState('')
   const [saving, setSaving] = useState(false)
 
-  const locked = Boolean(asset.protectedBy)
+  const free = !asset.protectedBy
+  const editable = free && can(asset, 'edit')
 
   const panel = useRef<HTMLElement>(null)
   useEffect(() => {
@@ -121,10 +125,12 @@ function AssetDetails({ asset, version, onOpenFolder, onSaved, onDeleted, onMove
         label="Protect file"
         path={asset.path}
         protectedBy={asset.protectedBy}
+        allowed={can(asset, 'protect')}
         onSet={async (on) => onSaved(await protectAsset(asset.path, on))}
       />
+      {owner && <Permissions key={`permissions:${asset.path}`} path={asset.path} />}
       <Attachments
-        readOnly={locked}
+        readOnly={!free || !can(asset, 'attach')}
         label="Attachments"
         heading="Attachments"
         owner={{ kind: 'file', path: asset.path }}
@@ -135,22 +141,22 @@ function AssetDetails({ asset, version, onOpenFolder, onSaved, onDeleted, onMove
       <form aria-label={`Details of ${asset.name}`} onSubmit={submit}>
         <p>
           <label>
-            Title <input value={title} readOnly={locked} maxLength={200} onChange={edit(setTitle)} />
+            Title <input value={title} readOnly={!editable} maxLength={200} onChange={edit(setTitle)} />
           </label>
         </p>
         <p>
           <label>
             Description{' '}
-            <textarea value={description} readOnly={locked} maxLength={2000} onChange={edit(setDescription)} />
+            <textarea value={description} readOnly={!editable} maxLength={2000} onChange={edit(setDescription)} />
           </label>
         </p>
         <p>
           <label>
-            Tags <input value={tags} readOnly={locked} onChange={edit(setTags)} aria-describedby="tags-help" />
+            Tags <input value={tags} readOnly={!editable} onChange={edit(setTags)} aria-describedby="tags-help" />
           </label>{' '}
           <small id="tags-help">Separate tags with commas</small>
         </p>
-        {!locked && (
+        {editable && (
           <button type="submit" disabled={saving}>
             Save
           </button>
@@ -158,7 +164,7 @@ function AssetDetails({ asset, version, onOpenFolder, onSaved, onDeleted, onMove
         <p aria-live="polite">{saved && 'Saved'}</p>
         {error && <p role="alert">{error}</p>}
       </form>
-      {!locked && (
+      {editable && (
         <>
           {/* Keyed by path, so it starts again from the name the server gave. */}
           <MoveForm

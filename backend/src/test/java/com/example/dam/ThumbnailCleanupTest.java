@@ -12,6 +12,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.mock.web.MockMultipartFile;
+import org.springframework.web.context.request.RequestContextHolder;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
@@ -40,6 +41,8 @@ class ThumbnailCleanupTest {
 
 	@BeforeEach
 	void uploadAnImageWithAThumbnail() throws Exception {
+		// Spring's tests pretend that there is a request, and one without an account may do nothing.
+		RequestContextHolder.resetRequestAttributes();
 		folders.create("/", name);
 		var bytes = new ByteArrayOutputStream();
 		ImageIO.write(new BufferedImage(10, 10, BufferedImage.TYPE_INT_RGB), "png", bytes);
@@ -48,7 +51,7 @@ class ThumbnailCleanupTest {
 				.until(() -> assets.list(folder, false, 0, 1).items().getFirst().thumbnail().equals("ready"));
 		// The identifier under which the thumbnail is stored.
 		contentId = content.inSession(
-				session -> DamContent.file(session, folder + "/a.png").getNode("jcr:content").getIdentifier());
+				session -> DamContent.file(session, folder + "/a.png", Permission.VIEW).getNode("jcr:content").getIdentifier());
 		assertThat(hasThumbnail()).isTrue();
 	}
 

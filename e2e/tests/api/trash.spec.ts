@@ -2,12 +2,15 @@ import { expect, owner, test, type APIRequestContext } from '../test.ts'
 import {
   attached,
   attachToFolder,
+  allow,
   createFolder,
   expectRefusal,
   expectThumbnailStatus,
   list,
   listed,
+  newAccount,
   newFolder,
+  password,
   protect,
   protectedNow,
   readAttachment,
@@ -18,12 +21,13 @@ import {
   uploaded,
   uploadImage,
   word,
+  everything,
 } from './client.ts'
 
 // Emptying the trash affects every test that uses it, so they are all in this file, including the
 // journey through the page. Tests in one file run one after another.
 
-type TrashItem = { id: string; kind: 'file' | 'folder'; name: string; path: string; deleted: string; deletedBy: string | null }
+type TrashItem = { id: string; kind: 'file' | 'folder'; name: string; path: string; deleted: string; deletedBy: string | null; may: string[] }
 
 async function trash(request: APIRequestContext): Promise<TrashItem[]> {
   const response = await request.get('/api/trash')
@@ -48,6 +52,95 @@ async function results(request: APIRequestContext, q: string) {
   const { items, folders } = await response.json()
   return [...folders, ...items].map(({ name, foundIn }: { name: string; foundIn: string[] }) => [name, foundIn])
 }
+
+test('what was deleted keeps the permissions that counted for it', async ({ request, visitor }) => {
+  const folder = await newFolder(request)
+  const dana = await newAccount(request, 'Dana')
+  const hers = await visitor({ name: dana.name, password })
+  await createFolder(request, folder, 'secret')
+  for (const name of ['hidden', 'seen', 'edited', 'free']) await uploaded(request, folder, `${name}.txt`)
+  await uploaded(request, `${folder}/secret`, 'inside.txt')
+  await allow(request, `${folder}/hidden.txt`, dana, [])
+  await allow(request, `${folder}/secret`, dana, [])
+  await allow(request, folder, dana, ['view'])
+  await allow(request, `${folder}/edited.txt`, dana, ['view', 'edit'])
+  await allow(request, `${folder}/free.txt`, dana, ['view', 'edit', 'delete'])
+  const items: Record<string, TrashItem> = {}
+  for (const name of ['hidden', 'seen', 'edited', 'free']) {
+    items[name] = await trashed(request, 'assets', `${folder}/${name}.txt`)
+  }
+  items.inside = await trashed(request, 'assets', `${folder}/secret/inside.txt`)
+  const mine = async () => (await trash(hers)).filter(({ path }) => path.startsWith(folder)).map(({ path }) => path).sort()
+
+  expect(await mine()).toEqual(['edited', 'free', 'seen'].map((name) => `${folder}/${name}.txt`))
+  for (const { id } of [items.hidden, items.inside]) {
+    await expectRefusal(await restore(hers, id), 404, 'That is no longer in the trash')
+    await expectRefusal(await hers.delete(`/api/trash/${id}`), 404, 'That is no longer in the trash')
+  }
+  expect((await trash(hers)).find(({ id }) => id === items.edited.id)!.may).toEqual(['view', 'edit'])
+  const forGood = (item: TrashItem) => hers.delete(`/api/trash/${item.id}`)
+  await expectRefusal(await restore(hers, items.seen.id), 403, `You may not change "${folder}/seen.txt"`)
+  await expectRefusal(await forGood(items.edited), 403, `You may not delete "${folder}/edited.txt" for good`)
+  // The place it goes back to may not change either.
+  await expectRefusal(await restore(hers, items.edited.id), 403, `You may not change "${folder}"`)
+
+  // Emptying takes only what they may delete for good.
+  expect((await hers.delete('/api/trash')).status()).toBe(204)
+  const left = (await trash(request)).map(({ id }) => id)
+  expect(left).toEqual(expect.arrayContaining([items.hidden.id, items.inside.id, items.seen.id, items.edited.id]))
+  expect(left).not.toContain(items.free.id)
+})
+
+test('restoring lets nobody see or do more than before', async ({ request, visitor }) => {
+  const folder = await newFolder(request)
+  const dana = await newAccount(request, 'Dana')
+  const hers = await visitor({ name: dana.name, password })
+  await createFolder(request, folder, 'secret')
+  await createFolder(request, folder, 'read')
+  await uploaded(request, `${folder}/secret`, 'a.txt')
+  await uploaded(request, `${folder}/read`, 'b.txt')
+  await allow(request, `${folder}/secret`, dana, [])
+  await allow(request, `${folder}/read`, dana, ['view'])
+  const a = await trashed(request, 'assets', `${folder}/secret/a.txt`)
+  const b = await trashed(request, 'assets', `${folder}/read/b.txt`)
+  // The folders go, and with them the settings. They are made again without any.
+  const secret = await trashed(request, 'folders', `${folder}/secret`)
+  await trashed(request, 'folders', `${folder}/read`)
+
+  for (const { id } of [a, b]) expect((await restore(request, id)).status()).toBe(200)
+
+  const files = await listed(hers, folder, { recursive: true })
+  expect(files.items.map(({ name, may }) => [name, may])).toEqual([['b.txt', ['view']]])
+
+  // Joined with the folder that is there now, which becomes as strict as it was.
+  await uploaded(request, `${folder}/secret`, 'later.txt')
+  expect((await listed(hers, folder, { recursive: true })).total).toBe(2)
+  expect((await restore(request, secret.id)).status()).toBe(200)
+  expect((await listed(hers, folder, { recursive: true })).total).toBe(1)
+})
+
+test('merging a folder that was hidden does not show what was in it', async ({ request, visitor }) => {
+  const folder = await newFolder(request)
+  const dana = await newAccount(request, 'Dana')
+  const hers = await visitor({ name: dana.name, password })
+  const path = `${folder}/a`
+  await createFolder(request, folder, 'a')
+  await createFolder(request, path, 'b')
+  await uploaded(request, path, 'one.txt')
+  await uploaded(request, `${path}/b`, 'two.txt')
+  await attachToFolder(request, path, 'rules.md', 'secret')
+  await allow(request, path, dana, [])
+  const item = await trashed(request, 'folders', path)
+  await createFolder(request, folder, 'a')
+  await createFolder(request, path, 'b')
+  expect((await hers.get('/api/folders', { params: { parent: path } })).status()).toBe(200)
+
+  expect((await restore(request, item.id)).status()).toBe(200)
+
+  expect((await listed(hers, folder, { recursive: true })).total).toBe(0)
+  expect((await listed(request, folder, { recursive: true })).total).toBe(2)
+  expect((await readFolderAttachment(hers, path, 'rules.md')).ok()).toBe(false)
+})
 
 test('says who deleted something', async ({ request }) => {
   const folder = await newFolder(request)
@@ -329,7 +422,7 @@ test('recreates only the missing folders when restoring a file', async ({ reques
   const files = await listed(request, top, { recursive: true })
   expect(files.items.map((item) => item.path)).toEqual([`${inner}/wanted.txt`])
   const folders = await request.get('/api/folders', { params: { parent: middle } })
-  expect(await folders.json()).toEqual([{ name: 'inner', path: inner, protectedBy: null }])
+  expect(await folders.json()).toEqual([{ name: 'inner', path: inner, protectedBy: null, may: everything }])
 
   // The rest is still in the trash, and joins the recreated folders when restored.
   expect((await trash(request)).some((item) => item.id === folder.id)).toBe(true)

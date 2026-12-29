@@ -58,7 +58,7 @@ A folder that has something protected in it cannot be renamed, moved or deleted 
 
 To change something, untick the box first. If a folder protects it, open that folder and untick it there. All assets cannot be protected.
 
-**Everyone with an account can turn protection off.** An attachment on an unprotected folder still counts for a protected file in it, and can still change.
+**Everyone who [may protect](permissions.md) can turn protection off.** An attachment on an unprotected folder still counts for a protected file in it, and can still change.
 
 ## Search
 
@@ -81,3 +81,5 @@ Deleting moves files and folders to the trash. Open **Trash** to:
 - **delete it forever**, or **empty the trash**. This cannot be undone
 
 Nothing leaves the trash by itself.
+
+You see what you may view, and can only do what your [permissions](permissions.md) allow. Emptying the trash leaves what you may not delete for good.

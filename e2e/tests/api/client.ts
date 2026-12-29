@@ -22,7 +22,11 @@ export type Asset = {
   uploadedBy: string | null
   changedBy: string | null
   changed: string | null
+  /** What whoever asks may do with it. */
+  may: Permission[]
 }
+export type Permission = 'view' | 'edit' | 'attach' | 'protect' | 'delete'
+export const everything: Permission[] = ['view', 'edit', 'attach', 'protect', 'delete']
 export type AssetPage = { items: Asset[]; total: number; offset: number; limit: number }
 
 export const text = Buffer.from('hello')
@@ -151,6 +155,12 @@ export async function newAccount(request: APIRequestContext, label = 'user', rol
   const response = await request.post('/api/accounts', { data: { name: unique(label), password, role } })
   expect(response.status()).toBe(201)
   return (await response.json()) as Account
+}
+
+/** Says what an account may do with a file or folder, and everything in it. */
+export async function allow(request: APIRequestContext, path: string, account: Account, may: Permission[]) {
+  const response = await request.put('/api/permissions', { params: { path, account: account.id }, data: { may } })
+  expect(response.status()).toBe(200)
 }
 
 /** A word that no other test has. Hyphens would make it several. */

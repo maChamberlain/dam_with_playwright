@@ -187,3 +187,12 @@ The newest are at the end. A later one replaces an earlier one that says somethi
 - An owner who forgot the password gets a random one at startup (DAM_RESET_OWNER), shown in the server log.
 - The backend listens on 127.0.0.1 only. The page and the tests connect to that address and not to localhost: Node
   tries localhost as IPv6 and IPv4, and on a busy computer that sometimes failed with a 502.
+- PermissionRules decides, and knows nothing of the store. Access reads the settings and asks it. DamContent.file
+  and folder have to be told what they are for, so code that forgets the permission does not compile.
+- Settings are on the node (dam:permissions), by account id, so they go with a move. Permissions set while an owner is
+  a general user stay, and count again when they are one.
+- 404 for what someone may not view, 403 for what they may view but not change. 403 comes before 423.
+- "applying" gives everyone who may view a file all its rules, also from hidden folders.
+- Everything in the trash keeps the inherited settings on its entry. A restore limits what comes back to those.
+- A request without an account may do nothing in Access, even if SecurityConfig would ever let it through. The app
+  itself, outside a request, may do everything.

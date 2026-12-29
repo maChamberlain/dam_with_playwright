@@ -5,6 +5,7 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 
@@ -53,6 +54,7 @@ class TrashService {
 		String name = node.isNodeType("nt:folder") ? FreeName.forFolder(node.getName(), names::contains)
 				: FreeName.forFile(node.getName(), names::contains);
 		Node entry = session.getNode(ROOT).addNode(UUID.randomUUID().toString());
+		Access.keepInTrash(entry, Access.inherited(node));
 		entry.setProperty("path", path);
 		entry.setProperty("name", name);
 		entry.setProperty("deleted", Instant.now().toString());
@@ -83,7 +85,7 @@ class TrashService {
 		return slash == 0 ? "/" : path.substring(0, slash);
 	}
 
-	/** Everything in the trash, latest first. */
+	/** Everything in the trash that someone may view, latest first. */
 	List<TrashItem> list() throws RepositoryException {
 		return content.inSession(session -> {
 			List<TrashItem> items = new ArrayList<>();
@@ -91,10 +93,14 @@ class TrashService {
 			while (entries.hasNext()) {
 				Node entry = entries.nextNode();
 				Node node = nodeIn(entry);
+				if (!Access.canView(node)) {
+					continue;
+				}
 				items.add(new TrashItem(entry.getName(), node.isNodeType("nt:folder") ? "folder" : "file",
 						nameOf(entry), entry.getProperty("path").getString(),
 						Instant.parse(entry.getProperty("deleted").getString()),
-						entry.hasProperty("deletedBy") ? entry.getProperty("deletedBy").getString() : null));
+						entry.hasProperty("deletedBy") ? entry.getProperty("deletedBy").getString() : null,
+						Access.allowed(node)));
 			}
 			items.sort(Comparator.comparing(TrashItem::deleted).reversed());
 			return items;
@@ -109,17 +115,20 @@ class TrashService {
 	Restored restore(String id) throws RepositoryException {
 		return content.inSession(session -> content.change(session, current -> {
 			Node entry = entry(current, id);
-			String parent = parentOf(entry.getProperty("path").getString());
-			DamContent.createMissingFolders(current, parent);
+			String path = entry.getProperty("path").getString();
+			String parent = parentOf(path);
 			Node node = nodeIn(entry);
-			Node folder = DamContent.folder(current, parent);
+			Access.require(node, Permission.EDIT, path);
+			Access.requireInside(node, Permission.EDIT, path);
+			DamContent.createMissingFolders(current, parent);
+			Node folder = DamContent.folder(current, parent, Permission.EDIT);
 			List<String> left = new ArrayList<>();
 			if (canMerge(node, folder)) {
 				merge(node, folder.getNode(node.getName()), left);
 				node = folder.getNode(node.getName());
 			}
 			else {
-				node = DamContent.move(node, new Destination(parent, node.getName()));
+				node = moveBack(node, new Destination(parent, node.getName()));
 			}
 			if (left.isEmpty()) {
 				entry.remove();
@@ -134,8 +143,22 @@ class TrashService {
 				&& parent.getNode(node.getName()).isNodeType("nt:folder");
 	}
 
-	/** Moves what is in one folder to another. Notes the folders that have to stay, as files have their names. */
+	/** Nobody may do more with it afterwards than while it was in the trash. */
+	private static Node moveBack(Node node, Destination destination) throws RepositoryException {
+		Map<String, Set<Permission>> before = Access.inherited(node);
+		// Its own settings go with it.
+		before.keySet().removeAll(Access.own(node).keySet());
+		Node moved = DamContent.move(node, destination);
+		Access.limit(moved, before);
+		return moved;
+	}
+
+	/** Moves what is in one folder to another, which gets as strict as the first. Notes the folders that have to stay, as files have their names. */
 	private static void merge(Node from, Node to, List<String> left) throws RepositoryException {
+		Access.require(to, Permission.EDIT, DamContent.relativePath(to));
+		Map<String, Set<Permission>> before = Access.inherited(from);
+		before.putAll(Access.own(from));
+		Access.limit(to, before);
 		// Listed first, as moving nodes changes what is being read.
 		List<Node> children = new ArrayList<>();
 		from.getNodes().forEachRemaining(child -> children.add((Node) child));
@@ -145,7 +168,7 @@ class TrashService {
 				AttachmentService.moveAll(from, to);
 			}
 			else if (child.isNodeType("nt:file") || !to.hasNode(name)) {
-				DamContent.move(child, new Destination(DamContent.relativePath(to), name));
+				moveBack(child, new Destination(DamContent.relativePath(to), name));
 			}
 			else if (canMerge(child, to)) {
 				merge(child, to.getNode(name), left);
@@ -164,20 +187,39 @@ class TrashService {
 		return content.inSession(session -> content.change(session, current -> {
 			Node entry = entry(current, id);
 			String path = entry.getProperty("path").getString();
+			Access.require(nodeIn(entry), Permission.DELETE, path);
+			Access.requireInside(nodeIn(entry), Permission.DELETE, path);
 			remove(entry);
 			return path;
 		}));
 	}
 
-	/** Deletes everything in the trash for good. */
+	/** Deletes everything in the trash for good that someone may delete for good. The rest stays. */
 	void empty() throws RepositoryException {
 		content.inSession(session -> content.change(session, current -> {
 			NodeIterator entries = current.getNode(ROOT).getNodes();
 			while (entries.hasNext()) {
-				remove(entries.nextNode());
+				Node entry = entries.nextNode();
+				if (canDelete(entry)) {
+					remove(entry);
+				}
 			}
 			return null;
 		}));
+	}
+
+	private static boolean canDelete(Node entry) throws RepositoryException {
+		Node node = nodeIn(entry);
+		if (!Access.allowed(node).contains(Permission.DELETE)) {
+			return false;
+		}
+		try {
+			Access.requireInside(node, Permission.DELETE, "");
+			return true;
+		}
+		catch (DamException refusal) {
+			return false;
+		}
 	}
 
 	private void remove(Node entry) throws RepositoryException {
@@ -185,12 +227,13 @@ class TrashService {
 		entry.remove();
 	}
 
+	/** What someone may not view is not there for them. */
 	private static Node entry(Session session, String id) throws RepositoryException {
 		// Compared with the names there are, so that no id can lead anywhere else.
 		NodeIterator entries = session.getNode(ROOT).getNodes();
 		while (entries.hasNext()) {
 			Node entry = entries.nextNode();
-			if (entry.getName().equals(id)) {
+			if (entry.getName().equals(id) && Access.canView(nodeIn(entry))) {
 				return entry;
 			}
 		}

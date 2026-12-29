@@ -37,7 +37,7 @@ class UpgradeTest {
 
 			new ProtectionService(content).protectFile("/old.txt", true);
 			assertThat(content.<String, RuntimeException>inSession(
-					current -> DamContent.protectedBy(DamContent.file(current, "/old.txt")))).isEqualTo("/old.txt");
+					current -> DamContent.protectedBy(DamContent.file(current, "/old.txt", Permission.VIEW)))).isEqualTo("/old.txt");
 
 			var found = content.inSession(current -> DamContent.searchAttachments(current, "friendly").keySet());
 			assertThat(found).containsExactly("/content/dam/old.txt");

@@ -52,7 +52,7 @@ class AssetService {
 	 */
 	void send(String path, boolean view, HttpServletResponse response) throws RepositoryException, IOException {
 		content.<Void, IOException>inSession(session -> {
-			Node file = DamContent.file(session, path);
+			Node file = DamContent.file(session, path, Permission.VIEW);
 			Binary binary = file.getNode("jcr:content").getProperty("jcr:data").getBinary();
 			Optional<String> viewable = Optional.empty();
 			if (view) {
@@ -76,17 +76,17 @@ class AssetService {
 
 	byte[] thumbnail(String path) throws RepositoryException, IOException {
 		return content.<byte[], IOException>inSession(
-				session -> thumbnails.read(DamContent.file(session, path).getNode("jcr:content")));
+				session -> thumbnails.read(DamContent.file(session, path, Permission.VIEW).getNode("jcr:content")));
 	}
 
 	Asset get(String path) throws RepositoryException {
-		return content.inSession(session -> toAsset(DamContent.file(session, path)));
+		return content.inSession(session -> toAsset(DamContent.file(session, path, Permission.VIEW)));
 	}
 
 	Asset describe(String path, Metadata metadata) throws RepositoryException {
 		Metadata cleaned = metadata.cleaned();
 		return content.inSession(session -> content.change(session, current -> {
-			Node file = DamContent.file(current, path);
+			Node file = DamContent.file(current, path, Permission.EDIT);
 			DamContent.requireFree(file);
 			file.addMixin("dam:described");
 			file.setProperty("dam:title", cleaned.title());
@@ -99,7 +99,7 @@ class AssetService {
 
 	Asset move(String path, Destination destination) throws RepositoryException {
 		return content.inSession(session -> content.change(session, current -> {
-			Node file = DamContent.file(current, path);
+			Node file = DamContent.file(current, path, Permission.EDIT);
 			Node moved = DamContent.move(file, destination);
 			Who.changed(moved);
 			return toAsset(moved);
@@ -109,7 +109,7 @@ class AssetService {
 	/** Moves a file to the trash. */
 	void delete(String path) throws RepositoryException {
 		content.inSession(session -> content.change(session, current -> {
-			trash.add(DamContent.file(current, path));
+			trash.add(DamContent.file(current, path, Permission.EDIT));
 			return null;
 		}));
 	}
@@ -125,13 +125,21 @@ class AssetService {
 			throw DamException.invalid("Enter something to search for");
 		}
 		return content.inSession(session -> {
-			List<Node> files = DamContent.search(session, text.strip());
+			List<Node> files = new ArrayList<>();
+			for (Node file : DamContent.search(session, text.strip())) {
+				if (Access.canView(file)) {
+					files.add(file);
+				}
+			}
 			sort(files);
 			Map<String, List<String>> foundIn = DamContent.searchAttachments(session, text);
 			Set<String> listed = files.stream().map(AssetService::pathOf).collect(Collectors.toSet());
 			List<SearchPage.FoundFolder> folders = new ArrayList<>();
 			for (String path : foundIn.keySet()) {
 				Node owner = session.getNode(path);
+				if (!Access.canView(owner)) {
+					continue;
+				}
 				if (owner.isNodeType("nt:folder")) {
 					String relative = DamContent.relativePath(owner);
 					folders.add(new SearchPage.FoundFolder("/".equals(relative) ? "All assets" : owner.getName(),
@@ -152,7 +160,7 @@ class AssetService {
 		return content.inSession(session -> {
 			// Reads every child to sort and count them. Use an indexed query if folders grow large.
 			List<Node> files = new ArrayList<>();
-			addFiles(DamContent.folder(session, folder), recursive, files);
+			addFiles(DamContent.folderToPass(session, folder), recursive, files);
 			sort(files);
 			return page(files, Map.of(), offset, limit);
 		});
@@ -163,7 +171,9 @@ class AssetService {
 		while (children.hasNext()) {
 			Node child = children.nextNode();
 			if (child.isNodeType("nt:file")) {
-				files.add(child);
+				if (Access.canView(child)) {
+					files.add(child);
+				}
 			}
 			else if (recursive && child.isNodeType("nt:folder")) {
 				addFiles(child, true, files);
@@ -218,7 +228,8 @@ class AssetService {
 		return new Asset(file.getName(), DamContent.relativePath(file), resource.getProperty("jcr:mimeType").getString(),
 				resource.getProperty("jcr:data").getLength(), thumbnails.status(resource), textOf(file, "dam:title"),
 				textOf(file, "dam:description"), tagsOf(file), modified(file), AttachmentService.of(file), List.of(),
-				DamContent.protectedBy(file), Who.uploadedBy(file), Who.changedBy(file), Who.changedAt(file));
+				DamContent.protectedBy(file), Who.uploadedBy(file), Who.changedBy(file), Who.changedAt(file),
+				Access.allowed(file));
 	}
 
 	private static Instant modified(Node file) throws RepositoryException {
@@ -245,14 +256,14 @@ class AssetService {
 	Asset replace(String path, MultipartFile upload) throws RepositoryException, IOException {
 		return content.<Asset, IOException>inSession(session -> {
 			// Checked before storing the bytes too, which would otherwise be kept for nothing.
-			DamContent.requireFree(DamContent.file(session, path));
+			DamContent.requireFree(DamContent.file(session, path, Permission.EDIT));
 			// Stored before taking the lock, so a large upload does not hold up other writes.
 			Binary binary;
 			try (InputStream stream = upload.getInputStream()) {
 				binary = session.getValueFactory().createBinary(stream);
 			}
 			Node resource = content.change(session, current -> {
-				Node target = DamContent.file(current, path);
+				Node target = DamContent.file(current, path, Permission.EDIT);
 				DamContent.requireFree(target);
 				Node changed = target.getNode("jcr:content");
 				String type = upload.getContentType();
@@ -279,6 +290,8 @@ class AssetService {
 		DamContent.requireValidName("file", name);
 		String mimeType = Objects.requireNonNullElse(file.getContentType(), MediaType.APPLICATION_OCTET_STREAM_VALUE);
 		return content.<Asset, IOException>inSession(session -> {
+			// Checked before storing the bytes too, which would otherwise be kept for nothing.
+			DamContent.requireFree(DamContent.folder(session, folder, Permission.EDIT));
 			// Stored before taking the lock, so a large upload does not hold up other writes.
 			Binary binary;
 			try (InputStream stream = file.getInputStream()) {
