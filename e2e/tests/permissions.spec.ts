@@ -1,4 +1,4 @@
-import { expect, openFolderSettings, test } from './test.ts'
+import { expect, openFolderSettings, openTab, test } from './test.ts'
 import { createFolder, newAccount, newFolder, password, uploaded } from './api/client.ts'
 
 const sideways = () => document.documentElement.scrollWidth - document.documentElement.clientWidth
@@ -25,6 +25,7 @@ test('an owner limits someone, who then sees and can do less', async ({ page, re
   await expect(inFolder).toContainText('Set here')
   await page.getByRole('button', { name: 'contract.txt' }).click()
   const details = page.getByRole('complementary', { name: 'File details' })
+  await openTab(page, 'Access')
   await details.getByRole('button', { name: 'Permissions' }).click()
   const onFile = details.getByRole('group', { name: dana.name })
   await expect(onFile).toContainText(`Set on the folder ${folder}`)
@@ -50,6 +51,8 @@ test('an owner limits someone, who then sees and can do less', async ({ page, re
   await expect(hers.getByRole('button', { name: 'contract.txt' })).toBeHidden()
   await hers.getByRole('button', { name: 'open.txt' }).click()
   await expect(hers.getByRole('link', { name: 'Download' })).toBeVisible()
+  await expect(hers.getByRole('tab')).toHaveText(['Info', 'Attachments'])
+  await openTab(hers, 'Attachments')
   await openFolderSettings(hers)
   for (const name of ['Upload', 'New folder', 'Delete file', 'Add attachment', 'Permissions']) {
     await expect(hers.getByRole('button', { name, exact: true })).toBeHidden()

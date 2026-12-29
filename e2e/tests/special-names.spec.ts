@@ -1,5 +1,5 @@
 import { readFile } from 'node:fs/promises'
-import { expect, test } from './test.ts'
+import { expect, moveFile, test } from './test.ts'
 import { newFolder, png } from './api/client.ts'
 
 test('upload, preview, rename and download a file with special characters in its name', async ({ page, request }) => {
@@ -17,8 +17,7 @@ test('upload, preview, rename and download a file with special characters in its
   await expect(page.getByRole('img', { name: `Thumbnail of ${name}` })).toHaveJSProperty('naturalWidth', 480)
 
   await page.getByRole('button', { name, exact: true }).click()
-  await page.getByLabel('File name').fill(renamed)
-  await page.getByRole('button', { name: 'Rename or move file' }).click()
+  await moveFile(page, 'File name', renamed)
   await expect(page.getByRole('heading', { name: renamed })).toBeVisible()
   await expect(page.getByRole('img', { name: `Thumbnail of ${renamed}` })).toHaveJSProperty('naturalWidth', 480)
 

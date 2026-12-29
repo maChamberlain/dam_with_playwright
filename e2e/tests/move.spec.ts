@@ -1,4 +1,4 @@
-import { expect, openFolderSettings, test } from './test.ts'
+import { expect, moveFile, openFolderSettings, test } from './test.ts'
 
 test('rename a file, move it to another folder, then rename that folder', async ({ page, request }) => {
   const folder = `move-${Date.now()}`
@@ -16,12 +16,10 @@ test('rename a file, move it to another folder, then rename that folder', async 
   await page.getByRole('button', { name: folder }).click()
   await page.getByRole('button', { name: 'draft.txt' }).click()
 
-  await page.getByLabel('File name').fill('final.txt')
-  await page.getByRole('button', { name: 'Rename or move file' }).click()
+  await moveFile(page, 'File name', 'final.txt')
   await expect(page.getByRole('cell', { name: 'final.txt' })).toBeVisible()
 
-  await page.getByLabel('In folder').fill(`/${folder}/archive`)
-  await page.getByRole('button', { name: 'Rename or move file' }).click()
+  await moveFile(page, 'In folder', `/${folder}/archive`)
   await expect(page.getByText(`Moved to /${folder}/archive/final.txt`)).toBeVisible()
   await expect(page.getByRole('cell', { name: 'final.txt' })).toBeHidden()
 

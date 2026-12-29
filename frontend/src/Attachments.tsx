@@ -8,8 +8,6 @@ type Draft = { isNew: boolean; name: string; text: string }
 
 type Props = {
   label: string
-  /** Shown above the list, when nothing else says what it is. */
-  heading?: string
   help?: string
   owner: Owner
   attachments: Attachment[]
@@ -19,7 +17,7 @@ type Props = {
 }
 
 /** The text documents that belong to a file or folder, such as rules for an agent. */
-function Attachments({ label, heading, help, owner, attachments, readOnly, onChanged }: Props) {
+function Attachments({ label, help, owner, attachments, readOnly, onChanged }: Props) {
   const [draft, setDraft] = useState<Draft>()
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
@@ -54,7 +52,6 @@ function Attachments({ label, heading, help, owner, attachments, readOnly, onCha
 
   return (
     <section aria-label={label} className="attachments">
-      {heading && <h4>{heading}</h4>}
       {help && (
         <p>
           <small>{help}</small>

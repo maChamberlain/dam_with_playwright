@@ -3,7 +3,7 @@ import { http, HttpResponse } from 'msw'
 import { setupServer } from 'msw/node'
 import { afterAll, afterEach, beforeAll, beforeEach, expect, test, vi } from 'vitest'
 import FolderBrowser from './FolderBrowser.tsx'
-import { openSettings } from './test-steps.ts'
+import { openReplace, openSettings, openTab } from './test-steps.ts'
 
 const PATH = '/brochure.docx'
 let texts: Record<string, string>
@@ -94,6 +94,7 @@ afterAll(() => server.close())
 async function openDetails() {
   render(<FolderBrowser />)
   fireEvent.click(await screen.findByRole('button', { name: 'brochure.docx' }))
+  openTab('Attachments')
 }
 const attachments = () => within(screen.getByRole('region', { name: 'Attachments' }))
 const click = (name: string) => fireEvent.click(screen.getByRole('button', { name }))
@@ -216,6 +217,7 @@ test('replaces the contents of a file after asking, and shows the new picture', 
   await openDetails()
   const picture = () => screen.getByRole('img', { name: 'Thumbnail of brochure.docx' }).getAttribute('src')
   const before = picture()
+  openReplace()
   expect(screen.getByRole('button', { name: 'Replace contents' })).toBeDisabled()
 
   pick('New contents', ['new'], 'v2.docx')
@@ -230,6 +232,7 @@ test('replaces the contents of a file after asking, and shows the new picture', 
   // The same address would show the old picture, as the browser keeps it.
   await waitFor(() => expect(picture()).not.toBe(before))
   expect(screen.getByRole('button', { name: 'rules.md' })).toBeInTheDocument()
+  openReplace()
   expect(screen.getByRole('button', { name: 'Replace contents' })).toBeDisabled()
 })
 
@@ -237,6 +240,7 @@ test('says why the contents could not be replaced', async () => {
   vi.spyOn(window, 'confirm').mockReturnValue(true)
   server.use(http.put('*/api/assets/content', () => HttpResponse.json({ detail: 'Too large' }, { status: 413 })))
   await openDetails()
+  openReplace()
 
   pick('New contents', ['new'], 'v2.docx')
   click('Replace contents')

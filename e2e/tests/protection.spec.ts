@@ -1,4 +1,4 @@
-import { expect, openFolderSettings, test } from './test.ts'
+import { expect, openFolderSettings, openTab, test } from './test.ts'
 import { attached, newFolder, uploaded, uploadImage } from './api/client.ts'
 
 const sideways = () => document.documentElement.scrollWidth - document.documentElement.clientWidth
@@ -15,11 +15,13 @@ test('protect a file, then its folder, and free them again', async ({ page, requ
   const details = page.getByRole('complementary', { name: 'File details' })
   const files = page.getByRole('region', { name: 'File list' })
 
+  await openTab(page, 'Access')
   await details.getByRole('checkbox', { name: 'Protect file' }).check()
 
   await expect(files.getByRole('row', { name: 'logo.png' })).toContainText('Protected')
   await expect(files.getByRole('row', { name: 'notes.txt' })).not.toContainText('Protected')
   await expect(details.getByRole('button', { name: 'Delete file' })).toBeHidden()
+  await openTab(page, 'Attachments')
   await details.getByRole('button', { name: 'agent-rules.md' }).click()
   await expect(details.getByRole('textbox', { name: 'Text', exact: true })).toHaveValue('Do not stretch it')
   await page.screenshot({ path: '../_temporary/playwright/protection-file.png' })
@@ -34,6 +36,7 @@ test('protect a file, then its folder, and free them again', async ({ page, requ
   await expect(page.getByRole('region', { name: 'Selection' }).getByRole('alert')).toContainText(reason)
   await page.getByRole('button', { name: 'Clear selection' }).click()
 
+  await openTab(page, 'Access')
   await page.getByRole('checkbox', { name: 'Protect folder and everything in it' }).check()
 
   await expect(files.getByRole('row', { name: 'notes.txt' })).toContainText('Protected')

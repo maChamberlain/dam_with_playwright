@@ -135,8 +135,11 @@ export function useFileDrop(onDrop?: (reading: Promise<Dropped>) => void) {
   useEffect(() => {
     function handle(event: DragEvent) {
       if (!event.dataTransfer?.types.includes('Files')) return
+      // An open dialog covers the page, so only its own box takes a file.
+      const covered = document.querySelector('.overlay') !== null
+      if (covered && event.target instanceof HTMLInputElement && event.target.type === 'file') return
       event.preventDefault()
-      if (event.type === 'drop') onDrop?.(readDrop(event.dataTransfer))
+      if (event.type === 'drop' && !covered) onDrop?.(readDrop(event.dataTransfer))
     }
     window.addEventListener('dragover', handle)
     window.addEventListener('drop', handle)

@@ -1,4 +1,4 @@
-import { expect, openFolderSettings, test } from './test.ts'
+import { expect, openFolderSettings, openTab, test } from './test.ts'
 import { createFolder, newFolder, png, uploaded, uploadImage, word as newWord } from './api/client.ts'
 
 test('attach rules to a file, find the file by them, and replace its contents', async ({ page, request }) => {
@@ -9,6 +9,7 @@ test('attach rules to a file, find the file by them, and replace its contents', 
   await page.goto('/')
   await page.getByRole('button', { name: folder.slice(1), exact: true }).click()
   await page.getByRole('button', { name: 'banner.png' }).click()
+  await openTab(page, 'Attachments')
 
   await page.getByRole('button', { name: 'Add attachment' }).click()
   await page.getByLabel('Load from a text file').setInputFiles({
@@ -33,12 +34,16 @@ test('attach rules to a file, find the file by them, and replace its contents', 
   await expect(page.getByText('Found in agent-rules.md')).toBeVisible()
   await page.getByRole('button', { name: 'banner.png' }).click()
 
-  await page.getByLabel('New contents').setInputFiles({ name: 'v2.png', mimeType: 'image/png', buffer: png(30, 20) })
   await page.getByRole('button', { name: 'Replace contents' }).click()
+  const dialog = page.getByRole('dialog', { name: 'Replace contents' })
+  await dialog.getByLabel('New contents').setInputFiles({ name: 'v2.png', mimeType: 'image/png', buffer: png(30, 20) })
+  await page.screenshot({ path: '../_temporary/playwright/dialog-replace.png' })
+  await dialog.getByRole('button', { name: 'Replace contents' }).click()
   await expect(page.getByText('Contents replaced')).toBeVisible()
   await expect(page.getByRole('img', { name: 'Thumbnail of banner.png' })).toHaveJSProperty('naturalWidth', 30)
 
   await page.setViewportSize({ width: 360, height: 800 })
+  await openTab(page, 'Attachments')
   await page.getByRole('button', { name: 'agent-rules.md' }).click()
   await expect(page.getByRole('textbox', { name: 'Text', exact: true })).toHaveValue(`# Rules\n\nKeep the ${word} logo on the left.`)
   expect(
@@ -66,6 +71,7 @@ test('attach rules to a folder, and see that they count for a file further insid
 
   await page.getByRole('button', { name: 'inner', exact: true }).click()
   await page.getByRole('button', { name: 'brochure.txt' }).click()
+  await openTab(page, 'Attachments')
   const inherited = page.getByRole('list', { name: 'From folders' })
   await expect(inherited).toContainText(`agent-rules.md from ${folder}`)
   await page.setViewportSize({ width: 360, height: 800 })

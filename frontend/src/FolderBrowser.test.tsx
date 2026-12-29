@@ -3,7 +3,7 @@ import { http, HttpResponse } from 'msw'
 import { setupServer } from 'msw/node'
 import { afterAll, afterEach, beforeAll, beforeEach, expect, test, vi } from 'vitest'
 import FolderBrowser from './FolderBrowser.tsx'
-import { openNewFolder, openSettings } from './test-steps.ts'
+import { openMove, openNewFolder, openReplace, openSettings, openTab } from './test-steps.ts'
 
 type Folder = { name: string; path: string }
 let folders: Record<string, Folder[]>
@@ -503,6 +503,7 @@ test('renames a file and keeps its details open', async () => {
   files = { '/': ['old.png'] }
   const moved = acceptMoves()
   await openFile('old.png')
+  openMove()
   expect(screen.getByLabelText('File name')).toHaveValue('old.png')
   expect(screen.getByLabelText('In folder')).toHaveValue('/')
 
@@ -523,6 +524,7 @@ test('moves a file to another folder and says where it went', async () => {
   await screen.findByRole('button', { name: '2026' })
   fireEvent.click(await screen.findByRole('button', { name: 'old.png' }))
 
+  openMove()
   type('In folder', '/')
   fireEvent.click(screen.getByRole('button', { name: 'Rename or move file' }))
 
@@ -539,6 +541,7 @@ test('shows why a file could not be moved and keeps what was typed', async () =>
   )
   await openFile('old.png')
 
+  openMove()
   type('File name', 'taken.png')
   fireEvent.click(screen.getByRole('button', { name: 'Rename or move file' }))
 
@@ -637,6 +640,7 @@ test('keeps a found file open after moving it', async () => {
   search('old')
   fireEvent.click(await screen.findByRole('button', { name: 'old.png' }))
 
+  openMove()
   type('In folder', '/Marketing')
   fireEvent.click(screen.getByRole('button', { name: 'Rename or move file' }))
 
@@ -1344,6 +1348,7 @@ test('keeps unsaved details when the file is renamed', async () => {
   type('Description', 'New description')
   type('Tags', 'one, two')
 
+  openMove()
   type('File name', 'new.png')
   fireEvent.click(screen.getByRole('button', { name: 'Rename or move file' }))
 
@@ -1351,6 +1356,7 @@ test('keeps unsaved details when the file is renamed', async () => {
   expect(screen.getByLabelText('Title')).toHaveValue('New title')
   expect(screen.getByLabelText('Description')).toHaveValue('New description')
   expect(screen.getByLabelText('Tags')).toHaveValue('one, two')
+  openMove()
   expect(screen.getByLabelText('File name')).toHaveValue('new.png')
 })
 
@@ -1359,6 +1365,7 @@ test('does not carry unsaved details over to another file', async () => {
   acceptMoves()
   await openFile('old.png')
   type('Title', 'New title')
+  openMove()
   type('File name', 'new.png')
   fireEvent.click(screen.getByRole('button', { name: 'Rename or move file' }))
   await screen.findByRole('form', { name: 'Details of new.png' })
@@ -1373,6 +1380,7 @@ test('says where a file went when its new name puts it on another page', async (
   acceptMoves()
   await openFile('photo-01.png')
 
+  openMove()
   type('File name', 'z.png')
   fireEvent.click(screen.getByRole('button', { name: 'Rename or move file' }))
 
@@ -1389,6 +1397,7 @@ test('does not say a renamed file moved when only the page is turned', async () 
   render(<FolderBrowser />)
   fireEvent.click(await screen.findByRole('button', { name: 'Next page' }))
   fireEvent.click(await screen.findByRole('button', { name: 'photo-21.png' }))
+  openMove()
   type('File name', 'z.png')
   fireEvent.click(screen.getByRole('button', { name: 'Rename or move file' }))
   await screen.findByRole('form', { name: 'Details of z.png' })
@@ -1629,4 +1638,103 @@ test('the settings that opened for the attachments are closed on the next visit'
   fireEvent.click(await screen.findByRole('button', { name: 'Marketing' }))
 
   expect(screen.queryByRole('region', { name: 'Folder settings' })).not.toBeInTheDocument()
+})
+
+test('shows the details in tabs, and keeps what was typed in each', async () => {
+  files = { '/': ['a.png'] }
+  await openFile('a.png')
+  expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual(['Info', 'Attachments', 'Access'])
+  expect(screen.getByRole('tab', { name: 'Info' })).toHaveAttribute('aria-selected', 'true')
+  expect(screen.queryByRole('button', { name: 'Add attachment' })).not.toBeInTheDocument()
+  type('Title', 'Half a ti')
+
+  openTab('Attachments')
+  expect(screen.queryByRole('textbox', { name: 'Title' })).not.toBeInTheDocument()
+  // These are for the whole file, whichever tab is open.
+  expect(screen.getByRole('link', { name: 'Download' })).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Delete file' })).toBeInTheDocument()
+  fireEvent.click(screen.getByRole('button', { name: 'Add attachment' }))
+  type('Attachment name', 'half.md')
+
+  openTab('Access')
+  expect(screen.getByRole('checkbox', { name: 'Protect file' })).toBeInTheDocument()
+  openTab('Info')
+  expect(screen.getByRole('textbox', { name: 'Title' })).toHaveValue('Half a ti')
+  openTab('Attachments')
+  expect(screen.getByRole('textbox', { name: 'Attachment name' })).toHaveValue('half.md')
+})
+
+const dialog = () => screen.queryByRole('dialog')
+
+test('closes a dialog without doing anything, and starts again the next time', async () => {
+  files = { '/': ['old.png'] }
+  const moved = acceptMoves()
+  await openFile('old.png')
+  openMove()
+  expect(screen.getByRole('dialog', { name: 'Rename or move file' })).toBeInTheDocument()
+  expect(screen.getByLabelText('File name')).toHaveFocus()
+  type('File name', 'new.png')
+
+  fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+  await waitFor(() => expect(dialog()).not.toBeInTheDocument())
+
+  openMove()
+  expect(screen.getByLabelText('File name')).toHaveValue('old.png')
+  fireEvent.keyDown(screen.getByLabelText('File name'), { key: 'Escape' })
+  await waitFor(() => expect(dialog()).not.toBeInTheDocument())
+  expect(moved).toEqual([])
+})
+
+test('a dialog stays open while it is sending, so that a failure is seen', async () => {
+  files = { '/': ['old.png'] }
+  let answer = () => {}
+  server.use(
+    http.post('*/api/assets/move', async () => {
+      await new Promise<void>((resolve) => (answer = resolve))
+      return HttpResponse.json({ detail: 'That name is taken' }, { status: 409 })
+    }),
+  )
+  await openFile('old.png')
+  openMove()
+  fireEvent.click(screen.getByRole('button', { name: 'Rename or move file' }))
+
+  expect(screen.getByRole('button', { name: 'Cancel' })).toBeDisabled()
+  fireEvent.keyDown(screen.getByLabelText('File name'), { key: 'Escape' })
+  expect(dialog()).toBeInTheDocument()
+
+  await waitFor(() => {
+    answer()
+    expect(screen.getByRole('alert')).toHaveTextContent('That name is taken')
+  })
+  expect(screen.getByRole('button', { name: 'Cancel' })).toBeEnabled()
+})
+
+test('files dropped while a dialog is open are not uploaded behind it', async () => {
+  files = { '/': ['old.png'] }
+  await openFile('old.png')
+  openReplace()
+
+  // Not cancelled, so the browser puts the file in the box.
+  const onBox = fireEvent.drop(screen.getByLabelText('New contents'), { dataTransfer: { types: ['Files'], files: [], items: [] } })
+  expect(onBox).toBe(true)
+  // Cancelled, as the browser would otherwise leave the page to show the file.
+  expect(drop(fileEntry('b.png'))).toBe(false)
+
+  fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+  await waitFor(() => expect(dialog()).not.toBeInTheDocument())
+  expect(uploadedTo).toEqual([])
+  expect(screen.queryByText(/Uploading|Uploaded/)).not.toBeInTheDocument()
+})
+
+test('a dialog closes when the session ends, as it would cover the form to sign in', async () => {
+  files = { '/': ['old.png'] }
+  server.use(http.post('*/api/assets/move', () => HttpResponse.json({ detail: 'Sign in first' }, { status: 401 })))
+  await openFile('old.png')
+  type('Title', 'Half a ti')
+  openMove()
+
+  fireEvent.click(screen.getByRole('button', { name: 'Rename or move file' }))
+
+  await waitFor(() => expect(dialog()).not.toBeInTheDocument())
+  expect(screen.getByLabelText('Title')).toHaveValue('Half a ti')
 })

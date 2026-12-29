@@ -3,7 +3,7 @@ import { http, HttpResponse } from 'msw'
 import { setupServer } from 'msw/node'
 import { afterAll, afterEach, beforeAll, beforeEach, expect, test, vi } from 'vitest'
 import FolderBrowser from './FolderBrowser.tsx'
-import { openSettings } from './test-steps.ts'
+import { openSettings, openTab } from './test-steps.ts'
 import type { Permission } from './api.ts'
 
 const everything: Permission[] = ['view', 'edit', 'attach', 'protect', 'delete']
@@ -95,10 +95,11 @@ test('offers someone who may only view nothing to change', async () => {
   for (const name of ['Upload', 'Rename or move folder', 'Delete folder', 'Save', 'Rename or move file', 'Replace contents', 'Delete file', 'Add attachment']) {
     expect(screen.queryByRole('button', { name, hidden: true })).not.toBeInTheDocument()
   }
-  expect(screen.queryByRole('checkbox', { name: /^Protect/ })).not.toBeInTheDocument()
+  expect(screen.queryByRole('checkbox', { name: /^Protect/, hidden: true })).not.toBeInTheDocument()
   expect(details.getByLabelText('Title')).toHaveAttribute('readonly')
   expect(details.getByRole('link', { name: 'Download' })).toBeInTheDocument()
-  // Only owners manage permissions.
+  // Only owners manage permissions, so there is nothing to show about access.
+  expect(details.getAllByRole('tab').map((tab) => tab.textContent)).toEqual(['Info', 'Attachments'])
   await openSettings()
   expect(button('Permissions')).not.toBeInTheDocument()
 })
@@ -106,17 +107,18 @@ test('offers someone who may only view nothing to change', async () => {
 test('offers each thing by its own permission', async () => {
   may = ['view', 'attach']
   const details = await openFile()
+  openTab('Attachments')
   expect(details.getByRole('button', { name: 'Add attachment' })).toBeInTheDocument()
   expect(details.queryByRole('button', { name: 'Delete file' })).not.toBeInTheDocument()
-  expect(details.queryByRole('checkbox', { name: 'Protect file' })).not.toBeInTheDocument()
+  expect(details.queryByRole('checkbox', { name: 'Protect file', hidden: true })).not.toBeInTheDocument()
 })
 
 test('offers editing without protecting', async () => {
   may = ['view', 'edit']
   const details = await openFile()
   expect(details.getByRole('button', { name: 'Delete file' })).toBeInTheDocument()
-  expect(details.queryByRole('button', { name: 'Add attachment' })).not.toBeInTheDocument()
-  expect(details.queryByRole('checkbox', { name: 'Protect file' })).not.toBeInTheDocument()
+  expect(details.queryByRole('button', { name: 'Add attachment', hidden: true })).not.toBeInTheDocument()
+  expect(details.queryByRole('checkbox', { name: 'Protect file', hidden: true })).not.toBeInTheDocument()
   expect(await screen.findByRole('button', { name: 'Upload' })).toBeInTheDocument()
 })
 
@@ -171,6 +173,7 @@ test('an owner limits someone in a folder, and leaves it to the folder above aga
 test('says which folder a setting comes from', async () => {
   settings['/Brand'] = ['view']
   const details = await openFile(true)
+  openTab('Access')
   fireEvent.click(details.getByRole('button', { name: 'Permissions' }))
   expect(await details.findByText('Set on the folder /Brand')).toBeInTheDocument()
   expect(details.queryByRole('button', { name: /Remove the setting/ })).not.toBeInTheDocument()
@@ -179,6 +182,7 @@ test('says which folder a setting comes from', async () => {
 test('says why a setting was not saved, and shows what still counts', async () => {
   server.use(http.put('*/api/permissions', () => HttpResponse.json({ detail: 'Account not found' }, { status: 404 })))
   const details = await openFile(true)
+  openTab('Access')
   fireEvent.click(details.getByRole('button', { name: 'Permissions' }))
   const box = await details.findByRole('checkbox', { name: 'Edit' })
   fireEvent.click(box)
@@ -188,6 +192,7 @@ test('says why a setting was not saved, and shows what still counts', async () =
 
 test('quick clicks all count', async () => {
   const details = await openFile(true)
+  openTab('Access')
   fireEvent.click(details.getByRole('button', { name: 'Permissions' }))
   const box = (name: string) => details.getByRole('checkbox', { name })
   await details.findByRole('checkbox', { name: 'Edit' })

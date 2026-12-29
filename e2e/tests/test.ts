@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs'
-import { test as base, type APIRequestContext, type Page, type PlaywrightWorkerArgs } from '@playwright/test'
+import { expect, test as base, type APIRequestContext, type Page, type PlaywrightWorkerArgs } from '@playwright/test'
 
 export { expect, type APIRequestContext, type APIResponse, type Locator, type Page } from '@playwright/test'
 
@@ -25,6 +25,18 @@ export async function createHere(page: Page, name: string) {
 export async function openFolderSettings(page: Page) {
   await page.getByRole('button', { name: 'Folder settings', expanded: false }).click()
   return page.getByRole('region', { name: 'Folder settings' })
+}
+
+/** Shows one of the tabs in the details of a file. */
+export const openTab = (page: Page, name: 'Info' | 'Attachments' | 'Access') => page.getByRole('tab', { name }).click()
+
+/** Renames or moves the open file, in its dialog. The button that opens it and the one in it have the same name. */
+export async function moveFile(page: Page, label: 'File name' | 'In folder', value: string) {
+  await page.getByRole('button', { name: 'Rename or move file' }).click()
+  const dialog = page.getByRole('dialog', { name: 'Rename or move file' })
+  await dialog.getByLabel(label).fill(value)
+  await dialog.getByRole('button', { name: 'Rename or move file' }).click()
+  await expect(dialog).toBeHidden()
 }
 
 type State = Awaited<ReturnType<APIRequestContext['storageState']>>

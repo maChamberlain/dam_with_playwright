@@ -26,7 +26,7 @@ Hidden files that Windows and macOS put in folders, such as `Thumbs.db` and `.DS
 ## Organise
 
 - **New folder:** press **New folder** under the folders, type a name and press **Create folder**. The form stays open for the next one.
-- **Rename or move:** change the name, the folder, or both. Type the folder as a path, such as `/Marketing/2026`. For a file, this is in its details. For a folder, open it and press **Folder settings**.
+- **Rename or move:** change the name, the folder, or both. Type the folder as a path, such as `/Marketing/2026`. For a file, press **Rename or move file** in its details. For a folder, open it and press **Folder settings**.
 - **Delete several at once:** tick files and folders, then press **Delete selected**. Ticks are kept while you turn pages, but not when you open another folder.
 
 Names cannot contain `/ : [ ] | *`, or start or end with a space.
@@ -35,7 +35,9 @@ Moving or renaming a file to a taken name gives it a number. A folder is refused
 
 ## File details
 
-Click a file to see its details. There you can:
+Click a file to see its details. Downloading, renaming, moving, replacing and deleting are at the top. The rest is in three tabs: **Info**, **Attachments** and **Access**. What you type in a tab stays while you look at another one. Access is only there if you may see or change something in it.
+
+You can:
 
 - add a **title** (up to 200 characters), a **description** (up to 2,000) and up to 20 **tags** of 50 characters, separated by commas
 - **download** it, or open an image at full size
@@ -49,7 +51,7 @@ PNG, JPEG, GIF and BMP images get a thumbnail shortly after they are uploaded, u
 
 Protection stops everyone, you included, from changing something by accident.
 
-- **A file:** tick **Protect file** in its details.
+- **A file:** open **Access** in its details and tick **Protect file**.
 - **A folder:** open it, press **Folder settings** and tick **Protect folder and everything in it**. This covers the folders inside too.
 
 What is protected is marked **Protected** in the lists and beside the path. You can still open, search and download it, and read its attachments. You cannot:

@@ -238,3 +238,11 @@ Design of the new UI, not built yet. Mockup: https://claude.ai/artifact/HV4dhi46
   in the background, and the old one is shown until then. Failed ones are still not tried again.
 - When the app stops, thumbnails that are waiting are left for the next start. Before, it waited ten seconds and
   then interrupted the one it was at, which could be in the middle of writing to the store.
+- The details of a file are in tabs of React Aria. All three stay in the page and are hidden, so that what is typed stays.
+  Another file starts at Info.
+- Replace contents is above the tabs too, beside Rename or move and Delete, as all of them are for the whole file.
+- Without anything to see or change under Access, that tab is not there. Protected is said under the name of the file, as
+  the reason why the buttons are gone would otherwise be in another tab.
+- FormDialog is the only dialog for forms. It stays open while it is sending, so that a failure is seen. It closes when
+  the session ends, as it would cover the form to sign in. What was typed in it is then gone.
+- While a dialog is open, files dropped on the page are not uploaded. Only the box for a file in the dialog takes one.

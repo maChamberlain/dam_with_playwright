@@ -18,7 +18,7 @@ Owners may always do everything. General users may do everything until an owner 
 
 ## Set them
 
-Open a folder and press **Folder settings**, or click a file. Then press **Permissions**. Tick what each person may do. It counts at once. To limit someone everywhere, do it at All assets.
+Open a folder and press **Folder settings**, or click a file and open **Access**. Then press **Permissions**. Tick what each person may do. It counts at once. To limit someone everywhere, do it at All assets.
 
 **The setting closest to a file counts, and replaces the ones above it.** For example:
 

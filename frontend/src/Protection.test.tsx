@@ -3,7 +3,7 @@ import { http, HttpResponse } from 'msw'
 import { setupServer } from 'msw/node'
 import { afterAll, afterEach, beforeAll, beforeEach, expect, test } from 'vitest'
 import FolderBrowser from './FolderBrowser.tsx'
-import { openNewFolder, openSettings } from './test-steps.ts'
+import { openNewFolder, openSettings, openTab } from './test-steps.ts'
 
 // What is protected by itself. As on the server, a folder also protects what is in it.
 let marked: string[]
@@ -74,6 +74,7 @@ async function openFolder(name: string) {
 
 test('protects a file, which leaves nothing to change it with, and frees it again', async () => {
   await openFile('a.txt')
+  openTab('Access')
   const box = details().getByRole('checkbox', { name: 'Protect file' })
   expect(box).not.toBeChecked()
 
@@ -83,7 +84,7 @@ test('protects a file, which leaves nothing to change it with, and frees it agai
   expect(box).toBeChecked()
   expect(await row('a.txt')).toHaveTextContent('Protected')
   for (const name of ['Save', 'Rename or move file', 'Replace contents', 'Delete file', 'Add attachment']) {
-    expect(details().queryByRole('button', { name })).not.toBeInTheDocument()
+    expect(details().queryByRole('button', { name, hidden: true })).not.toBeInTheDocument()
   }
   expect(details().getByLabelText('Title')).toHaveValue('Spring')
   expect(details().getByLabelText('Title')).toHaveAttribute('readonly')
@@ -99,6 +100,7 @@ test('the attachments of a protected file can be read but not changed', async ()
   marked = ['/a.txt']
   await openFile('a.txt')
 
+  openTab('Attachments')
   fireEvent.click(details().getByRole('button', { name: 'rules.md' }))
 
   const text = await details().findByRole('textbox', { name: 'Text' })
@@ -115,6 +117,9 @@ test('says which folder protects a file, and does not offer to free it there', a
   marked = ['/Brand']
   await openFile('logo.txt')
 
+  // Said beside the name, as the reason why the buttons are gone is in another tab.
+  expect(details().getByText('Protected')).toBeInTheDocument()
+  openTab('Access')
   expect(details().getByText('Protected by the folder /Brand. Turn it off there.')).toBeInTheDocument()
   expect(details().queryByRole('checkbox', { name: 'Protect file' })).not.toBeInTheDocument()
   expect(details().queryByRole('button', { name: 'Delete file' })).not.toBeInTheDocument()
@@ -162,6 +167,7 @@ test('says why protecting did not work, and stays as it was', async () => {
     http.put('*/api/assets/protection', () => HttpResponse.json({ detail: 'File not found' }, { status: 404 })),
   )
   await openFile('a.txt')
+  openTab('Access')
   const box = details().getByRole('checkbox', { name: 'Protect file' })
 
   fireEvent.click(box)

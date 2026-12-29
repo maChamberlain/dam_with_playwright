@@ -1,4 +1,4 @@
-import { openFolderSettings, chooseFromAccount, expect, test } from './test.ts'
+import { openFolderSettings, chooseFromAccount, expect, openTab, test } from './test.ts'
 import { attachToFolder, newFolder, unique, uploaded } from './api/client.ts'
 
 const sideways = () => document.documentElement.scrollWidth - document.documentElement.clientWidth
@@ -61,6 +61,7 @@ test('an owner adds an agent, which edits a file with its key until the file is 
   await page.getByRole('button', { name: 'brochure.txt' }).click()
   const details = page.getByRole('complementary', { name: 'File details' })
   await expect(details).toContainText(name)
+  await openTab(page, 'Access')
   await details.getByRole('checkbox', { name: 'Protect file' }).check()
   await expect(page.getByRole('row', { name: 'brochure.txt' })).toContainText('Protected')
   expect((await save('color')).status()).toBe(423)

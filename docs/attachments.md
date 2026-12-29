@@ -8,7 +8,7 @@ Attachments are not files in the app. They are not listed among the files, but y
 
 ## Add and change them
 
-- **On a file:** click the file, then **Add attachment** in its details.
+- **On a file:** click the file, open **Attachments** in its details and press **Add attachment**.
 - **On a folder:** open the folder, press **Folder settings**, then **Folder attachments**. At All assets, this attaches to everything.
 
 Type the text, or load it from a text file. Click an attachment to read, change or delete it.
@@ -21,7 +21,7 @@ Attachments go wherever their file or folder goes: through a rename, a move, the
 
 ## Folder attachments count for the files inside
 
-What is attached to a folder also counts for every file in it, and in the folders inside it. The details of a file list these under **From folders**.
+What is attached to a folder also counts for every file in it, and in the folders inside it. The details of a file list these in the same tab, under **From folders**.
 
 "Count" means that the app finds them for you. Nothing is copied to the file, so:
 
