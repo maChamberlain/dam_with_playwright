@@ -28,7 +28,7 @@ The newest are at the end. A later one replaces an earlier one that says somethi
   page buttons; a change between two requests can shift items across pages.
 - Listing reads all children of a folder to sort by name and count them, with no query or index.
   Revisit when folders hold thousands of files.
-- Thumbnails (PNG, at most 200 px a side) are kept in /var/dam/thumbnails under the content node's
+- Thumbnails (PNG, at most 480 px a side, 200 until 2026-12-29) are kept in /var/dam/thumbnails under the content node's
   identifier, with a status. nt:file and nt:resource allow no extra children or properties.
 - One background thread makes them with Java's ImageIO, so no new dependency. Pending ones are
   picked up again at startup.
@@ -231,3 +231,10 @@ Design of the new UI, not built yet. Mockup: https://claude.ai/artifact/HV4dhi46
 - The form for a new folder stays open after creating one, as before, for making several.
 - Protected is also said beside the path, as the reason why Upload and New folder are gone was otherwise hidden.
 - Between 832 and 1200 px wide the folders are at the side until a file is opened, and then go above the files.
+- The list and the grid show all of a picture, and never larger than it is, where the mockup cropped it: a cropped logo
+  is hard to recognise. The user decided this. Each has the same room, so that all rows are equally high.
+- The choice of list or grid is in the localStorage of the browser, not with the account, as it depends on the screen.
+- A thumbnail says for which size it was made (maxSide). At the start of the app, those of another size are made again
+  in the background, and the old one is shown until then. Failed ones are still not tried again.
+- When the app stops, thumbnails that are waiting are left for the next start. Before, it waited ten seconds and
+  then interrupted the one it was at, which could be in the middle of writing to the store.

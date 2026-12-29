@@ -8,6 +8,8 @@ Search and upload are at the top. The folders in the open folder and the **Trash
 
 **All assets** is the top folder. It lists the files of every folder, and says where each one is.
 
+**List** and **Grid**, above the files, change how they are shown. The grid has larger previews. This browser remembers your choice.
+
 ## Upload
 
 - **Files:** choose one or more and press **Upload**, or drop them anywhere on the page.

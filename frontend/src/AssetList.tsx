@@ -5,6 +5,7 @@ import { parentOf } from './paths.ts'
 import SelectBox from './SelectBox.tsx'
 import type { Item, Selection } from './selection.ts'
 import { readableSize } from './sizes.ts'
+import type { View } from './view.ts'
 
 const PAGE_SIZE = 20
 const RECHECK_MS = 1000
@@ -14,6 +15,8 @@ type Listing = { offset: number; page?: AssetPage; failed?: boolean }
 type Props = ({ folder: string; search?: never } | { search: string; folder?: never }) & {
   version: number
   selection: Selection
+  view: View
+  onView: (view: View) => void
   owner: boolean
   /** Opens a folder at its attachments. */
   onOpenFolder: (path: string) => void
@@ -23,7 +26,7 @@ const asItem = ({ name, path }: Asset): Item => ({ kind: 'file', name, path })
 
 /** The files of one folder (of every folder, for the top one), or those a search finds, with the details of the
  * one that is open in a panel beside them. A change of version loads them again. */
-function AssetList({ folder, search, version, selection, owner, onOpenFolder }: Props) {
+function AssetList({ folder, search, version, selection, view, onView, owner, onOpenFolder }: Props) {
   // Files from several folders are listed, so each one says where it is.
   const everywhere = search !== undefined || folder === '/'
   const [offset, setOffset] = useState(0)
@@ -114,6 +117,93 @@ function AssetList({ folder, search, version, selection, owner, onOpenFolder }: 
     setOffset(start)
   }
 
+  const title = search === undefined ? 'Files' : 'Search results'
+  const open = page?.items.find((asset) => asset.path === selected?.path)
+
+  /** The name, which opens the file, and what there is to say about it. */
+  const nameOf = (asset: Asset) => (
+    <>
+      <button
+        type="button"
+        ref={asset === open ? openButton : undefined}
+        aria-current={asset === open || undefined}
+      >
+        {asset.name}
+      </button>
+      {asset.protectedBy && <small className="protected">Protected</small>}
+      {asset.foundIn.length > 0 && <small className="found-in">Found in {asset.foundIn.join(', ')}</small>}
+    </>
+  )
+
+  const selectPage = (items: Asset[]) => (
+    <SelectBox label="Select all files on this page" items={items.map(asItem)} selection={selection} />
+  )
+
+  const table = (items: Asset[]) => (
+    <table>
+      <caption>{title}</caption>
+      <thead>
+        <tr>
+          {/* Named, so that a row is not read out with its file name twice. */}
+          <th scope="col" aria-label="Select">
+            {selectPage(items)}
+          </th>
+          <th scope="col">Preview</th>
+          <th scope="col">Name</th>
+          {everywhere && <th scope="col">Folder</th>}
+          <th scope="col">Type</th>
+          <th scope="col">Size</th>
+        </tr>
+      </thead>
+      <tbody>
+        {items.map((asset) => (
+          // The row is a larger target for the mouse. The name is the button for everyone.
+          <tr key={asset.path} className="file" onClick={() => show(asset)}>
+            <td aria-label="Select" onClick={(event) => event.stopPropagation()}>
+              <SelectBox label={`Select ${asset.name}`} items={[asItem(asset)]} selection={selection} />
+            </td>
+            <td>
+              <Preview asset={asset} />
+            </td>
+            <td>{nameOf(asset)}</td>
+            {everywhere && <td>{parentOf(asset.path)}</td>}
+            <td>{asset.mimeType}</td>
+            <td>{readableSize(asset.size)}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  )
+
+  const grid = (items: Asset[]) => (
+    <>
+      <label>{selectPage(items)} Select all</label>
+      <ul className="grid" aria-label={title}>
+        {items.map((asset) => (
+          // As with a row, all of it opens the file but the checkbox.
+          <li key={asset.path} className="file" onClick={() => show(asset)}>
+            <span className="tick" onClick={(event) => event.stopPropagation()}>
+              <SelectBox label={`Select ${asset.name}`} items={[asItem(asset)]} selection={selection} />
+            </span>
+            <span className="picture">
+              <Preview asset={asset} />
+              {asset.thumbnail === 'none' && (
+                <span className="extension" aria-hidden="true">
+                  {/\.([^.]{1,5})$/.exec(asset.name)?.[1].toUpperCase()}
+                </span>
+              )}
+            </span>
+            <div>{nameOf(asset)}</div>
+            {everywhere && <small>{parentOf(asset.path)}</small>}
+            <small>
+              <span>{asset.mimeType}</span> <span>{readableSize(asset.size)}</span>
+            </small>
+          </li>
+        ))}
+      </ul>
+    </>
+  )
+
   function contents() {
     if (!page) return failed ? <p role="alert">Cannot load files</p> : <p>Loading files…</p>
     if (page.total === 0) {
@@ -128,53 +218,7 @@ function AssetList({ folder, search, version, selection, owner, onOpenFolder }: 
     const last = offset + page.items.length
     return (
       <>
-        <table>
-          <caption>{title}</caption>
-          <thead>
-            <tr>
-              {/* Named, so that a row is not read out with its file name twice. */}
-              <th scope="col" aria-label="Select">
-                <SelectBox
-                  label="Select all files on this page"
-                  items={page.items.map(asItem)}
-                  selection={selection}
-                />
-              </th>
-              <th scope="col">Preview</th>
-              <th scope="col">Name</th>
-              {everywhere && <th scope="col">Folder</th>}
-              <th scope="col">Type</th>
-              <th scope="col">Size</th>
-            </tr>
-          </thead>
-          <tbody>
-            {page.items.map((asset) => (
-              // The row is a larger target for the mouse. The name is the button for everyone.
-              <tr key={asset.path} className="file" onClick={() => show(asset)}>
-                <td aria-label="Select" onClick={(event) => event.stopPropagation()}>
-                  <SelectBox label={`Select ${asset.name}`} items={[asItem(asset)]} selection={selection} />
-                </td>
-                <td>
-                  <Preview asset={asset} />
-                </td>
-                <td>
-                  <button
-                    type="button"
-                    ref={asset === open ? openButton : undefined}
-                    aria-current={asset === open || undefined}
-                  >
-                    {asset.name}
-                  </button>
-                  {asset.protectedBy && <small className="protected">Protected</small>}
-                  {asset.foundIn.length > 0 && <small className="found-in">Found in {asset.foundIn.join(', ')}</small>}
-                </td>
-                {everywhere && <td>{parentOf(asset.path)}</td>}
-                <td>{asset.mimeType}</td>
-                <td>{readableSize(asset.size)}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+        {view === 'grid' ? grid(page.items) : table(page.items)}
         {page.total > PAGE_SIZE && (
           <nav aria-label="File pages">
             <button type="button" disabled={offset === 0} onClick={() => turnTo(offset - PAGE_SIZE)}>
@@ -193,12 +237,20 @@ function AssetList({ folder, search, version, selection, owner, onOpenFolder }: 
     )
   }
 
-  const title = search === undefined ? 'Files' : 'Search results'
-  const open = page?.items.find((asset) => asset.path === selected?.path)
   return (
     <>
       <section aria-label="File list" className="panel files">
-        <h2>{title}</h2>
+        <div className="files-top">
+          <h2>{title}</h2>
+          <div role="group" aria-label="View" className="views">
+            <button type="button" aria-pressed={view === 'list'} onClick={() => onView('list')}>
+              List
+            </button>
+            <button type="button" aria-pressed={view === 'grid'} onClick={() => onView('grid')}>
+              Grid
+            </button>
+          </div>
+        </div>
         {failed && page && <p role="alert">Cannot refresh the files</p>}
         {page?.folders && page.folders.length > 0 && (
           <FoundFolders folders={page.folders} onOpenFolder={onOpenFolder} />

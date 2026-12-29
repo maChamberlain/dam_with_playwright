@@ -8,7 +8,7 @@ test('makes a smaller copy of an uploaded PNG, and says when it is ready', async
   const folder = await newFolder(request)
   const path = `${folder}/a.png`
 
-  expect((await uploaded(request, folder, 'a.png', png(800, 400), 'image/png')).thumbnail).toBe('pending')
+  expect((await uploaded(request, folder, 'a.png', png(1200, 600), 'image/png')).thumbnail).toBe('pending')
   await expectThumbnailStatus(request, path, 'ready')
 
   const response = await thumbnail(request, path)
@@ -16,7 +16,7 @@ test('makes a smaller copy of an uploaded PNG, and says when it is ready', async
   expect(response.headers()['content-type']).toBe('image/png')
   const copy = await response.body()
   // The width and height in the header of a PNG.
-  expect([copy.readUInt32BE(16), copy.readUInt32BE(20)]).toEqual([200, 100])
+  expect([copy.readUInt32BE(16), copy.readUInt32BE(20)]).toEqual([480, 240])
 })
 
 test('makes no thumbnail for other files', async ({ request }) => {

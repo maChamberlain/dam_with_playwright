@@ -38,7 +38,7 @@ class ThumbnailService {
 
 	private static final String ROOT = "/var/dam/thumbnails";
 
-	private static final int MAX_SIDE = 200;
+	private static final int MAX_SIDE = 480;
 
 	/** Decoding needs about four bytes a pixel, so this allows for 160 MB. */
 	private static final long MAX_PIXELS = 40_000_000;
@@ -58,16 +58,22 @@ class ThumbnailService {
 		content.inSession(session -> {
 			Node root = JcrUtils.getOrCreateByPath(ROOT, "nt:unstructured", session);
 			session.save();
-			// Pick up any work that was still waiting when the server last stopped.
+			// Pick up any work that was still waiting when the server last stopped, and make those again that
+			// have another size. The old ones are shown until then.
 			NodeIterator thumbnails = root.getNodes();
 			while (thumbnails.hasNext()) {
 				Node thumbnail = thumbnails.nextNode();
-				if ("pending".equals(thumbnail.getProperty("status").getString())) {
+				String status = thumbnail.getProperty("status").getString();
+				if ("pending".equals(status) || "ready".equals(status) && !hasCurrentSize(thumbnail)) {
 					submit(thumbnail.getName());
 				}
 			}
 			return null;
 		});
+	}
+
+	private static boolean hasCurrentSize(Node thumbnail) throws RepositoryException {
+		return thumbnail.hasProperty("maxSide") && thumbnail.getProperty("maxSide").getLong() == MAX_SIDE;
 	}
 
 	/** Notes that a new file needs a thumbnail. The caller saves, together with the file. */
@@ -135,6 +141,10 @@ class ThumbnailService {
 
 	private void submit(String contentId) {
 		worker.execute(() -> {
+			// The app is stopping. What is left waits for the next start.
+			if (worker.isShutdown()) {
+				return;
+			}
 			try {
 				generate(contentId);
 			}
@@ -156,6 +166,7 @@ class ThumbnailService {
 				byte[] png = scaledPng(decode(stream));
 				thumbnail.setProperty("data",
 						session.getValueFactory().createBinary(new ByteArrayInputStream(png)));
+				thumbnail.setProperty("maxSide", MAX_SIDE);
 				thumbnail.setProperty("status", "ready");
 			}
 			// The decoders also throw unchecked exceptions for damaged files.

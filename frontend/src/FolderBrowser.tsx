@@ -26,6 +26,7 @@ import {
 import { parentOf } from './paths.ts'
 import { useSelection, type Item } from './selection.ts'
 import { useFileDrop, useUploads } from './uploads.ts'
+import { useView } from './view.ts'
 
 type Listing = { path: string; folders?: Folder[]; failed?: boolean }
 
@@ -95,6 +96,8 @@ function FolderBrowser({ active = true, visit = 0, owner = false }: Props) {
   const uploads = useUploads(reload)
   const place = inTrash ? 'trash' : search === undefined ? `folder:${path}` : `search:${search}`
   const selection = useSelection(place, reload)
+  // Held here so that it stays the same from folder to folder.
+  const [view, setView] = useView()
   // Search results and the trash are not folders, so files dropped on them have nowhere to go.
   useFileDrop(active && browsing && editable ? (reading) => uploads.uploadDrop(path, reading) : undefined)
 
@@ -253,6 +256,8 @@ function FolderBrowser({ active = true, visit = 0, owner = false }: Props) {
               search={search}
               version={version}
               selection={selection}
+              view={view}
+              onView={setView}
               owner={owner}
               onOpenFolder={openAttachments}
             />
@@ -301,6 +306,8 @@ function FolderBrowser({ active = true, visit = 0, owner = false }: Props) {
               folder={path}
               version={version}
               selection={selection}
+              view={view}
+              onView={setView}
               owner={owner}
               onOpenFolder={openAttachments}
             />

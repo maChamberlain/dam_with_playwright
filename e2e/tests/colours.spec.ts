@@ -79,6 +79,10 @@ for (const theme of themes) {
     expect(files.faint).toEqual([])
     await page.screenshot({ path: `../_temporary/playwright/colours-${theme.scheme}.png`, fullPage: true })
 
+    await page.getByRole('button', { name: 'Grid', exact: true }).click()
+    await expect(page.getByRole('listitem').filter({ hasText: 'photo.png' })).toHaveCSS('background-color', theme.chosen)
+    expect((await faintText(page)).faint).toEqual([])
+
     await page.getByRole('button', { name: /^Account of / }).click()
     await page.getByRole('menuitem', { name: 'Accounts' }).hover()
     expect((await faintText(page)).faint).toEqual([])

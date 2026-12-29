@@ -7,20 +7,20 @@ test('upload, preview, rename and download a file with special characters in its
   const folder = await newFolder(request, 'R&D #1 + 50% é')
   const name = 'R&D #1 + 50% é.png'
   const renamed = 'Q&A #2 + 60% ü.png'
-  const picture = png(400, 200)
+  const picture = png(1200, 600)
   await page.goto('/')
   await page.getByRole('button', { name: folder.slice(1), exact: true }).click()
 
   await page.getByLabel('File', { exact: true }).setInputFiles({ name, mimeType: 'image/png', buffer: picture })
   await page.getByRole('button', { name: 'Upload', exact: true }).click()
   await expect(page.getByText(`Uploaded ${name}`)).toBeVisible()
-  await expect(page.getByRole('img', { name: `Thumbnail of ${name}` })).toHaveJSProperty('naturalWidth', 200)
+  await expect(page.getByRole('img', { name: `Thumbnail of ${name}` })).toHaveJSProperty('naturalWidth', 480)
 
   await page.getByRole('button', { name, exact: true }).click()
   await page.getByLabel('File name').fill(renamed)
   await page.getByRole('button', { name: 'Rename or move file' }).click()
   await expect(page.getByRole('heading', { name: renamed })).toBeVisible()
-  await expect(page.getByRole('img', { name: `Thumbnail of ${renamed}` })).toHaveJSProperty('naturalWidth', 200)
+  await expect(page.getByRole('img', { name: `Thumbnail of ${renamed}` })).toHaveJSProperty('naturalWidth', 480)
 
   const downloading = page.waitForEvent('download')
   await page.getByRole('link', { name: 'Download' }).click()
