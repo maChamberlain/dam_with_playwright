@@ -1,4 +1,4 @@
-import { expect, test } from './test.ts'
+import { chooseFromAccount, expect, test } from './test.ts'
 import { attachToFolder, newFolder, unique, uploaded } from './api/client.ts'
 
 const sideways = () => document.documentElement.scrollWidth - document.documentElement.clientWidth
@@ -16,7 +16,7 @@ test('an owner adds an agent, which edits a file with its key until the file is 
   page.on('dialog', (dialog) => dialog.accept())
   await page.goto('/')
 
-  await page.getByRole('button', { name: 'Accounts' }).click()
+  await chooseFromAccount(page, 'Accounts')
   const form = page.getByRole('form', { name: 'New account' })
   await form.getByLabel('Name').fill(name)
   await form.getByLabel('Role').selectOption('Agent')
@@ -65,7 +65,7 @@ test('an owner adds an agent, which edits a file with its key until the file is 
   await expect(page.getByRole('row', { name: 'brochure.txt' })).toContainText('Protected')
   expect((await save('color')).status()).toBe(423)
 
-  await page.getByRole('button', { name: 'Accounts' }).click()
+  await chooseFromAccount(page, 'Accounts')
   await page.setViewportSize({ width: 360, height: 800 })
   await page.getByRole('button', { name: `New key for ${name}` }).click()
   await expect(field).toBeVisible()

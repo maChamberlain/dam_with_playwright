@@ -61,11 +61,49 @@ h1 {
   font-size: 1.4rem;
 }
 
-.account {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.35rem;
+/* Opens a menu, so it has a small arrow. */
+.account::after {
+  content: '';
+  display: inline-block;
+  width: 0.4em;
+  height: 0.4em;
+  margin-inline-start: 0.5em;
+  border: solid currentColor;
+  border-width: 0 0.12em 0.12em 0;
+  transform: translateY(-0.2em) rotate(45deg);
+}
+
+.menu {
+  min-width: 11rem;
+  max-width: calc(100vw - 1rem);
+  overflow-y: auto;
+  padding: 0.3rem;
+  background: var(--panel);
+  color: var(--text);
+  border: 1px solid var(--line);
+  border-radius: 0.5rem;
+  box-shadow: 0 0.4rem 1.2rem rgb(0 0 0 / 25%);
+}
+
+.menu [role='menu'] {
+  outline: none;
+}
+
+.menu [role='menuitem'] {
+  padding: 0.5rem 0.75rem;
+  border-radius: 0.3rem;
+  outline: none;
+  cursor: pointer;
+}
+
+/* The mouse and the keyboard move the same mark. */
+.menu [role='menuitem'][data-focused] {
+  background: var(--page);
+}
+
+.menu [role='menuitem'][data-focus-visible] {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
 }
 
 .sign-in {

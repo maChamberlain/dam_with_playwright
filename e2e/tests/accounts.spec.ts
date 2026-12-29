@@ -1,4 +1,4 @@
-import { expect, owner, test } from './test.ts'
+import { chooseFromAccount, expect, owner, test } from './test.ts'
 import { newFolder, password, unique } from './api/client.ts'
 
 const sideways = () => document.documentElement.scrollWidth - document.documentElement.clientWidth
@@ -8,7 +8,7 @@ test('an owner adds someone, who signs in, uploads a file, and is then removed',
   const name = unique('Dana')
   page.on('dialog', (dialog) => dialog.accept())
   await page.goto('/')
-  await page.getByRole('button', { name: 'Accounts' }).click()
+  await chooseFromAccount(page, 'Accounts')
   const form = page.getByRole('form', { name: 'New account' })
   await form.getByLabel('Name').fill(name)
   await form.getByLabel('Password').fill(password)
@@ -31,7 +31,9 @@ test('an owner adds someone, who signs in, uploads a file, and is then removed',
   await theirs.getByLabel('Password').fill(password)
   await theirs.getByRole('button', { name: 'Sign in' }).click()
   await theirs.getByRole('button', { name: folder.slice(1), exact: true }).click()
-  await expect(theirs.getByRole('button', { name: 'Accounts' })).toBeHidden()
+  await theirs.getByRole('button', { name: `Account of ${name}` }).click()
+  await expect(theirs.getByRole('menuitem')).toHaveText(['My password', 'Sign out'])
+  await theirs.keyboard.press('Escape')
   await theirs
     .getByLabel('File', { exact: true })
     .setInputFiles({ name: 'brief.txt', mimeType: 'text/plain', buffer: Buffer.from('hello') })
@@ -52,4 +54,34 @@ test('an owner adds someone, who signs in, uploads a file, and is then removed',
   await page.setViewportSize({ width: 360, height: 800 })
   expect(await page.evaluate(sideways)).toBe(0)
   await page.screenshot({ path: '../_temporary/playwright/accounts-narrow.png' })
+})
+
+test('the account menu works with the keyboard, and fits a narrow window', async ({ page }) => {
+  await page.goto('/')
+  const button = page.getByRole('button', { name: `Account of ${owner.name}` })
+  const items = page.getByRole('menuitem')
+  await button.focus()
+  await page.keyboard.press('Enter')
+  await expect(items).toHaveText(['Accounts', 'My password', 'Sign out'])
+  await expect(items.first()).toBeFocused()
+  await page.screenshot({ path: '../_temporary/playwright/account-menu-wide.png' })
+
+  // Escape changes nothing, and gives the focus back.
+  await page.keyboard.press('Escape')
+  await expect(items).toHaveCount(0)
+  await expect(button).toBeFocused()
+  await expect(page.getByRole('search')).toBeVisible()
+
+  await page.keyboard.press('Enter')
+  await page.keyboard.press('ArrowDown')
+  await expect(items.nth(1)).toBeFocused()
+  await page.keyboard.press('Enter')
+  await expect(page.getByRole('region', { name: 'My password' })).toBeVisible()
+
+  await page.emulateMedia({ colorScheme: 'dark' })
+  await page.setViewportSize({ width: 360, height: 800 })
+  await button.click()
+  await expect(items).toHaveCount(3)
+  expect(await page.evaluate(sideways)).toBe(0)
+  await page.screenshot({ path: '../_temporary/playwright/account-menu-narrow.png' })
 })

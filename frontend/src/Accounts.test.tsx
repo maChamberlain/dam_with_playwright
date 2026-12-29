@@ -115,9 +115,15 @@ afterAll(() => server.close())
 const fill = (label: string, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } })
 const press = (name: string) => fireEvent.click(screen.getByRole('button', { name }))
 const row = (name: string) => within(screen.getByRole('row', { name: new RegExp(name) }))
+async function openMenu(name: string) {
+  fireEvent.click(await screen.findByRole('button', { name: `Account of ${name}` }))
+  return within(await screen.findByRole('menu', { name: `Account of ${name}` }))
+}
+const choose = async (name: string, item: string) =>
+  fireEvent.click((await openMenu(name)).getByRole('menuitem', { name: item }))
 async function openAccounts() {
   render(<App />)
-  fireEvent.click(await screen.findByRole('button', { name: 'Accounts' }))
+  await choose('Olive', 'Accounts')
   await screen.findByRole('table', { name: 'Accounts' })
 }
 
@@ -159,9 +165,10 @@ test('signs in, says when that fails, and signs out', async () => {
   expect(await screen.findByRole('button', { name: 'Marketing' })).toBeInTheDocument()
   expect(screen.getByText('Dana')).toBeInTheDocument()
   // Only owners manage accounts.
-  expect(screen.queryByRole('button', { name: 'Accounts' })).not.toBeInTheDocument()
+  const menu = await openMenu('Dana')
+  expect(menu.getAllByRole('menuitem').map((item) => item.textContent)).toEqual(['My password', 'Sign out'])
 
-  press('Sign out')
+  fireEvent.click(menu.getByRole('menuitem', { name: 'Sign out' }))
   expect(await screen.findByRole('heading', { name: 'Sign in' })).toBeInTheDocument()
   expect(screen.queryByRole('button', { name: 'Marketing', hidden: true })).not.toBeInTheDocument()
 })
@@ -295,12 +302,22 @@ test('an owner who becomes a general user goes back to the files', async () => {
   await openAccounts()
   press('Make Olive a general user')
   expect(await screen.findByRole('button', { name: 'Marketing' })).toBeInTheDocument()
-  expect(screen.queryByRole('button', { name: 'Accounts' })).not.toBeInTheDocument()
+  const menu = await openMenu('Olive')
+  expect(menu.getAllByRole('menuitem').map((item) => item.textContent)).toEqual(['My password', 'Sign out'])
+})
+
+test('the account menu stays closed until it is opened, and has everything for an owner', async () => {
+  render(<App />)
+  const button = await screen.findByRole('button', { name: 'Account of Olive' })
+  expect(button).toHaveTextContent('Olive')
+  expect(screen.queryByRole('menuitem')).not.toBeInTheDocument()
+  const menu = await openMenu('Olive')
+  expect(menu.getAllByRole('menuitem').map((item) => item.textContent)).toEqual(['Accounts', 'My password', 'Sign out'])
 })
 
 test('changes your own password', async () => {
   render(<App />)
-  fireEvent.click(await screen.findByRole('button', { name: 'My password' }))
+  await choose('Olive', 'My password')
   const type = (current: string) => {
     fill('Current password', current)
     fill('New password', 'another long one')

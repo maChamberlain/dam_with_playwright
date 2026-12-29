@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import AccountMenu from './AccountMenu.tsx'
 import Accounts from './Accounts.tsx'
 import FolderBrowser from './FolderBrowser.tsx'
 import OwnPassword from './OwnPassword.tsx'
@@ -72,20 +73,12 @@ function App() {
         <h1>Digital Assets</h1>
         <p role="status">{message}</p>
         {active && account && (
-          <div className="account">
-            <span>{account.name}</span>
-            {account.role === 'owner' && (
-              <button type="button" onClick={() => show('accounts')}>
-                Accounts
-              </button>
-            )}
-            <button type="button" onClick={() => show('password')}>
-              My password
-            </button>
-            <button type="button" onClick={leave}>
-              Sign out
-            </button>
-          </div>
+          <AccountMenu
+            account={account}
+            onAccounts={() => show('accounts')}
+            onPassword={() => show('password')}
+            onSignOut={leave}
+          />
         )}
       </header>
       <main>

@@ -24,7 +24,7 @@ All owners have the same rights, so an owner can also remove another one.
 
 ## Manage accounts
 
-As an owner, press **Accounts** at the top of the page. There you can add someone, make a person an owner or a general user, give them a new password, or remove them. All of this counts at once: someone whose account is removed, or who gets a new password, is signed out.
+As an owner, press your name at the top of the page and choose **Accounts**. There you can add someone, make a person an owner or a general user, give them a new password, or remove them. All of this counts at once: someone whose account is removed, or who gets a new password, is signed out.
 
 What someone uploaded stays when their account goes, with their name on it.
 

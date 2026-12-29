@@ -14,7 +14,7 @@ test('the first start asks for an owner, and nothing works before that', async (
   await page.screenshot({ path: '../_temporary/playwright/sign-in-first.png' })
   await page.getByRole('button', { name: 'Create owner' }).click()
 
-  await expect(page.getByRole('button', { name: 'Sign out' })).toBeVisible()
+  await expect(page.getByRole('button', { name: `Account of ${owner.name}` })).toBeVisible()
   await expect(page.getByRole('search')).toBeVisible()
   await page.context().storageState({ path: testInfo.project.metadata.state })
 })

@@ -205,3 +205,18 @@ The newest are at the end. A later one replaces an earlier one that says somethi
 - An agent stays an agent, as a change of role would leave a person with a key or an agent with a password.
 - The Vite proxy uses its connections again. Each test run used about 5,700 of the 16,384 ports that Windows has for
   outgoing connections, and holds them for minutes, so some requests timed out after a few runs in a row.
+
+## 2026-12-29
+Design of the new UI, not built yet. Mockup: https://claude.ai/artifact/HV4dhi46mky6JDgJtGd1jk (private to the user)
+- Files open as a list. A grid of previews is one click away.
+- Deleting still asks first.
+- Colours still follow the system's light or dark setting, with no switch in the app.
+- Dark is night purple with warm yellow for what is active, from the sample picture city-night.jpg: #1d1738 page,
+  #2b2350 side, #51418c selected, #ffd98a accent. Light is lavender and gray with the same purples for text and
+  buttons: #faf9fc page, #e9e7f0 side, #d6cfeb selected, #51418c accent, #2b2350 text.
+- React Aria Components for the menu, tabs, dialogs and messages, in plain CSS. It also has a folder tree and drag
+  and drop for later, and documentation that coding agents can read. Rejected: Radix (unsure how actively it is kept
+  up), Base UI (no folder tree), Mantine (its own look), shadcn/ui (expects Tailwind). See plans/014-new-look.md.
+- The account menu was the trial of React Aria: 30 lines, and tests find it by role and name. It took the script of
+  the built page from 80.5 to 129.2 kB compressed. The page and the tests are on the same computer, so that is fine.
+- Only the file with the menu knows React Aria. Its classes and data attributes are styled in index.css.

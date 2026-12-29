@@ -6,7 +6,7 @@ An agent is a program that works with your files, such as an AI assistant that e
 
 ## Add an agent
 
-1. As an owner, press **Accounts**. Under **New account**, give it a name and choose the role **Agent**.
+1. As an owner, press your name at the top of the page and choose **Accounts**. Under **New account**, give it a name and choose the role **Agent**.
 2. Copy the **key** that appears. It is shown only this once.
 3. Open the folder or file it is for and press **Permissions**. Under the name of the agent, tick what it may do.
 

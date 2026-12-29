@@ -1,10 +1,16 @@
 import { readFileSync } from 'node:fs'
-import { test as base, type APIRequestContext, type PlaywrightWorkerArgs } from '@playwright/test'
+import { test as base, type APIRequestContext, type Page, type PlaywrightWorkerArgs } from '@playwright/test'
 
 export { expect, type APIRequestContext, type APIResponse, type Locator, type Page } from '@playwright/test'
 
 /** The first account of each run, made in owner.setup.ts. Every test is signed in as this one. */
 export const owner = { name: 'Olive Owner', password: 'correct horse battery' }
+
+/** Opens the menu of who is signed in, and chooses something from it. */
+export async function chooseFromAccount(page: Page, item: 'Accounts' | 'My password' | 'Sign out') {
+  await page.getByRole('button', { name: /^Account of / }).click()
+  await page.getByRole('menuitem', { name: item }).click()
+}
 
 type State = Awaited<ReturnType<APIRequestContext['storageState']>>
 
