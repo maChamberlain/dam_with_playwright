@@ -3,6 +3,7 @@ import { http, HttpResponse } from 'msw'
 import { setupServer } from 'msw/node'
 import { afterAll, afterEach, beforeAll, beforeEach, expect, test, vi } from 'vitest'
 import FolderBrowser from './FolderBrowser.tsx'
+import { openSettings } from './test-steps.ts'
 import type { Permission } from './api.ts'
 
 const everything: Permission[] = ['view', 'edit', 'attach', 'protect', 'delete']
@@ -90,7 +91,7 @@ test('offers someone who may only view nothing to change', async () => {
   may = ['view']
   const details = await openFile()
 
-  await waitFor(() => expect(button('Create folder')).not.toBeInTheDocument())
+  await waitFor(() => expect(button('New folder')).not.toBeInTheDocument())
   for (const name of ['Upload', 'Rename or move folder', 'Delete folder', 'Save', 'Rename or move file', 'Replace contents', 'Delete file', 'Add attachment']) {
     expect(screen.queryByRole('button', { name, hidden: true })).not.toBeInTheDocument()
   }
@@ -98,6 +99,7 @@ test('offers someone who may only view nothing to change', async () => {
   expect(details.getByLabelText('Title')).toHaveAttribute('readonly')
   expect(details.getByRole('link', { name: 'Download' })).toBeInTheDocument()
   // Only owners manage permissions.
+  await openSettings()
   expect(button('Permissions')).not.toBeInTheDocument()
 })
 
@@ -121,8 +123,10 @@ test('offers editing without protecting', async () => {
 test('a folder that is only on the way shows no attachments, and no error', async () => {
   may = []
   await openBrand()
-  await waitFor(() => expect(button('Create folder')).not.toBeInTheDocument())
-  await waitFor(() => expect(screen.queryByRole('button', { name: /Folder attachments/ })).not.toBeInTheDocument())
+  await waitFor(() => expect(button('New folder')).not.toBeInTheDocument())
+  await waitFor(() => expect(screen.queryByRole('button', { name: /Folder attachments/, hidden: true })).not.toBeInTheDocument())
+  // Then there is nothing behind the button either.
+  expect(button('Folder settings')).not.toBeInTheDocument()
   expect(screen.queryByRole('alert')).not.toBeInTheDocument()
 })
 
@@ -140,6 +144,7 @@ test('the trash offers what is allowed for each item', async () => {
 
 test('an owner limits someone in a folder, and leaves it to the folder above again', async () => {
   await openBrand(true)
+  await openSettings()
   fireEvent.click(await screen.findByRole('button', { name: 'Permissions' }))
   const group = within(await screen.findByRole('group', { name: 'Dana' }))
   const box = (name: string) => group.getByRole('checkbox', { name })
@@ -198,6 +203,7 @@ test('an agent starts with nothing, and is not offered what it can never do', as
   const editor = { id: '3', name: 'Editor', role: 'agent', hasKey: true }
   server.use(http.get('*/api/permissions', () => HttpResponse.json([{ account: editor, may: [], from: null }])))
   await openBrand(true)
+  await openSettings()
   fireEvent.click(await screen.findByRole('button', { name: 'Permissions' }))
 
   const group = within(await screen.findByRole('group', { name: 'Editor (agent)' }))

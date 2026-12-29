@@ -3,6 +3,7 @@ import { http, HttpResponse } from 'msw'
 import { setupServer } from 'msw/node'
 import { afterAll, afterEach, beforeAll, beforeEach, expect, test, vi } from 'vitest'
 import FolderBrowser from './FolderBrowser.tsx'
+import { openNewFolder, openSettings } from './test-steps.ts'
 
 type Folder = { name: string; path: string }
 let folders: Record<string, Folder[]>
@@ -76,6 +77,7 @@ afterEach(() => {
 afterAll(() => server.close())
 
 function createFolder(name: string) {
+  openNewFolder()
   fireEvent.change(screen.getByLabelText('New folder name'), { target: { value: name } })
   fireEvent.click(screen.getByRole('button', { name: 'Create folder' }))
 }
@@ -396,9 +398,10 @@ test('deletes the open folder after asking, and goes to its parent', async () =>
   const confirm = answerConfirm(true)
   render(<FolderBrowser />)
   await screen.findByRole('button', { name: 'Marketing' })
-  expect(screen.queryByRole('button', { name: 'Delete folder' })).not.toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: 'Delete folder', hidden: true })).not.toBeInTheDocument()
   fireEvent.click(screen.getByRole('button', { name: 'Marketing' }))
 
+  await openSettings()
   fireEvent.click(await screen.findByRole('button', { name: 'Delete folder' }))
 
   expect(await screen.findByText('No folders yet')).toBeInTheDocument()
@@ -416,6 +419,7 @@ test('deletes nothing when the answer is no', async () => {
   fireEvent.click(await screen.findByRole('button', { name: 'keep.png' }))
   fireEvent.click(screen.getByRole('button', { name: 'Delete file' }))
   fireEvent.click(screen.getByRole('button', { name: 'Marketing' }))
+  await openSettings()
   fireEvent.click(await screen.findByRole('button', { name: 'Delete folder' }))
 
   expect(deleted).toEqual([])
@@ -427,6 +431,7 @@ test('shows when something could not be deleted', async () => {
   render(<FolderBrowser />)
   fireEvent.click(await screen.findByRole('button', { name: 'Marketing' }))
 
+  await openSettings()
   fireEvent.click(await screen.findByRole('button', { name: 'Delete folder' }))
 
   expect(await screen.findByRole('alert')).toHaveTextContent('Could not delete the folder')
@@ -548,6 +553,7 @@ test('renames or moves the open folder, and stays in it', async () => {
   expect(screen.queryByLabelText('Folder name')).not.toBeInTheDocument()
   fireEvent.click(screen.getByRole('button', { name: 'Marketing' }))
   await screen.findByRole('button', { name: '2026' })
+  await openSettings()
   expect(screen.getByLabelText('Folder name')).toHaveValue('Marketing')
   expect(screen.getByLabelText('Inside folder')).toHaveValue('/')
 
@@ -927,11 +933,11 @@ test('labels each main section with a heading', async () => {
   await screen.findByRole('button', { name: 'logo.png' })
   const headings = () => screen.getAllByRole('heading').map((heading) => heading.textContent)
 
-  expect(headings()).toEqual(['Search', 'Location', 'Folders', 'Files'])
+  expect(headings()).toEqual(['Search', 'Folders', 'Location', 'Files'])
 
   search('logo')
   await screen.findByRole('table', { name: 'Search results' })
-  expect(headings()).toEqual(['Search', 'Search results'])
+  expect(headings()).toEqual(['Search', 'Folders', 'Search results'])
 })
 
 /** Stands in for the trash, holding a file and a folder, and records what was asked. */
@@ -1516,4 +1522,111 @@ test('names ten items in the question before a large delete, and counts the rest
     'Move 2 folders with everything in them and 10 files to the trash?\n\n' +
       `${named.join('\n')}\nand 2 more`,
   )
+})
+
+test('the form for a new folder is closed until it is asked for, and then ready to type in', async () => {
+  render(<FolderBrowser />)
+  await screen.findByRole('button', { name: 'Marketing' })
+  expect(screen.queryByLabelText('New folder name')).not.toBeInTheDocument()
+
+  const button = screen.getByRole('button', { name: 'New folder' })
+  fireEvent.click(button)
+  expect(button).toHaveAttribute('aria-expanded', 'true')
+  expect(screen.getByLabelText('New folder name')).toHaveFocus()
+
+  fireEvent.click(button)
+  expect(button).toHaveAttribute('aria-expanded', 'false')
+  expect(screen.queryByLabelText('New folder name')).not.toBeInTheDocument()
+})
+
+test('keeps what belongs to the folder behind one button, and what was typed there', async () => {
+  render(<FolderBrowser />)
+  fireEvent.click(await screen.findByRole('button', { name: 'Marketing' }))
+  await screen.findByRole('button', { name: '2026' })
+  expect(screen.queryByRole('region', { name: 'Folder settings' })).not.toBeInTheDocument()
+
+  await openSettings()
+  const settings = within(screen.getByRole('region', { name: 'Folder settings' }))
+  for (const name of ['Rename or move folder', 'Delete folder']) {
+    expect(settings.getByRole('button', { name })).toBeInTheDocument()
+  }
+  expect(await settings.findByRole('button', { name: /^Folder attachments/ })).toBeInTheDocument()
+  expect(settings.getByRole('checkbox', { name: /^Protect folder/ })).toBeInTheDocument()
+  type('Folder name', 'Brand')
+  fireEvent.click(screen.getByRole('button', { name: 'Folder settings' }))
+  expect(screen.queryByRole('region', { name: 'Folder settings' })).not.toBeInTheDocument()
+
+  await openSettings()
+  expect(screen.getByLabelText('Folder name')).toHaveValue('Brand')
+
+  // Another folder starts with it closed.
+  fireEvent.click(screen.getByRole('button', { name: '2026' }))
+  expect(screen.queryByRole('region', { name: 'Folder settings' })).not.toBeInTheDocument()
+})
+
+test('the folders stay at the side of search results, and open from there', async () => {
+  files = { '/Marketing': ['logo.png', 'other.png'] }
+  acceptSearches()
+  render(<FolderBrowser />)
+  await screen.findByRole('button', { name: 'Marketing' })
+  search('logo')
+  await screen.findByRole('table', { name: 'Search results' })
+  // What is ticked and uploaded belongs to the open folder, which is not shown now.
+  expect(screen.queryByRole('checkbox', { name: 'Select folder Marketing' })).not.toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: 'Upload' })).not.toBeInTheDocument()
+
+  fireEvent.click(screen.getByRole('button', { name: 'Marketing' }))
+
+  expect(await screen.findByRole('button', { name: 'other.png' })).toBeInTheDocument()
+  expect(screen.getByLabelText('Search all files')).toHaveValue('')
+})
+
+test('the trash is at the side too, and folders and search lead out of it', async () => {
+  files = { '/Marketing': ['logo.png'] }
+  acceptTrash()
+  acceptSearches()
+  await openTrash()
+  const trash = () => screen.getByRole('button', { name: 'Trash' })
+  expect(await screen.findByRole('table', { name: 'Trash' })).toBeInTheDocument()
+  expect(trash()).toHaveAttribute('aria-current', 'page')
+
+  fireEvent.click(screen.getByRole('button', { name: 'Marketing' }))
+  expect(await screen.findByRole('button', { name: '2026' })).toBeInTheDocument()
+  expect(trash()).not.toHaveAttribute('aria-current')
+
+  fireEvent.click(trash())
+  search('logo')
+  expect(await screen.findByRole('table', { name: 'Search results' })).toBeInTheDocument()
+
+  fireEvent.click(trash())
+  expect(await screen.findByRole('table', { name: 'Trash' })).toBeInTheDocument()
+  expect(screen.getByLabelText('Search all files')).toHaveValue('')
+})
+
+test('a restored folder appears at the side at once', async () => {
+  acceptTrash()
+  await openTrash()
+  folders['/'].push({ name: 'Sales', path: '/Sales' })
+
+  fireEvent.click(await screen.findByRole('button', { name: 'Restore Sales' }))
+
+  expect(await screen.findByRole('button', { name: 'Sales' })).toBeInTheDocument()
+})
+
+test('the settings that opened for the attachments are closed on the next visit', async () => {
+  acceptSearches()
+  server.use(
+    http.get('*/api/assets/search', () =>
+      HttpResponse.json({ items: [], total: 0, offset: 0, limit: 20, folders: [{ name: 'Marketing', path: '/Marketing', foundIn: ['a.md'] }] }),
+    ),
+  )
+  render(<FolderBrowser />)
+  search('rules')
+  fireEvent.click(await screen.findByRole('button', { name: '/Marketing' }))
+  expect(screen.getByRole('region', { name: 'Folder settings' })).toBeInTheDocument()
+
+  fireEvent.click(screen.getByRole('button', { name: 'All assets' }))
+  fireEvent.click(await screen.findByRole('button', { name: 'Marketing' }))
+
+  expect(screen.queryByRole('region', { name: 'Folder settings' })).not.toBeInTheDocument()
 })

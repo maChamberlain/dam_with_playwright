@@ -1,4 +1,4 @@
-import { expect, test } from './test.ts'
+import { expect, openFolderSettings, test } from './test.ts'
 
 test('delete a file, then the folder it was in', async ({ page, request }) => {
   const folder = `delete-${Date.now()}`
@@ -19,6 +19,7 @@ test('delete a file, then the folder it was in', async ({ page, request }) => {
   await expect(page.getByRole('cell', { name: 'old.txt' })).toBeHidden()
   await expect(page.getByRole('cell', { name: 'other.txt' })).toBeVisible()
 
+  await openFolderSettings(page)
   await page.getByRole('button', { name: 'Delete folder' }).click()
   await expect(page.getByRole('button', { name: folder })).toBeHidden()
   await page.reload()

@@ -1,4 +1,4 @@
-import { expect, test } from './test.ts'
+import { expect, openFolderSettings, test } from './test.ts'
 import { createFolder, newAccount, newFolder, password, uploaded } from './api/client.ts'
 
 const sideways = () => document.documentElement.scrollWidth - document.documentElement.clientWidth
@@ -12,10 +12,12 @@ test('an owner limits someone, who then sees and can do less', async ({ page, re
   await page.goto('/')
   await page.getByRole('button', { name: folder.slice(1), exact: true }).click()
   const folders = page.getByRole('region', { name: 'Folder list' })
+  const settings = page.getByRole('region', { name: 'Folder settings' })
 
   // In the folder she may only view, and the contract she may not even see.
-  await folders.getByRole('button', { name: 'Permissions' }).click()
-  const inFolder = folders.getByRole('group', { name: dana.name })
+  await openFolderSettings(page)
+  await settings.getByRole('button', { name: 'Permissions' }).click()
+  const inFolder = settings.getByRole('group', { name: dana.name })
   for (const name of ['Edit', 'Change attachments', 'Protect', 'Delete for good']) {
     await inFolder.getByRole('checkbox', { name }).uncheck()
     await expect(inFolder).toHaveAttribute('aria-busy', 'false')
@@ -31,7 +33,8 @@ test('an owner limits someone, who then sees and can do less', async ({ page, re
   await onFile.getByRole('checkbox', { name: 'View' }).uncheck()
   await expect(onFile).toContainText('Set here')
   await folders.getByRole('button', { name: 'secret' }).click()
-  await folders.getByRole('button', { name: 'Permissions' }).click()
+  await openFolderSettings(page)
+  await settings.getByRole('button', { name: 'Permissions' }).click()
   await inFolder.getByRole('checkbox', { name: 'View' }).uncheck()
   await expect(inFolder).toContainText('Set here')
   await expect(inFolder).toHaveAttribute('aria-busy', 'false')
@@ -47,7 +50,8 @@ test('an owner limits someone, who then sees and can do less', async ({ page, re
   await expect(hers.getByRole('button', { name: 'contract.txt' })).toBeHidden()
   await hers.getByRole('button', { name: 'open.txt' }).click()
   await expect(hers.getByRole('link', { name: 'Download' })).toBeVisible()
-  for (const name of ['Upload', 'Create folder', 'Delete file', 'Add attachment', 'Permissions']) {
+  await openFolderSettings(hers)
+  for (const name of ['Upload', 'New folder', 'Delete file', 'Add attachment', 'Permissions']) {
     await expect(hers.getByRole('button', { name, exact: true })).toBeHidden()
   }
   await hers.screenshot({ path: '../_temporary/playwright/permissions-view-only.png' })

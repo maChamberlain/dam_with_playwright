@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import AssetDetails from './AssetDetails.tsx'
 import { listAssets, searchAssets, thumbnailUrl, type Asset, type AssetPage, type FoundFolder } from './api.ts'
 import { parentOf } from './paths.ts'
@@ -17,15 +17,13 @@ type Props = ({ folder: string; search?: never } | { search: string; folder?: ne
   owner: boolean
   /** Opens a folder at its attachments. */
   onOpenFolder: (path: string) => void
-  /** Shown above the list. */
-  children?: ReactNode
 }
 
 const asItem = ({ name, path }: Asset): Item => ({ kind: 'file', name, path })
 
 /** The files of one folder (of every folder, for the top one), or those a search finds, with the details of the
  * one that is open in a panel beside them. A change of version loads them again. */
-function AssetList({ folder, search, version, selection, owner, onOpenFolder, children }: Props) {
+function AssetList({ folder, search, version, selection, owner, onOpenFolder }: Props) {
   // Files from several folders are listed, so each one says where it is.
   const everywhere = search !== undefined || folder === '/'
   const [offset, setOffset] = useState(0)
@@ -201,7 +199,6 @@ function AssetList({ folder, search, version, selection, owner, onOpenFolder, ch
     <>
       <section aria-label="File list" className="panel files">
         <h2>{title}</h2>
-        {children}
         {failed && page && <p role="alert">Cannot refresh the files</p>}
         {page?.folders && page.folders.length > 0 && (
           <FoundFolders folders={page.folders} onOpenFolder={onOpenFolder} />

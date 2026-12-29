@@ -1,4 +1,4 @@
-import { chooseFromAccount, expect, test } from './test.ts'
+import { openFolderSettings, chooseFromAccount, expect, test } from './test.ts'
 import { attachToFolder, newFolder, unique, uploaded } from './api/client.ts'
 
 const sideways = () => document.documentElement.scrollWidth - document.documentElement.clientWidth
@@ -43,9 +43,9 @@ test('an owner adds an agent, which edits a file with its key until the file is 
 
   await page.getByRole('button', { name: 'Back to files' }).click()
   await page.getByRole('button', { name: folder.slice(1), exact: true }).click()
-  const folders = page.getByRole('region', { name: 'Folder list' })
-  await folders.getByRole('button', { name: 'Permissions' }).click()
-  const group = folders.getByRole('group', { name: `${name} (agent)` })
+  const settings = await openFolderSettings(page)
+  await settings.getByRole('button', { name: 'Permissions' }).click()
+  const group = settings.getByRole('group', { name: `${name} (agent)` })
   await expect(group).toContainText('Nothing given yet')
   await group.getByRole('checkbox', { name: 'Edit' }).check()
   await expect(group).toContainText('Set here')

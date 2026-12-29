@@ -3,6 +3,7 @@ import { http, HttpResponse } from 'msw'
 import { setupServer } from 'msw/node'
 import { afterAll, afterEach, beforeAll, beforeEach, expect, test } from 'vitest'
 import FolderBrowser from './FolderBrowser.tsx'
+import { openNewFolder, openSettings } from './test-steps.ts'
 
 // What is protected by itself. As on the server, a folder also protects what is in it.
 let marked: string[]
@@ -59,6 +60,7 @@ afterAll(() => server.close())
 
 const details = () => within(screen.getByRole('complementary', { name: 'File details' }))
 const folders = () => within(screen.getByRole('region', { name: 'Folder list' }))
+const settings = () => within(screen.getByRole('region', { name: 'Folder settings' }))
 const row = (name: string) => screen.findByRole('row', { name: new RegExp(name) })
 
 async function openFile(name: string) {
@@ -120,21 +122,27 @@ test('says which folder protects a file, and does not offer to free it there', a
 
 test('protects the open folder, which then takes nothing new', async () => {
   await openFolder('Brand')
-  const box = await folders().findByRole('checkbox', { name: 'Protect folder and everything in it' })
+  openNewFolder()
+  await openSettings()
+  const box = await settings().findByRole('checkbox', { name: 'Protect folder and everything in it' })
+  const place = screen.getByRole('navigation', { name: 'Breadcrumb' }).parentElement
+  expect(within(place!).queryByText('Protected')).not.toBeInTheDocument()
   expect(screen.getByRole('button', { name: 'Upload' })).toBeInTheDocument()
 
   fireEvent.click(box)
 
   expect(await screen.findByText(/until you turn this off/)).toBeInTheDocument()
   expect(box).toBeChecked()
-  for (const name of ['Create folder', 'Rename or move folder', 'Delete folder', 'Upload', 'Add attachment']) {
+  // Also said beside the path, for when the settings are closed.
+  expect(within(place!).getByText('Protected')).toBeInTheDocument()
+  for (const name of ['New folder', 'Create folder', 'Rename or move folder', 'Delete folder', 'Upload', 'Add attachment']) {
     expect(screen.queryByRole('button', { name, hidden: true })).not.toBeInTheDocument()
   }
   await waitFor(async () => expect(await row('logo.txt')).toHaveTextContent('Protected'))
 
   fireEvent.click(box)
 
-  expect(await folders().findByRole('button', { name: 'Delete folder' })).toBeInTheDocument()
+  expect(await settings().findByRole('button', { name: 'Delete folder' })).toBeInTheDocument()
   expect(screen.getByRole('button', { name: 'Upload' })).toBeInTheDocument()
 })
 
@@ -145,7 +153,8 @@ test('marks the protected folders in the list, and has no switch for All assets'
   const brand = (await folders().findByRole('button', { name: 'Brand' })).closest('li')
   expect(brand).toHaveTextContent('Protected')
   expect(folders().getByRole('button', { name: 'Open' }).closest('li')).not.toHaveTextContent('Protected')
-  expect(folders().queryByRole('checkbox', { name: /Protect folder/ })).not.toBeInTheDocument()
+  await openSettings()
+  expect(settings().queryByRole('checkbox', { name: /Protect folder/ })).not.toBeInTheDocument()
 })
 
 test('says why protecting did not work, and stays as it was', async () => {

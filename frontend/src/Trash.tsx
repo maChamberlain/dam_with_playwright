@@ -4,7 +4,7 @@ import { can, deleteForever, emptyTrash, listTrash, restore, type TrashItem } fr
 import { parentOf } from './paths.ts'
 
 /** What was deleted, to put back or to delete for good. */
-function Trash({ onClose }: { onClose: () => void }) {
+function Trash({ onRestored, onClose }: { onRestored: () => void; onClose: () => void }) {
   const [items, setItems] = useState<TrashItem[]>()
   const [failed, setFailed] = useState(false)
   const [version, setVersion] = useState(0)
@@ -33,6 +33,7 @@ function Trash({ onClose }: { onClose: () => void }) {
     setNotice('')
     try {
       const { path, left } = await restore(item.id)
+      onRestored()
       if (left.length > 0) {
         setNotice(`${item.name} was restored, except for these, whose names are taken: ${left.join(', ')}`)
       } else if (path !== item.path) {
@@ -89,7 +90,7 @@ function Trash({ onClose }: { onClose: () => void }) {
                 {items.map((item) => (
                   <tr key={item.id}>
                     <td>{item.name}</td>
-                    <td>{item.kind === 'folder' ? 'Folder' : 'File'}</td>
+                    <td className="kind">{item.kind === 'folder' ? 'Folder' : 'File'}</td>
                     <td>{parentOf(item.path)}</td>
                     <td>{new Date(item.deleted).toLocaleString()}</td>
                     <td>{item.deletedBy ?? 'Unknown'}</td>

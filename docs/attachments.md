@@ -9,7 +9,7 @@ Attachments are not files in the app. They are not listed among the files, but y
 ## Add and change them
 
 - **On a file:** click the file, then **Add attachment** in its details.
-- **On a folder:** open the folder, then **Folder attachments**. At All assets, this attaches to everything.
+- **On a folder:** open the folder, press **Folder settings**, then **Folder attachments**. At All assets, this attaches to everything.
 
 Type the text, or load it from a text file. Click an attachment to read, change or delete it.
 

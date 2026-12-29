@@ -1,0 +1,84 @@
+import { expect, openFolderSettings, test, type Locator, type Page } from './test.ts'
+import { createFolder, newFolder, uploaded } from './api/client.ts'
+
+const overflow = (page: Page) =>
+  page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
+
+async function box(locator: Locator) {
+  const { x, y, width, height } = (await locator.boundingBox())!
+  return { left: x, top: y, right: x + width, bottom: y + height }
+}
+
+test('folders and trash at the side, search and upload at the top, and the path above the files', async ({ page, request }) => {
+  const folder = await newFolder(request, 'frame')
+  await createFolder(request, folder, 'inner')
+  await uploaded(request, folder, 'notes.txt')
+  await page.goto('/')
+  await page.getByRole('button', { name: folder.slice(1), exact: true }).click()
+  await expect(page.getByRole('button', { name: 'notes.txt' })).toBeVisible()
+  const search = page.getByRole('search')
+  const upload = page.getByRole('button', { name: 'Upload', exact: true })
+  const folders = page.getByRole('region', { name: 'Folder list' })
+  const trash = page.getByRole('button', { name: 'Trash', exact: true })
+  const path = page.getByRole('navigation', { name: 'Breadcrumb' })
+  const files = page.getByRole('region', { name: 'File list' })
+
+  const settings = await openFolderSettings(page)
+  for (const scheme of ['light', 'dark'] as const) {
+    await page.emulateMedia({ colorScheme: scheme })
+    await page.setViewportSize({ width: 1280, height: 800 })
+    await page.screenshot({ path: `../_temporary/playwright/frame-wide-${scheme}.png` })
+    await page.setViewportSize({ width: 360, height: 800 })
+    expect(await overflow(page)).toBe(0)
+    await page.screenshot({ path: `../_temporary/playwright/frame-narrow-${scheme}.png`, fullPage: true })
+  }
+
+  // One above the other when there is only room for one.
+  const narrow = await Promise.all([search, folders, trash, path, settings, files].map(box))
+  for (let next = 1; next < narrow.length; next++) {
+    expect(narrow[next].top, `part ${next}`).toBeGreaterThanOrEqual(narrow[next - 1].bottom)
+  }
+
+  await page.setViewportSize({ width: 1280, height: 800 })
+  const [find, send, side, bin, where, list] = await Promise.all([search, upload, folders, trash, path, files].map(box))
+  // Search and upload are on one line.
+  expect(send.top).toBeLessThan(find.bottom)
+  for (const right of [find, send, where, list]) expect(right.left).toBeGreaterThanOrEqual(side.right)
+  expect(bin.right).toBeLessThanOrEqual(find.left)
+  expect(side.top).toBeCloseTo(find.top, -1)
+  expect(where.top).toBeGreaterThanOrEqual(Math.max(find.bottom, send.bottom))
+  expect(list.top).toBeGreaterThanOrEqual(where.bottom)
+
+  // The side is in the same place in the trash.
+  await trash.click()
+  await expect(page.getByRole('heading', { name: 'Trash' })).toBeVisible()
+  expect((await box(folders)).left).toBe(side.left)
+  await page.screenshot({ path: '../_temporary/playwright/frame-trash.png' })
+  await folders.getByRole('button', { name: 'inner' }).click()
+  await expect(path.getByRole('button', { name: 'inner' })).toBeVisible()
+})
+
+test('create a folder and rename it with the keyboard alone', async ({ page, request }) => {
+  const folder = await newFolder(request, 'keys')
+  await page.goto('/')
+  await page.getByRole('button', { name: folder.slice(1), exact: true }).click()
+
+  await page.getByRole('button', { name: 'New folder', exact: true }).focus()
+  await page.keyboard.press('Enter')
+  await page.keyboard.type('Drafts')
+  await page.keyboard.press('Enter')
+  const drafts = page.getByRole('region', { name: 'Folder list' }).getByRole('button', { name: 'Drafts' })
+  await expect(drafts).toBeVisible()
+  await drafts.focus()
+  await page.keyboard.press('Enter')
+
+  const settings = page.getByRole('button', { name: 'Folder settings' })
+  await settings.focus()
+  await page.keyboard.press('Enter')
+  // What it opens comes straight after it.
+  await page.keyboard.press('Tab')
+  await expect(page.getByRole('checkbox', { name: 'Protect folder and everything in it' })).toBeFocused()
+  await page.getByLabel('Folder name', { exact: true }).fill('Final')
+  await page.keyboard.press('Enter')
+  await expect(page.getByRole('navigation', { name: 'Breadcrumb' })).toContainText('Final')
+})

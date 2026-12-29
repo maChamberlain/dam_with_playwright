@@ -1,13 +1,10 @@
-import { expect, test } from './test.ts'
+import { createHere, expect, test } from './test.ts'
 import { createFolder, newFolder } from './api/client.ts'
 
 test('create folders, move between them and see them after a reload', async ({ page }) => {
   // No delete API yet. Each run starts with an empty store, so a unique name is enough.
   const name = `e2e-${Date.now()}`
-  const create = async (folder: string) => {
-    await page.getByLabel('New folder name').fill(folder)
-    await page.getByRole('button', { name: 'Create folder' }).click()
-  }
+  const create = (folder: string) => createHere(page, folder)
   await page.goto('/')
 
   await create(name)

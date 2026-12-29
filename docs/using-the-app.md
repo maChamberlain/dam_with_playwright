@@ -2,7 +2,9 @@
 
 [Back to the README](../README.md)
 
-The page shows the open folder: its folders on the left, its files in the middle and, once you click a file, the file's details on the right. On a narrow window these go under each other.
+Search and upload are at the top. The folders in the open folder and the **Trash** are on the left, also during a search. The path of the open folder is above its files, and leads back to the folders it is in. Once you click a file, its details are on the right. On a narrow window these go under each other.
+
+**Folder settings**, beside the path, has what belongs to the open folder itself: protection, permissions, attachments, its name and place, and deleting it.
 
 **All assets** is the top folder. It lists the files of every folder, and says where each one is.
 
@@ -21,8 +23,8 @@ Hidden files that Windows and macOS put in folders, such as `Thumbs.db` and `.DS
 
 ## Organise
 
-- **New folder:** type a name in the folder panel and press **Create folder**.
-- **Rename or move:** change the name, the folder, or both. Type the folder as a path, such as `/Marketing/2026`. For a file, this is in its details. For a folder, open the folder first.
+- **New folder:** press **New folder** under the folders, type a name and press **Create folder**. The form stays open for the next one.
+- **Rename or move:** change the name, the folder, or both. Type the folder as a path, such as `/Marketing/2026`. For a file, this is in its details. For a folder, open it and press **Folder settings**.
 - **Delete several at once:** tick files and folders, then press **Delete selected**. Ticks are kept while you turn pages, but not when you open another folder.
 
 Names cannot contain `/ : [ ] | *`, or start or end with a space.
@@ -46,9 +48,9 @@ PNG, JPEG, GIF and BMP images get a thumbnail shortly after they are uploaded, u
 Protection stops everyone, you included, from changing something by accident.
 
 - **A file:** tick **Protect file** in its details.
-- **A folder:** open it and tick **Protect folder and everything in it**. This covers the folders inside too.
+- **A folder:** open it, press **Folder settings** and tick **Protect folder and everything in it**. This covers the folders inside too.
 
-What is protected is marked **Protected** in the lists. You can still open, search and download it, and read its attachments. You cannot:
+What is protected is marked **Protected** in the lists and beside the path. You can still open, search and download it, and read its attachments. You cannot:
 
 - replace its contents, or change its details or attachments
 - rename, move or delete it, so it cannot reach the trash or be deleted for good

@@ -1,22 +1,17 @@
-import { expect, test, type Page } from './test.ts'
+import { createHere, expect, test } from './test.ts'
 
 // No delete API yet. Each run starts with an empty store, so unique names are enough.
 const unique = (label: string) => `${label}-${Date.now()}-${Math.floor(Math.random() * 1e6)}`
-
-async function createInUi(page: Page, name: string) {
-  await page.getByLabel('New folder name').fill(name)
-  await page.getByRole('button', { name: 'Create folder' }).click()
-}
 
 test('the breadcrumb goes back to a parent folder and to the top', async ({ page }) => {
   const top = unique('crumb')
   const breadcrumb = page.getByRole('navigation', { name: 'Breadcrumb' })
   await page.goto('/')
-  await createInUi(page, top)
+  await createHere(page, top)
   await page.getByRole('button', { name: top }).click()
-  await createInUi(page, 'Middle')
+  await createHere(page, 'Middle')
   await page.getByRole('button', { name: 'Middle' }).click()
-  await createInUi(page, 'Leaf')
+  await createHere(page, 'Leaf')
   await expect(page.getByRole('button', { name: 'Leaf' })).toBeVisible()
 
   await breadcrumb.getByRole('button', { name: top }).click()
@@ -30,7 +25,7 @@ test('the breadcrumb goes back to a parent folder and to the top', async ({ page
 test('an invalid name shows why and keeps what was typed', async ({ page }) => {
   await page.goto('/')
 
-  await createInUi(page, 'bad/name')
+  await createHere(page, 'bad/name')
 
   await expect(page.getByRole('alert')).toContainText('A folder name cannot be blank')
   await expect(page.getByLabel('New folder name')).toHaveValue('bad/name')

@@ -12,6 +12,21 @@ export async function chooseFromAccount(page: Page, item: 'Accounts' | 'My passw
   await page.getByRole('menuitem', { name: item }).click()
 }
 
+/** Creates a folder in the open one, with the form at the side. */
+export async function createHere(page: Page, name: string) {
+  const button = page.getByRole('button', { name: 'New folder', exact: true })
+  // Another folder starts with the form closed.
+  if ((await button.getAttribute('aria-expanded')) === 'false') await button.click()
+  await page.getByLabel('New folder name').fill(name)
+  await page.getByRole('button', { name: 'Create folder' }).click()
+}
+
+/** Opens what belongs to the open folder: its protection, permissions, attachments, name and place. */
+export async function openFolderSettings(page: Page) {
+  await page.getByRole('button', { name: 'Folder settings', expanded: false }).click()
+  return page.getByRole('region', { name: 'Folder settings' })
+}
+
 type State = Awaited<ReturnType<APIRequestContext['storageState']>>
 
 const tokenIn = (state: State) => state.cookies.find(({ name }) => name === 'XSRF-TOKEN')?.value ?? ''

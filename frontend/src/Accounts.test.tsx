@@ -3,6 +3,7 @@ import { http, HttpResponse } from 'msw'
 import { setupServer } from 'msw/node'
 import { afterAll, afterEach, beforeAll, beforeEach, expect, test, vi } from 'vitest'
 import App from './App.tsx'
+import { openNewFolder } from './test-steps.ts'
 
 type Account = { id: string; name: string; role: 'owner' | 'user' | 'agent'; hasKey?: boolean }
 const olive: Account = { id: '1', name: 'Olive', role: 'owner' }
@@ -177,6 +178,7 @@ test('a session that ended asks to sign in again, and then goes on where you wer
   render(<App />)
   fireEvent.click(await screen.findByRole('button', { name: 'Marketing' }))
   await screen.findByText('No folders yet')
+  openNewFolder()
   fill('New folder name', 'half typed')
 
   account = null
@@ -195,6 +197,7 @@ test('someone else who signs in after that starts afresh', async () => {
   render(<App />)
   fireEvent.click(await screen.findByRole('button', { name: 'Marketing' }))
   await screen.findByText('No folders yet')
+  openNewFolder()
   fill('New folder name', 'half typed')
   account = null
   press('Create folder')
@@ -205,6 +208,7 @@ test('someone else who signs in after that starts afresh', async () => {
   press('Sign in')
 
   expect(await screen.findByRole('button', { name: 'Marketing' })).toBeInTheDocument()
+  openNewFolder()
   expect(screen.getByLabelText('New folder name')).toHaveValue('')
 })
 

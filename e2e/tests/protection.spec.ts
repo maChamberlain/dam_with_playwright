@@ -1,4 +1,4 @@
-import { expect, test } from './test.ts'
+import { expect, openFolderSettings, test } from './test.ts'
 import { attached, newFolder, uploaded, uploadImage } from './api/client.ts'
 
 const sideways = () => document.documentElement.scrollWidth - document.documentElement.clientWidth
@@ -25,9 +25,10 @@ test('protect a file, then its folder, and free them again', async ({ page, requ
   await page.screenshot({ path: '../_temporary/playwright/protection-file.png' })
 
   // Its folder is refused, with the reason. So is deleting it by selecting it.
+  const settings = await openFolderSettings(page)
   await page.getByRole('button', { name: 'Delete folder' }).click()
   const reason = `"${folder}/logo.png" is protected`
-  await expect(page.getByRole('region', { name: 'Folder list' }).getByRole('alert')).toContainText(reason)
+  await expect(settings.getByRole('alert')).toContainText(reason)
   await page.getByRole('checkbox', { name: 'Select logo.png' }).check()
   await page.getByRole('button', { name: 'Delete selected' }).click()
   await expect(page.getByRole('region', { name: 'Selection' }).getByRole('alert')).toContainText(reason)
@@ -37,7 +38,7 @@ test('protect a file, then its folder, and free them again', async ({ page, requ
 
   await expect(files.getByRole('row', { name: 'notes.txt' })).toContainText('Protected')
   await expect(details.getByText(`Protected by the folder ${folder}.`)).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Create folder' })).toBeHidden()
+  await expect(page.getByRole('button', { name: 'New folder' })).toBeHidden()
   await expect(page.getByRole('button', { name: 'Upload' })).toBeHidden()
   await page.screenshot({ path: '../_temporary/playwright/protection-folder.png' })
   await page.setViewportSize({ width: 360, height: 800 })

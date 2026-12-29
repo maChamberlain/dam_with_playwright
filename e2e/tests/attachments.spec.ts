@@ -1,4 +1,4 @@
-import { expect, test } from './test.ts'
+import { expect, openFolderSettings, test } from './test.ts'
 import { createFolder, newFolder, png, uploaded, uploadImage, word as newWord } from './api/client.ts'
 
 test('attach rules to a file, find the file by them, and replace its contents', async ({ page, request }) => {
@@ -55,6 +55,7 @@ test('attach rules to a folder, and see that they count for a file further insid
   await page.goto('/')
   await page.getByRole('button', { name: folder.slice(1), exact: true }).click()
 
+  await openFolderSettings(page)
   await page.getByRole('button', { name: 'Folder attachments (0)' }).click()
   await page.getByRole('button', { name: 'Add attachment' }).click()
   await page.getByLabel('Attachment name').fill('agent-rules.md')

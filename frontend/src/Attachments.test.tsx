@@ -3,6 +3,7 @@ import { http, HttpResponse } from 'msw'
 import { setupServer } from 'msw/node'
 import { afterAll, afterEach, beforeAll, beforeEach, expect, test, vi } from 'vitest'
 import FolderBrowser from './FolderBrowser.tsx'
+import { openSettings } from './test-steps.ts'
 
 const PATH = '/brochure.docx'
 let texts: Record<string, string>
@@ -262,6 +263,7 @@ test('adds an attachment to a folder, and changes and deletes it', async () => {
   render(<FolderBrowser />)
   fireEvent.click(await screen.findByRole('button', { name: 'Marketing' }))
 
+  await openSettings()
   // Closed at first, but it says how many there are.
   const section = await screen.findByRole('button', { name: 'Folder attachments (0)' })
   expect(section).toHaveAttribute('aria-expanded', 'false')
@@ -288,6 +290,7 @@ test('adds an attachment to a folder, and changes and deletes it', async () => {
 test('says when the attachments of a folder cannot be loaded', async () => {
   server.use(http.get('*/api/folders/attachments', () => HttpResponse.error()))
   render(<FolderBrowser />)
+  await openSettings()
 
   expect(await screen.findByRole('alert')).toHaveTextContent('Cannot load the folder attachments')
 })
@@ -323,6 +326,7 @@ test('shows a change to a folder in the details of a file that is open', async (
   await openDetails()
   expect(screen.queryByRole('list', { name: 'From folders' })).not.toBeInTheDocument()
 
+  await openSettings()
   fireEvent.click(await screen.findByRole('button', { name: 'Folder attachments (0)' }))
   fireEvent.click((await folderAttachments()).getByRole('button', { name: 'Add attachment' }))
   type('Attachment name', 'new.md')

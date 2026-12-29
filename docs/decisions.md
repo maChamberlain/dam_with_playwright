@@ -224,3 +224,10 @@ Design of the new UI, not built yet. Mockup: https://claude.ai/artifact/HV4dhi46
 - Buttons are quiet by default. The class main is for what to press first and danger for what deletes or takes away.
   Names in the lists look like text, but are still buttons.
 - colours.spec.ts measures the contrast of all text on the page, in light and dark. Switched off buttons do not count.
+- The folders, Trash and search stay in place during a search and in the trash, and lead out of them. Ticks, New folder and
+  Upload are only there while a folder is shown, as they belong to it.
+- Folder settings is a panel that opens under the path, not a dialog, so the files stay in view. It is closed for each
+  folder that is opened, except from "From folders" and "Folders found", which are about its attachments.
+- The form for a new folder stays open after creating one, as before, for making several.
+- Protected is also said beside the path, as the reason why Upload and New folder are gone was otherwise hidden.
+- Between 832 and 1200 px wide the folders are at the side until a file is opened, and then go above the files.

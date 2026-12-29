@@ -70,3 +70,4 @@
 - 2026-12-29: Chose React Aria Components and wrote plan 014. Nothing installed.
 - 2026-12-29: Plan 014 approved. Installed react-aria-components 1.23.0. Slice 32 done: the account menu. 131 UI and 247 Playwright tests, build and lint pass; screenshots checked. Committed.
 - 2026-12-29: Committed slice 32. Slice 33 done: the new colours, buttons and focus outline. 131 UI and 249 Playwright tests, build and lint pass; screenshots checked. Committed.
+- 2026-12-29: Slice 34 done: folders and trash at the side, search and upload at the top, folder settings behind one button. 137 UI and 251 Playwright tests, build and lint pass; screenshots checked. Committed.
