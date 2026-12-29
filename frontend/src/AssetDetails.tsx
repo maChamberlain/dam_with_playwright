@@ -157,7 +157,7 @@ function AssetDetails({ asset, version, owner, onOpenFolder, onSaved, onDeleted,
           <small id="tags-help">Separate tags with commas</small>
         </p>
         {editable && (
-          <button type="submit" disabled={saving}>
+          <button type="submit" className="main" disabled={saving}>
             Save
           </button>
         )}

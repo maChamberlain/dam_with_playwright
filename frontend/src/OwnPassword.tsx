@@ -59,7 +59,7 @@ function OwnPassword({ onClose }: { onClose: () => void }) {
               </label>
             </p>
           ))}
-          <button type="submit" disabled={saving}>
+          <button type="submit" className="main" disabled={saving}>
             Change password
           </button>
           <p aria-live="polite">{notice}</p>

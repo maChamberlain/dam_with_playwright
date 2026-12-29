@@ -34,7 +34,7 @@ function UploadForm({ results, progress, onUpload }: Props) {
         File{' '}
         <input type="file" multiple onChange={(event) => choose(Array.from(event.target.files ?? []))} />
       </label>{' '}
-      <button type="submit" disabled={chosen.length === 0 || progress !== undefined}>
+      <button type="submit" className="main" disabled={chosen.length === 0 || progress !== undefined}>
         {progress ? 'Uploading…' : 'Upload'}
       </button>
       <p>You can also drag files and folders onto the page.</p>

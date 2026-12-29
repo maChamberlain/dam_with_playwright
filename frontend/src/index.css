@@ -1,11 +1,22 @@
 :root {
   color-scheme: light dark;
-  --page: #f4f5f7;
+  /* Lavender and gray by day, night purple and yellow by night. See docs/decisions.md. */
+  --page: #faf9fc;
   --panel: #ffffff;
-  --text: #1c1e21;
-  --muted: #5c636e;
-  --line: #d5d9df;
-  --accent: #1a5fb4;
+  --text: #2b2350;
+  --muted: #5a556b;
+  --line: #dedbe7;
+  /* Quiet buttons, and under the mouse. */
+  --quiet: #eeecf4;
+  --hover: #dfdbea;
+  /* The open file. */
+  --chosen: #d6cfeb;
+  /* Around a box to type in. */
+  --field: #8a84a0;
+  /* What to press first, and what is active. */
+  --accent: #51418c;
+  --on-accent: #ffffff;
+  --accent-hover: #2b2350;
   --error: #b3261e;
   --page-width: 120rem;
   /* The side columns grow and shrink with the window. */
@@ -18,13 +29,19 @@
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --page: #15171a;
-    --panel: #1f2226;
-    --text: #e6e8eb;
-    --muted: #a3aab4;
-    --line: #3a3f46;
-    --accent: #8ab8f5;
-    --error: #ffb4ab;
+    --page: #1d1738;
+    --panel: #2b2350;
+    --text: #f3effb;
+    --muted: #c9c1e6;
+    --line: #43377a;
+    --quiet: #3a2f69;
+    --hover: #43377a;
+    --chosen: #51418c;
+    --field: #8a7bbf;
+    --accent: #ffd98a;
+    --on-accent: #2b2350;
+    --accent-hover: #fbeed0;
+    --error: #ffab9f;
   }
 }
 
@@ -42,6 +59,11 @@ body {
   line-height: 1.4;
   /* File and folder names can be long with nowhere to break. */
   overflow-wrap: anywhere;
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 
 header {
@@ -98,7 +120,7 @@ h1 {
 
 /* The mouse and the keyboard move the same mark. */
 .menu [role='menuitem'][data-focused] {
-  background: var(--page);
+  background: var(--quiet);
 }
 
 .menu [role='menuitem'][data-focus-visible] {
@@ -339,7 +361,7 @@ section[aria-label='Trash'] > * + * {
   padding: 1rem;
   background: var(--panel);
   border: 1px solid var(--line);
-  border-radius: 0.5rem;
+  border-radius: 0.75rem;
 }
 
 .panel > :first-child {
@@ -425,34 +447,81 @@ button {
 input,
 textarea,
 select {
-  padding: 0.3rem 0.5rem;
+  min-height: 2.25rem;
+  padding: 0.35rem 0.6rem;
   background: var(--panel);
   color: var(--text);
-  border: 1px solid var(--line);
-  border-radius: 0.3rem;
+  border: 1px solid var(--field);
+  border-radius: 0.5rem;
 }
 
 :is(input, textarea):read-only:not([type='checkbox'], [type='file']) {
   background: var(--page);
 }
 
-button {
-  padding: 0.3rem 0.7rem;
-  background: var(--page);
+button,
+::file-selector-button {
+  min-height: 2.25rem;
+  padding: 0.35rem 0.85rem;
+  background: var(--quiet);
   color: var(--text);
-  border: 1px solid var(--line);
-  border-radius: 0.3rem;
+  /* Not seen, except where someone's own colours replace these. */
+  border: 1px solid transparent;
+  border-radius: 0.5rem;
+  font: inherit;
+  font-weight: 500;
   overflow-wrap: anywhere;
   cursor: pointer;
 }
 
-button:hover:not(:disabled) {
-  border-color: var(--accent);
+::file-selector-button {
+  min-height: 0;
+  margin-inline-end: 0.6rem;
+  padding: 0.15rem 0.6rem;
 }
 
-button:disabled {
+button:hover:not(:disabled) {
+  background: var(--hover);
+}
+
+/* What to press first. */
+button.main {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+button.main:hover:not(:disabled) {
+  background: var(--accent-hover);
+}
+
+/* Deletes something, or takes it away from someone. */
+button.danger {
+  color: var(--error);
+}
+
+button:disabled,
+button.main:disabled {
+  background: var(--quiet);
   color: var(--muted);
+  opacity: 0.6;
   cursor: default;
+}
+
+/* The names in the lists are plain text until the mouse is on them. */
+.folders li button,
+tr.file button {
+  padding-inline: 0.5rem;
+  background: transparent;
+  text-align: start;
+}
+
+.folders li button {
+  flex: 1;
+}
+
+/* In line with the heading of the column. */
+tr.file button {
+  margin-inline-start: -0.5rem;
 }
 
 a {
@@ -498,19 +567,20 @@ tr.file {
   cursor: pointer;
 }
 
-/* The file whose details are open. */
-tr.file:has([aria-current]) {
-  background: var(--page);
+tr.file:hover {
+  background: var(--quiet);
 }
 
-tr.file [aria-current] {
-  border-color: var(--accent);
+/* The file whose details are open. */
+tr.file:has([aria-current]) {
+  background: var(--chosen);
 }
 
 td img {
   display: block;
   width: 4rem;
   height: auto;
+  border-radius: 0.3rem;
 }
 
 [role='alert'] {

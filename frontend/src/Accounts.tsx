@@ -130,6 +130,7 @@ function Accounts({ self, onSelfChanged, onClose }: Props) {
                           <>
                             <button
                               type="button"
+                              className="danger"
                               aria-label={`Cancel the key of ${account.name}`}
                               onClick={() => cancel(account)}
                             >
@@ -173,7 +174,12 @@ function Accounts({ self, onSelfChanged, onClose }: Props) {
                         )}
                       </>
                     )}
-                    <button type="button" aria-label={`Remove ${account.name}`} onClick={() => remove(account)}>
+                    <button
+                      type="button"
+                      className="danger"
+                      aria-label={`Remove ${account.name}`}
+                      onClick={() => remove(account)}
+                    >
                       Remove
                     </button>
                   </td>
@@ -270,7 +276,7 @@ function PasswordForm({ account, onSaved, onCancel }: PasswordProps) {
           onChange={(event) => setPassword(event.target.value)}
         />
       </label>{' '}
-      <button type="submit">Save password</button>{' '}
+      <button type="submit" className="main">Save password</button>{' '}
       <button type="button" onClick={onCancel}>
         Cancel
       </button>
@@ -340,7 +346,7 @@ function AddForm({ onAdded }: { onAdded: (added: Account & { key?: string }) => 
           <small id="new-account-help">At least 8 characters. They can change it after signing in.</small>
         </p>
       )}
-      <button type="submit" disabled={saving}>
+      <button type="submit" className="main" disabled={saving}>
         Add account
       </button>
       {error && <p role="alert">{error}</p>}

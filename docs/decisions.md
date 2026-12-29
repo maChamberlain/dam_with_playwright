@@ -219,4 +219,8 @@ Design of the new UI, not built yet. Mockup: https://claude.ai/artifact/HV4dhi46
   up), Base UI (no folder tree), Mantine (its own look), shadcn/ui (expects Tailwind). See plans/014-new-look.md.
 - The account menu was the trial of React Aria: 30 lines, and tests find it by role and name. It took the script of
   the built page from 80.5 to 129.2 kB compressed. The page and the tests are on the same computer, so that is fine.
+- The user agreed to go on with it.
 - Only the file with the menu knows React Aria. Its classes and data attributes are styled in index.css.
+- Buttons are quiet by default. The class main is for what to press first and danger for what deletes or takes away.
+  Names in the lists look like text, but are still buttons.
+- colours.spec.ts measures the contrast of all text on the page, in light and dark. Switched off buttons do not count.

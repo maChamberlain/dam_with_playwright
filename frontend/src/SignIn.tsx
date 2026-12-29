@@ -68,7 +68,7 @@ function SignIn({ first, ended, onSignedIn }: Props) {
             </label>
           </p>
         )}
-        <button type="submit" disabled={sending}>
+        <button type="submit" className="main" disabled={sending}>
           {first ? 'Create owner' : 'Sign in'}
         </button>
         {error && <p role="alert">{error}</p>}

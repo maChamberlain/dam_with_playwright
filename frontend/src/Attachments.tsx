@@ -184,7 +184,7 @@ function Editor({ owner, draft, readOnly, onSaved, onDeleted, onCancel }: Editor
                 Load from a text file <input type="file" onChange={load} />
               </label>
             </p>
-            <button type="submit" disabled={saving}>
+            <button type="submit" className="main" disabled={saving}>
               Save attachment
             </button>{' '}
           </>

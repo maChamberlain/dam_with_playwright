@@ -28,7 +28,7 @@ function DeleteButton({ label, name, question, onDelete }: Props) {
 
   return (
     <>
-      <button type="button" aria-label={name} disabled={deleting} onClick={click}>
+      <button type="button" className="danger" aria-label={name} disabled={deleting} onClick={click}>
         {label}
       </button>
       {error && <p role="alert">{error}</p>}
