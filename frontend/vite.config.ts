@@ -12,7 +12,9 @@ export default defineConfig({
   server: {
     port,
     strictPort: true,
-    proxy: { '/api': `http://localhost:${backendPort}` },
+    // Not localhost, which is tried as IPv6 too. The backend only answers on IPv4, and when that is slow on a
+    // busy computer, trying both can fail.
+    proxy: { '/api': `http://127.0.0.1:${backendPort}` },
   },
   test: {
     environment: 'jsdom',

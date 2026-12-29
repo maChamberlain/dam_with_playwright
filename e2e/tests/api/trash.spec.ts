@@ -1,4 +1,4 @@
-import { expect, test, type APIRequestContext } from '@playwright/test'
+import { expect, owner, test, type APIRequestContext } from '../test.ts'
 import {
   attached,
   attachToFolder,
@@ -23,7 +23,7 @@ import {
 // Emptying the trash affects every test that uses it, so they are all in this file, including the
 // journey through the page. Tests in one file run one after another.
 
-type TrashItem = { id: string; kind: 'file' | 'folder'; name: string; path: string; deleted: string }
+type TrashItem = { id: string; kind: 'file' | 'folder'; name: string; path: string; deleted: string; deletedBy: string | null }
 
 async function trash(request: APIRequestContext): Promise<TrashItem[]> {
   const response = await request.get('/api/trash')
@@ -48,6 +48,13 @@ async function results(request: APIRequestContext, q: string) {
   const { items, folders } = await response.json()
   return [...folders, ...items].map(({ name, foundIn }: { name: string; foundIn: string[] }) => [name, foundIn])
 }
+
+test('says who deleted something', async ({ request }) => {
+  const folder = await newFolder(request)
+  await uploaded(request, folder, 'a.txt')
+  expect((await trashed(request, 'assets', `${folder}/a.txt`)).deletedBy).toBe(owner.name)
+  expect((await trashed(request, 'folders', folder)).deletedBy).toBe(owner.name)
+})
 
 test('keeps attachments through a rename, a move, the trash and a restore', async ({ request }) => {
   const folder = await newFolder(request)

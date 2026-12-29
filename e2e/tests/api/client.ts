@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import { crc32, deflateSync } from 'node:zlib'
-import { expect, type APIRequestContext, type APIResponse } from '@playwright/test'
+import { expect, type APIRequestContext, type APIResponse } from '../test.ts'
 
 export type Asset = {
   name: string
@@ -18,6 +18,10 @@ export type Asset = {
   foundIn: string[]
   /** What has to be freed before this can change: its own path, or that of a folder it is in. */
   protectedBy: string | null
+  /** Who did it, or null if it was before there were accounts. */
+  uploadedBy: string | null
+  changedBy: string | null
+  changed: string | null
 }
 export type AssetPage = { items: Asset[]; total: number; offset: number; limit: number }
 
@@ -137,6 +141,16 @@ export function protect(request: APIRequestContext, kind: 'file' | 'folder', pat
 /** Protects and expects it to work. */
 export async function protectedNow(request: APIRequestContext, kind: 'file' | 'folder', path: string) {
   expect((await protect(request, kind, path)).status()).toBe(200)
+}
+
+export type Account = { id: string; name: string; role: 'owner' | 'user' }
+export const password = 'a long enough one'
+
+/** Adds an account, as an owner, with a name of its own and the password above. */
+export async function newAccount(request: APIRequestContext, label = 'user', role: Account['role'] = 'user') {
+  const response = await request.post('/api/accounts', { data: { name: unique(label), password, role } })
+  expect(response.status()).toBe(201)
+  return (await response.json()) as Account
 }
 
 /** A word that no other test has. Hyphens would make it several. */

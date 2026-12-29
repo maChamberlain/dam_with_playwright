@@ -30,10 +30,10 @@ What is attached to a folder also counts for every file in it, and in the folder
 
 ## Use them with an agent
 
-One request gives an agent everything that counts for a file, with the text:
+One request gives an agent everything that counts for a file, with the text. The agent has to [sign in](api.md#sign-in) first, which also makes the command `dam`:
 
 ```sh
-curl "http://localhost:8080/api/assets/attachments/applying?path=/Marketing/brochure.docx&text=true"
+dam "http://localhost:8080/api/assets/attachments/applying?path=/Marketing/brochure.docx&text=true"
 ```
 
 ```json
@@ -51,4 +51,4 @@ The order is from All assets down to the file, so the closest is last. Attachmen
 
 To save its work, an agent [replaces the contents](api.md#files) of the file, which keeps its details and attachments. Uploading it again would make a second file.
 
-Anyone who can reach the app can change these rules, as there is no sign-in.
+Everyone with an account can change these rules, also an agent, unless the file or folder is [protected](using-the-app.md#protect-files-and-folders).

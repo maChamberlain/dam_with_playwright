@@ -36,6 +36,14 @@ class DamException extends RuntimeException {
 		return conflict(message);
 	}
 
+	static DamException notSignedIn(String message) {
+		return new DamException(HttpStatus.UNAUTHORIZED, message);
+	}
+
+	static DamException tooManyAttempts(String message) {
+		return new DamException(HttpStatus.TOO_MANY_REQUESTS, message);
+	}
+
 	static DamException locked(String message) {
 		return new DamException(HttpStatus.LOCKED, message);
 	}

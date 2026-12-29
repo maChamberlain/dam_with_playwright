@@ -37,6 +37,8 @@ Set these as environment variables before you start the backend.
 | --- | --- | --- |
 | `DAM_REPOSITORY_DIR` | `data` | The content folder. A relative path starts from `backend/` |
 | `DAM_CLEANUP_ENABLED` | `true` | Set to `false` to turn off the disk clean-up |
+| `DAM_RESET_OWNER` | | Gives an owner a new password at startup: see [Accounts](accounts.md#an-owner-forgot-the-password) |
+| `SERVER_ADDRESS` | `127.0.0.1` | Which connections the backend accepts. The default is this computer only. There is no HTTPS, so think before changing it |
 | `SERVER_PORT` | `8080` | The port of the backend |
 
 And these before you start the page:

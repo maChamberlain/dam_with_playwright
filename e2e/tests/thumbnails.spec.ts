@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test } from './test.ts'
 
 test('upload an image and see its thumbnail appear', async ({ page, request }) => {
   const folder = `thumbnails-${Date.now()}`

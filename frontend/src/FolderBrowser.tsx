@@ -25,11 +25,19 @@ type Listing = { path: string; folders?: Folder[]; failed?: boolean }
 
 const asItem = ({ name, path }: Folder): Item => ({ kind: 'folder', name, path })
 
-function FolderBrowser() {
+type Props = {
+  /** Files can be dropped on it. Not while something else is shown. */
+  active?: boolean
+  /** A change loads everything again. */
+  visit?: number
+}
+
+function FolderBrowser({ active = true, visit = 0 }: Props) {
   const [path, setPath] = useState('/')
   const [listing, setListing] = useState<Listing>({ path: '/' })
   const [protection, setProtection] = useState<{ path: string; protectedBy: string | null }>()
-  const [version, setVersion] = useState(0)
+  const [changes, setChanges] = useState(0)
+  const version = changes + visit
   // While this is set, the search results replace the open folder.
   const [search, setSearch] = useState<string>()
   const [inTrash, setInTrash] = useState(false)
@@ -51,7 +59,7 @@ function FolderBrowser() {
     return () => controller.abort()
   }, [path, version])
 
-  const reload = useCallback(() => setVersion((current) => current + 1), [])
+  const reload = useCallback(() => setChanges((current) => current + 1), [])
 
   function openAttachments(folder: string) {
     setSearch(undefined)
@@ -68,7 +76,7 @@ function FolderBrowser() {
   const place = inTrash ? 'trash' : search === undefined ? `folder:${path}` : `search:${search}`
   const selection = useSelection(place, reload)
   // Search results and the trash are not folders, so files dropped on them have nowhere to go.
-  useFileDrop(search === undefined && !inTrash && !locked ? (reading) => uploads.uploadDrop(path, reading) : undefined)
+  useFileDrop(active && search === undefined && !inTrash && !locked ? (reading) => uploads.uploadDrop(path, reading) : undefined)
 
   if (inTrash) {
     return (

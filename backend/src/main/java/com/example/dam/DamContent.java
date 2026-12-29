@@ -57,6 +57,7 @@ class DamContent {
 			// Apart from the others, as a store may have been made before there were attachments.
 			registerNodeTypes(session, "dam:attachable", "attachments.cnd");
 			registerNodeTypes(session, PROTECTED, "protection.cnd");
+			registerNodeTypes(session, Who.MIXIN, "tracked.cnd");
 			FullTextIndex.define(session);
 			JcrUtils.getOrCreateByPath(ROOT, "nt:folder", session);
 			session.save();

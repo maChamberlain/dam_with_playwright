@@ -45,6 +45,7 @@ class FolderController {
 	void delete(@RequestParam String path, @RequestParam(defaultValue = "false") boolean recursive)
 			throws RepositoryException {
 		folders.delete(path, recursive);
+		Who.log("moved to the trash", path);
 	}
 
 	@GetMapping("/protection")
@@ -55,18 +56,24 @@ class FolderController {
 	/** Protects a folder and everything in it from every change, or frees it. */
 	@PutMapping("/protection")
 	Folder protect(@RequestParam String path, @RequestBody Protection wanted) throws RepositoryException {
-		return protection.protectFolder(path, wanted.wanted());
+		Folder folder = protection.protectFolder(path, wanted.wanted());
+		Who.log(wanted.wanted() ? "protected" : "freed", path);
+		return folder;
 	}
 
 	/** Renames a folder, moves it, or both. */
 	@PostMapping("/move")
 	Folder move(@RequestParam String path, @RequestBody Destination destination) throws RepositoryException {
-		return folders.move(path, destination);
+		Folder moved = folders.move(path, destination);
+		Who.log("moved", path + " to " + moved.path());
+		return moved;
 	}
 
 	@PostMapping
 	@ResponseStatus(HttpStatus.CREATED)
 	Folder create(@RequestBody NewFolder request) throws RepositoryException {
-		return folders.create(request.parent(), request.name());
+		Folder created = folders.create(request.parent(), request.name());
+		Who.log("created the folder", created.path());
+		return created;
 	}
 }

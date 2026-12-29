@@ -46,6 +46,7 @@ class FolderAttachmentController {
 			throws RepositoryException, IOException {
 		attachments.save(AttachmentService.folder(path), name, AttachmentController.limited(body),
 				"*".equals(ifNoneMatch));
+		Who.log("saved the attachment", name + " on " + path);
 		return attachments.list(AttachmentService.folder(path));
 	}
 
@@ -53,5 +54,6 @@ class FolderAttachmentController {
 	@ResponseStatus(HttpStatus.NO_CONTENT)
 	void delete(@RequestParam String path, @RequestParam String name) throws RepositoryException {
 		attachments.delete(AttachmentService.folder(path), name);
+		Who.log("deleted the attachment", name + " on " + path);
 	}
 }

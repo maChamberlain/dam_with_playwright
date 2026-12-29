@@ -175,3 +175,15 @@ The newest are at the end. A later one replaces an earlier one that says somethi
 - A restore that would put anything into a protected folder is refused as a whole.
 - Unit tests (JUnit) are for logic with many cases and no storage: the permission rules and the wait after wrong
   passwords. That every request applies the rules is tested through the API, in TypeScript.
+- Accounts are nodes in /var/dam/accounts. The account of a session is read again for every request, so
+  removing it, or a new role or password, counts at once. A stamp that changes with the password ends old sessions.
+- Everything under /api/ needs an account unless SecurityConfig names it, so a new request is closed by default.
+- The page sends back Spring Security's token from the XSRF-TOKEN cookie. It is sent by call() in api.ts, which
+  every request of the page has to use.
+- Wrong passwords are counted for each name, in memory. The attempt is counted before the password is checked.
+- Names, not accounts, are kept on files and in the trash, so that they stay when an account goes. An account cannot
+  be renamed.
+- When a session ends by itself the files stay on the page, hidden, so nothing typed is lost for the same person.
+- An owner who forgot the password gets a random one at startup (DAM_RESET_OWNER), shown in the server log.
+- The backend listens on 127.0.0.1 only. The page and the tests connect to that address and not to localhost: Node
+  tries localhost as IPv6 and IPv4, and on a busy computer that sometimes failed with a 502.

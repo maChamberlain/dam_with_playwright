@@ -92,6 +92,7 @@ class AssetService {
 			file.setProperty("dam:title", cleaned.title());
 			file.setProperty("dam:description", cleaned.description());
 			file.setProperty("dam:tags", cleaned.tags().toArray(String[]::new), PropertyType.STRING);
+			Who.changed(file);
 			return toAsset(file);
 		}));
 	}
@@ -99,7 +100,9 @@ class AssetService {
 	Asset move(String path, Destination destination) throws RepositoryException {
 		return content.inSession(session -> content.change(session, current -> {
 			Node file = DamContent.file(current, path);
-			return toAsset(DamContent.move(file, destination));
+			Node moved = DamContent.move(file, destination);
+			Who.changed(moved);
+			return toAsset(moved);
 		}));
 	}
 
@@ -215,7 +218,7 @@ class AssetService {
 		return new Asset(file.getName(), DamContent.relativePath(file), resource.getProperty("jcr:mimeType").getString(),
 				resource.getProperty("jcr:data").getLength(), thumbnails.status(resource), textOf(file, "dam:title"),
 				textOf(file, "dam:description"), tagsOf(file), modified(file), AttachmentService.of(file), List.of(),
-				DamContent.protectedBy(file));
+				DamContent.protectedBy(file), Who.uploadedBy(file), Who.changedBy(file), Who.changedAt(file));
 	}
 
 	private static Instant modified(Node file) throws RepositoryException {
@@ -261,6 +264,7 @@ class AssetService {
 				changed.setProperty("jcr:mimeType", type);
 				changed.setProperty("jcr:lastModified", Calendar.getInstance());
 				thumbnails.registerAgain(changed, type);
+				Who.changed(target);
 				return changed;
 			});
 			// Read before starting the work, so the response does not depend on how fast it is.
@@ -286,6 +290,7 @@ class AssetService {
 				resource.setProperty("jcr:data", binary);
 				resource.setProperty("jcr:mimeType", mimeType);
 				thumbnails.register(resource, mimeType);
+				Who.uploaded(added);
 				return added;
 			});
 			Node resource = node.getNode("jcr:content");

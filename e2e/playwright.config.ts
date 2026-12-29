@@ -7,12 +7,18 @@ const offset = Number(process.env.E2E_PORT_OFFSET ?? 0)
 const backendPort = 8080 + offset
 const frontendPort = 5173 + offset
 
+// The session of the owner that every test is signed in as.
+const state = `../_temporary/playwright/owner-${backendPort}.json`
+
 export default defineConfig({
   testDir: './tests',
   outputDir: '../_temporary/playwright/results',
   reporter: 'line',
-  use: { baseURL: `http://localhost:${frontendPort}`, trace: 'retain-on-failure' },
-  projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
+  use: { baseURL: `http://127.0.0.1:${frontendPort}`, trace: 'retain-on-failure' },
+  projects: [
+    { name: 'setup', testMatch: 'owner.setup.ts', metadata: { state }, use: { ...devices['Desktop Chrome'] } },
+    { name: 'chromium', use: { ...devices['Desktop Chrome'], storageState: state }, dependencies: ['setup'] },
+  ],
   webServer: [
     {
       command: `${mvnw} -B -q spring-boot:run`,
@@ -22,14 +28,15 @@ export default defineConfig({
         DAM_REPOSITORY_DIR: `../_temporary/e2e-repository/${Date.now()}`,
         SERVER_PORT: String(backendPort),
       },
-      url: `http://localhost:${backendPort}/api/status`,
+      url: `http://127.0.0.1:${backendPort}/api/status`,
       timeout: 180_000,
     },
     {
-      command: 'npm run dev',
+      // One address, as trying both that localhost has can fail on a busy computer.
+      command: 'npm run dev -- --host 127.0.0.1',
       cwd: '../frontend',
       env: { FRONTEND_PORT: String(frontendPort), BACKEND_PORT: String(backendPort) },
-      url: `http://localhost:${frontendPort}`,
+      url: `http://127.0.0.1:${frontendPort}`,
     },
   ],
 })

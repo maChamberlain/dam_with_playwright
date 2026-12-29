@@ -22,7 +22,9 @@ class ProtectionService {
 
 	void protectFile(String path, boolean on) throws RepositoryException {
 		content.inSession(session -> content.change(session, current -> {
-			set(DamContent.file(current, path), on);
+			Node file = DamContent.file(current, path);
+			set(file, on);
+			Who.changed(file);
 			return null;
 		}));
 	}

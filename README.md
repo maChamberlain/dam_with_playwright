@@ -6,13 +6,14 @@ You can upload files and whole folders, describe and search them, and restore wh
 
 It has two parts: a Java backend that stores the content, and a React page. The content store is built in, so there is no database to install.
 
-> **There is no sign-in.** Anyone who can reach the app can read, change and delete everything in it. Run it only on a machine or network you trust.
+> **It is made for one computer.** Everyone signs in, but there is no HTTPS, so do not open it to a network you do not trust.
 
 ## Documentation
 
 | Page | What it covers |
 | --- | --- |
 | [Using the app](docs/using-the-app.md) | Files, folders, details, protection, search and the trash |
+| [Accounts](docs/accounts.md) | Signing in, owners and general users, and a forgotten password |
 | [Attachments](docs/attachments.md) | Text that belongs to a file or folder, and how an agent uses it |
 | [API](docs/api.md) | Every request, with examples |
 | [Storage and settings](docs/storage-and-settings.md) | Where content is kept, backups, disk clean-up and settings |
@@ -64,6 +65,8 @@ npm run dev
 ```
 
 **3. Open http://localhost:5173**
+
+The first time, it asks you to create the first owner: see [Accounts](docs/accounts.md). After that, everyone signs in.
 
 The top of the page says "Connected to Apache Jackrabbit Oak". If it says "Cannot reach the server", start the backend and reload the page.
 

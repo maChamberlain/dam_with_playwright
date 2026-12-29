@@ -1,4 +1,4 @@
-import { expect, test, type Locator, type Page } from '@playwright/test'
+import { expect, test, type Locator, type Page } from './test.ts'
 import { newFolder, png, unique, uploaded } from './api/client.ts'
 
 async function box(locator: Locator) {

@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test } from './test.ts'
 import { createFolder, newFolder, png, uploaded, uploadImage, word as newWord } from './api/client.ts'
 
 test('attach rules to a file, find the file by them, and replace its contents', async ({ page, request }) => {

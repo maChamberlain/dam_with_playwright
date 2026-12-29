@@ -56,6 +56,7 @@ class TrashService {
 		entry.setProperty("path", path);
 		entry.setProperty("name", name);
 		entry.setProperty("deleted", Instant.now().toString());
+		entry.setProperty("deletedBy", Who.name());
 		session.move(node.getPath(), entry.getPath() + "/" + node.getName());
 	}
 
@@ -92,7 +93,8 @@ class TrashService {
 				Node node = nodeIn(entry);
 				items.add(new TrashItem(entry.getName(), node.isNodeType("nt:folder") ? "folder" : "file",
 						nameOf(entry), entry.getProperty("path").getString(),
-						Instant.parse(entry.getProperty("deleted").getString())));
+						Instant.parse(entry.getProperty("deleted").getString()),
+						entry.hasProperty("deletedBy") ? entry.getProperty("deletedBy").getString() : null));
 			}
 			items.sort(Comparator.comparing(TrashItem::deleted).reversed());
 			return items;
@@ -157,11 +159,13 @@ class TrashService {
 		}
 	}
 
-	/** Deletes an item for good. */
-	void delete(String id) throws RepositoryException {
-		content.inSession(session -> content.change(session, current -> {
-			remove(entry(current, id));
-			return null;
+	/** Deletes an item for good. Returns where it was. */
+	String delete(String id) throws RepositoryException {
+		return content.inSession(session -> content.change(session, current -> {
+			Node entry = entry(current, id);
+			String path = entry.getProperty("path").getString();
+			remove(entry);
+			return path;
 		}));
 	}
 

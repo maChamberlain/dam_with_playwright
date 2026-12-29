@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test } from '../test.ts'
 import { listed, newFolder, saveMetadata, uploaded } from './client.ts'
 
 let folder: string

@@ -36,6 +36,7 @@ Click a file to see its details. There you can:
 - add a **title** (up to 200 characters), a **description** (up to 2,000) and up to 20 **tags** of 50 characters, separated by commas
 - **download** it, or open an image at full size
 - add **attachments**, and see which come from its folders: see [Attachments](attachments.md)
+- see who uploaded it, and who changed it last
 - **replace its contents** with another file. Its name, details and attachments stay. The old contents cannot be brought back
 
 PNG, JPEG, GIF and BMP images get a thumbnail shortly after they are uploaded, unless they are larger than 40 megapixels.
@@ -57,7 +58,7 @@ A folder that has something protected in it cannot be renamed, moved or deleted 
 
 To change something, untick the box first. If a folder protects it, open that folder and untick it there. All assets cannot be protected.
 
-**Anyone who can reach the app can turn protection off**, as there is no sign-in yet. An attachment on an unprotected folder still counts for a protected file in it, and can still change.
+**Everyone with an account can turn protection off.** An attachment on an unprotected folder still counts for a protected file in it, and can still change.
 
 ## Search
 

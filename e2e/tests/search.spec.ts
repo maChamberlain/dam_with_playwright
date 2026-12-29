@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test } from './test.ts'
 
 test('search every folder by name and tag, then open a result', async ({ page, request }) => {
   const unique = `${Date.now()}`

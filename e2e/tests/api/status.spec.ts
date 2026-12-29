@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test } from '../test.ts'
 
 test('reports the embedded repository', async ({ request }) => {
   const response = await request.get('/api/status')

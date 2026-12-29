@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test } from './test.ts'
 
 test('upload several files by picking them or dropping them on the page', async ({ page, request }) => {
   const folder = `multi-${Date.now()}`

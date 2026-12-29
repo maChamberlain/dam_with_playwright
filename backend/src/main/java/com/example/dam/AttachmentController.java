@@ -67,6 +67,7 @@ class AttachmentController {
 			@RequestHeader(name = HttpHeaders.IF_NONE_MATCH, required = false) String ifNoneMatch, InputStream body)
 			throws RepositoryException, IOException {
 		attachments.save(AttachmentService.file(path), name, limited(body), "*".equals(ifNoneMatch));
+		Who.log("saved the attachment", name + " on " + path);
 		return assets.get(path);
 	}
 
@@ -79,5 +80,6 @@ class AttachmentController {
 	@ResponseStatus(HttpStatus.NO_CONTENT)
 	void delete(@RequestParam String path, @RequestParam String name) throws RepositoryException {
 		attachments.delete(AttachmentService.file(path), name);
+		Who.log("deleted the attachment", name + " on " + path);
 	}
 }

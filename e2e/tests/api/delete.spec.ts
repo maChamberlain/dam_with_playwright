@@ -1,4 +1,4 @@
-import { expect, test, type APIRequestContext } from '@playwright/test'
+import { expect, test, type APIRequestContext } from '../test.ts'
 import { createFolder, expectRefusal, list, listed, newFolder, uploadImage } from './client.ts'
 
 const deleteFile = (request: APIRequestContext, path: string) =>

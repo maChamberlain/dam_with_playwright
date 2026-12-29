@@ -88,6 +88,20 @@ function AssetDetails({ asset, version, onOpenFolder, onSaved, onDeleted, onMove
         <dd>{asset.mimeType}</dd>
         <dt>Size</dt>
         <dd>{readableSize(asset.size)}</dd>
+        {asset.uploadedBy && (
+          <>
+            <dt>Uploaded by</dt>
+            <dd>{asset.uploadedBy}</dd>
+          </>
+        )}
+        {asset.changedBy && asset.changed && (
+          <>
+            <dt>Last change</dt>
+            <dd>
+              {asset.changedBy}, {new Date(asset.changed).toLocaleString()}
+            </dd>
+          </>
+        )}
       </dl>
       <p>
         <a href={contentUrl(asset.path)} download>

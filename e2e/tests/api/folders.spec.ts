@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test } from '../test.ts'
 import { createFolder, expectRefusal, newFolder, unique } from './client.ts'
 
 test('creates a folder and lists it', async ({ request }) => {

@@ -1,4 +1,4 @@
-import { expect, test, type APIRequestContext } from '@playwright/test'
+import { expect, test, type APIRequestContext } from '../test.ts'
 import { expectThumbnailStatus, newFolder, png, text, uploaded } from './client.ts'
 
 const thumbnail = (request: APIRequestContext, path: string) =>

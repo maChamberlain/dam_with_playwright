@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test } from './test.ts'
 
 test('describe a file and find the details still there after reloading', async ({ page, request }) => {
   const folder = `metadata-${Date.now()}`

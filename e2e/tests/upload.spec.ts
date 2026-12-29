@@ -1,5 +1,5 @@
 import { truncate, writeFile } from 'node:fs/promises'
-import { expect, test } from '@playwright/test'
+import { expect, test } from './test.ts'
 
 test('upload a file into a folder, and be told why when it cannot be uploaded', async ({ page, request }, testInfo) => {
   const folder = `upload-${Date.now()}`

@@ -1,3 +1,72 @@
+/** Sent to the window when the server says that nobody is signed in. */
+export const SESSION_ENDED = 'dam:session-ended'
+
+/** Every request goes through here. The server only accepts a change with the token from its cookie. */
+async function call(url: string, init: RequestInit = {}) {
+  const headers = new Headers(init.headers)
+  const token = /(?:^|; )XSRF-TOKEN=([^;]*)/.exec(document.cookie)?.[1]
+  if (token && init.method && init.method !== 'GET') headers.set('X-XSRF-TOKEN', decodeURIComponent(token))
+  const response = await fetch(url, { ...init, headers })
+  if (response.status === 401) window.dispatchEvent(new Event(SESSION_ENDED))
+  return response
+}
+
+export type Role = 'owner' | 'user'
+export type Account = { id: string; name: string; role: Role }
+
+/** Who is signed in. If it is not set up, there is no account at all yet. */
+export async function getSession(): Promise<{ setUp: boolean; account: Account | null }> {
+  const response = await call('/api/session')
+  if (!response.ok) throw new Error(`HTTP ${response.status}`)
+  return response.json()
+}
+
+const json = (body: object) => ({
+  headers: { 'Content-Type': 'application/json' },
+  body: JSON.stringify(body),
+})
+
+export async function signIn(name: string, password: string): Promise<Account> {
+  const response = await send('POST', '/api/session', 'Could not sign in', json({ name, password }))
+  return (await response.json()).account
+}
+
+/** Only possible while there is no account at all. Also signs in. */
+export async function createFirstOwner(name: string, password: string): Promise<Account> {
+  const response = await send('POST', '/api/setup', 'Could not create the owner', json({ name, password }))
+  return (await response.json()).account
+}
+
+export async function signOut() {
+  await send('DELETE', '/api/session', 'Could not sign out')
+}
+
+export async function changeOwnPassword(current: string, password: string) {
+  await send('PUT', '/api/session/password', 'Could not change the password', json({ current, password }))
+}
+
+export async function listAccounts(signal?: AbortSignal): Promise<Account[]> {
+  const response = await call('/api/accounts', { signal })
+  if (!response.ok) throw new Error(`HTTP ${response.status}`)
+  return response.json()
+}
+
+export async function addAccount(name: string, password: string, role: Role) {
+  await send('POST', '/api/accounts', 'Could not add the account', json({ name, password, role }))
+}
+
+export async function removeAccount(id: string) {
+  await send('DELETE', `/api/accounts/${id}`, 'Could not remove the account')
+}
+
+export async function setAccountRole(id: string, role: Role) {
+  await send('PUT', `/api/accounts/${id}/role`, 'Could not change the role', json({ role }))
+}
+
+export async function setAccountPassword(id: string, password: string) {
+  await send('PUT', `/api/accounts/${id}/password`, 'Could not set the password', json({ password }))
+}
+
 export type Folder = {
   name: string
   path: string
@@ -6,7 +75,7 @@ export type Folder = {
 }
 
 export async function listFolders(parent: string, signal?: AbortSignal): Promise<Folder[]> {
-  const response = await fetch(`/api/folders?${new URLSearchParams({ parent })}`, { signal })
+  const response = await call(`/api/folders?${new URLSearchParams({ parent })}`, { signal })
   if (!response.ok) throw new Error(`HTTP ${response.status}`)
   return response.json()
 }
@@ -24,6 +93,10 @@ export type Asset = {
   foundIn: string[]
   /** As for a folder. */
   protectedBy?: string | null
+  /** Who did it, and when. Nothing if that was before there were accounts. */
+  uploadedBy?: string | null
+  changedBy?: string | null
+  changed?: string | null
 } & Metadata
 
 /** Text that belongs to a file. The size is in bytes. */
@@ -38,7 +111,7 @@ export function contentUrl(path: string, view = false, version?: string) {
 export type Metadata = { title: string; description: string; tags: string[] }
 
 export async function saveMetadata(path: string, metadata: Metadata): Promise<Asset> {
-  const response = await fetch(`/api/assets/metadata?${new URLSearchParams({ path })}`, {
+  const response = await call(`/api/assets/metadata?${new URLSearchParams({ path })}`, {
     method: 'PUT',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(metadata),
@@ -80,7 +153,7 @@ export async function listAssets(
     limit: String(limit),
     ...(folder === '/' && { recursive: 'true' }),
   })
-  const response = await fetch(`/api/assets?${query}`, { signal })
+  const response = await call(`/api/assets?${query}`, { signal })
   if (!response.ok) throw new Error(`HTTP ${response.status}`)
   return response.json()
 }
@@ -93,7 +166,7 @@ export async function searchAssets(
   signal?: AbortSignal,
 ): Promise<AssetPage> {
   const query = new URLSearchParams({ q: text, offset: String(offset), limit: String(limit) })
-  const response = await fetch(`/api/assets/search?${query}`, { signal })
+  const response = await call(`/api/assets/search?${query}`, { signal })
   if (!response.ok) throw new Error(`HTTP ${response.status}`)
   return response.json()
 }
@@ -103,7 +176,7 @@ export async function uploadAsset(folder: string, file: File): Promise<Asset> {
   form.append('folder', folder)
   form.append('file', file)
   // A lost connection rejects, so it gets the same message as a refusal without one.
-  const response = await fetch('/api/assets', { method: 'POST', body: form }).catch(() => null)
+  const response = await call('/api/assets', { method: 'POST', body: form }).catch(() => null)
   if (!response?.ok) {
     const problem = await response?.json().catch(() => null)
     throw new Error(problem?.detail ?? 'Could not upload the file')
@@ -113,7 +186,7 @@ export async function uploadAsset(folder: string, file: File): Promise<Asset> {
 
 async function send(method: 'DELETE' | 'GET' | 'POST' | 'PUT', url: string, fallback: string, init?: RequestInit) {
   // A lost connection rejects, so it gets the same message as a refusal without one.
-  const response = await fetch(url, { ...init, method }).catch(() => null)
+  const response = await call(url, { ...init, method }).catch(() => null)
   if (!response?.ok) {
     const problem = await response?.json().catch(() => null)
     throw new Error(problem?.detail ?? fallback)
@@ -121,26 +194,21 @@ async function send(method: 'DELETE' | 'GET' | 'POST' | 'PUT', url: string, fall
   return response
 }
 
-const protection = (on: boolean) => ({
-  headers: { 'Content-Type': 'application/json' },
-  body: JSON.stringify({ protected: on }),
-})
-
 /** Protects a file from every change, or frees it. */
 export async function protectAsset(path: string, on: boolean): Promise<Asset> {
   const url = `/api/assets/protection?${new URLSearchParams({ path })}`
-  return (await send('PUT', url, 'Could not change the protection', protection(on))).json()
+  return (await send('PUT', url, 'Could not change the protection', json({ protected: on }))).json()
 }
 
 /** Protects a folder and everything in it, or frees it. */
 export async function protectFolder(path: string, on: boolean): Promise<Folder> {
   const url = `/api/folders/protection?${new URLSearchParams({ path })}`
-  return (await send('PUT', url, 'Could not change the protection', protection(on))).json()
+  return (await send('PUT', url, 'Could not change the protection', json({ protected: on }))).json()
 }
 
 /** The path of what protects a folder, or null. */
 export async function folderProtectedBy(path: string, signal?: AbortSignal): Promise<string | null> {
-  const response = await fetch(`/api/folders/protection?${new URLSearchParams({ path })}`, { signal })
+  const response = await call(`/api/folders/protection?${new URLSearchParams({ path })}`, { signal })
   if (!response.ok) throw new Error(`HTTP ${response.status}`)
   return (await response.json()).protectedBy
 }
@@ -183,7 +251,7 @@ export async function deleteAttachment(owner: Owner, name: string) {
 }
 
 export async function listFolderAttachments(path: string, signal?: AbortSignal): Promise<Attachment[]> {
-  const response = await fetch(`/api/folders/attachments?${new URLSearchParams({ path })}`, { signal })
+  const response = await call(`/api/folders/attachments?${new URLSearchParams({ path })}`, { signal })
   if (!response.ok) throw new Error(`HTTP ${response.status}`)
   return response.json()
 }
@@ -193,7 +261,7 @@ export type Applying = Attachment & { from: string; kind: 'file' | 'folder' }
 
 /** Everything that counts for a file, from the top folder down to the file itself. */
 export async function listApplying(path: string, signal?: AbortSignal): Promise<Applying[]> {
-  const response = await fetch(`/api/assets/attachments/applying?${new URLSearchParams({ path })}`, { signal })
+  const response = await call(`/api/assets/attachments/applying?${new URLSearchParams({ path })}`, { signal })
   if (!response.ok) throw new Error(`HTTP ${response.status}`)
   return response.json()
 }
@@ -216,10 +284,12 @@ export type TrashItem = {
   name: string
   path: string
   deleted: string
+  /** Nothing if that was before there were accounts. */
+  deletedBy?: string | null
 }
 
 export async function listTrash(signal?: AbortSignal): Promise<TrashItem[]> {
-  const response = await fetch('/api/trash', { signal })
+  const response = await call('/api/trash', { signal })
   if (!response.ok) throw new Error(`HTTP ${response.status}`)
   return response.json()
 }
@@ -242,7 +312,7 @@ export async function emptyTrash() {
 export type Destination = { folder: string; name: string }
 
 async function move<T>(url: string, destination: Destination, fallback: string): Promise<T> {
-  const response = await fetch(url, {
+  const response = await call(url, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(destination),
@@ -265,7 +335,7 @@ export function moveFolder(path: string, destination: Destination) {
 }
 
 export async function createFolder(parent: string, name: string): Promise<void> {
-  const response = await fetch('/api/folders', {
+  const response = await call('/api/folders', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ parent, name }),

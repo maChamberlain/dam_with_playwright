@@ -1,5 +1,7 @@
 package com.example.dam;
 
+import java.net.CookieManager;
+import java.net.HttpCookie;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
@@ -35,10 +37,23 @@ class UploadLimitTest {
 				""".formatted("x".repeat(2000));
 		var request = HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/api/assets"))
 				.header("Content-Type", "multipart/form-data; boundary=boundary")
+				.header("X-XSRF-TOKEN", "token")
 				.POST(HttpRequest.BodyPublishers.ofString(body))
 				.build();
+		var firstOwner = HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/api/setup"))
+				.header("Content-Type", "application/json")
+				.header("X-XSRF-TOKEN", "token")
+				.POST(HttpRequest.BodyPublishers.ofString("{\"name\": \"Olive\", \"password\": \"correct horse\"}"))
+				.build();
+		// The token only has to be the same in the cookie and the header.
+		var cookies = new CookieManager();
+		var token = new HttpCookie("XSRF-TOKEN", "token");
+		token.setPath("/");
+		token.setVersion(0);
+		cookies.getCookieStore().add(request.uri(), token);
 
-		try (var client = HttpClient.newHttpClient()) {
+		try (var client = HttpClient.newBuilder().cookieHandler(cookies).build()) {
+			assertThat(client.send(firstOwner, HttpResponse.BodyHandlers.discarding()).statusCode()).isEqualTo(201);
 			var response = client.send(request, HttpResponse.BodyHandlers.ofString());
 
 			assertThat(response.statusCode()).isEqualTo(413);

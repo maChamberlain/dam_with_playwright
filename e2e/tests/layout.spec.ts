@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Page } from './test.ts'
 import { createFolder, newFolder, uploadImage } from './api/client.ts'
 
 /** How far the page scrolls sideways. */

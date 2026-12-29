@@ -59,3 +59,5 @@
 - 2026-12-28: Changed plan 013: several owners, and never fewer than one.
 - 2026-12-28: Plan 013 approved, with Spring Security for slice 29. Slice 28 done: protect files and folders. Backend, 109 UI and 198 Playwright tests, build and lint pass; screenshots checked.
 - 2026-12-28: Committed slice 28, fast-forwarded main and pushed it. Started slice 29.
+- 2026-12-28: Slice 29 done: sign in, owners and general users, who changed what. Added spring-boot-starter-security 4.2.1. Backend, 118 UI and 216 Playwright tests, build and lint pass; screenshots checked and every documented API command run.
+- 2026-12-28: Committed slice 29, fast-forwarded main and pushed it. Started slice 30.

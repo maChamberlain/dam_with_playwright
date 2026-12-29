@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test } from './test.ts'
 
 test('delete a file, then the folder it was in', async ({ page, request }) => {
   const folder = `delete-${Date.now()}`

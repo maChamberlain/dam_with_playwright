@@ -144,9 +144,13 @@ class AttachmentService {
 		}));
 	}
 
+	/** The file or folder, to change what is attached to it. The caller saves. */
 	private static Node changeable(Owner owner, Session session) throws RepositoryException {
 		Node node = owner.in(session);
 		DamContent.requireFree(node);
+		if (node.isNodeType("nt:file")) {
+			Who.changed(node);
+		}
 		return node;
 	}
 

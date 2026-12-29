@@ -1,6 +1,6 @@
 import { mkdir, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import { expect, test } from '@playwright/test'
+import { expect, test } from './test.ts'
 import { listed, newFolder } from './api/client.ts'
 
 test('drop a folder from the computer and find everything in it uploaded', async ({ page, request }, testInfo) => {

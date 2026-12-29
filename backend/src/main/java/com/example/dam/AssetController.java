@@ -60,7 +60,9 @@ class AssetController {
 	@PutMapping("/content")
 	Asset replace(@RequestParam String path, @RequestParam MultipartFile file)
 			throws RepositoryException, IOException {
-		return assets.replace(path, file);
+		Asset replaced = assets.replace(path, file);
+		Who.log("replaced the contents of", path);
+		return replaced;
 	}
 
 	@GetMapping(path = "/thumbnail", produces = MediaType.IMAGE_PNG_VALUE)
@@ -72,31 +74,39 @@ class AssetController {
 	@ResponseStatus(HttpStatus.NO_CONTENT)
 	void delete(@RequestParam String path) throws RepositoryException {
 		assets.delete(path);
+		Who.log("moved to the trash", path);
 	}
 
 	/** Renames a file, moves it, or both. */
 	@PostMapping("/move")
 	Asset move(@RequestParam String path, @RequestBody Destination destination) throws RepositoryException {
-		return assets.move(path, destination);
+		Asset moved = assets.move(path, destination);
+		Who.log("moved", path + " to " + moved.path());
+		return moved;
 	}
 
 	/** Protects a file from every change, or frees it. */
 	@PutMapping("/protection")
 	Asset protect(@RequestParam String path, @RequestBody Protection wanted) throws RepositoryException {
 		protection.protectFile(path, wanted.wanted());
+		Who.log(wanted.wanted() ? "protected" : "freed", path);
 		return assets.get(path);
 	}
 
 	/** Replaces all of a file's metadata. */
 	@PutMapping("/metadata")
 	Asset describe(@RequestParam String path, @RequestBody Metadata metadata) throws RepositoryException {
-		return assets.describe(path, metadata);
+		Asset described = assets.describe(path, metadata);
+		Who.log("changed the details of", path);
+		return described;
 	}
 
 	@PostMapping
 	@ResponseStatus(HttpStatus.CREATED)
 	Asset upload(@RequestParam String folder, @RequestParam MultipartFile file)
 			throws RepositoryException, IOException {
-		return assets.upload(folder, file);
+		Asset uploaded = assets.upload(folder, file);
+		Who.log("uploaded", uploaded.path());
+		return uploaded;
 	}
 }

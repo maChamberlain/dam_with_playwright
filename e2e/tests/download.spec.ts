@@ -1,5 +1,5 @@
 import { readFile } from 'node:fs/promises'
-import { expect, test } from '@playwright/test'
+import { expect, test } from './test.ts'
 
 test('download a file, and open an image at full size', async ({ page, request }) => {
   const folder = `download-${Date.now()}`

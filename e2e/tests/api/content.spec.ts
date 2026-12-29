@@ -1,4 +1,4 @@
-import { expect, test, type APIRequestContext } from '@playwright/test'
+import { expect, test, type APIRequestContext } from '../test.ts'
 import { newFolder, png, unique, uploaded } from './client.ts'
 
 const html = Buffer.from('<script>alert(1)</script>')

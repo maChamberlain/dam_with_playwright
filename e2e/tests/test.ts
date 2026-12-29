@@ -1,0 +1,46 @@
+import { readFileSync } from 'node:fs'
+import { test as base, type APIRequestContext, type PlaywrightWorkerArgs } from '@playwright/test'
+
+export { expect, type APIRequestContext, type APIResponse, type Locator, type Page } from '@playwright/test'
+
+/** The first account of each run, made in owner.setup.ts. Every test is signed in as this one. */
+export const owner = { name: 'Olive Owner', password: 'correct horse battery' }
+
+type State = Awaited<ReturnType<APIRequestContext['storageState']>>
+
+const tokenIn = (state: State) => state.cookies.find(({ name }) => name === 'XSRF-TOKEN')?.value ?? ''
+
+type Fixtures = {
+  /** Another browser, so to say: signed out, or signed in if given a name and password. */
+  visitor: (account?: { name: string; password: string }) => Promise<APIRequestContext>
+}
+
+function open(playwright: PlaywrightWorkerArgs['playwright'], baseURL: string | undefined, state: State) {
+  // The page sends this header itself. Only requests that a test makes directly need it here.
+  const extraHTTPHeaders = { 'X-XSRF-TOKEN': tokenIn(state) }
+  return playwright.request.newContext({ baseURL, storageState: state, extraHTTPHeaders })
+}
+
+export const test = base.extend<Fixtures>({
+  request: async ({ playwright, baseURL, storageState }, use) => {
+    const context = await open(playwright, baseURL, JSON.parse(readFileSync(storageState as string, 'utf8')))
+    await use(context)
+    await context.dispose()
+  },
+  visitor: async ({ playwright, baseURL }, use) => {
+    const contexts: APIRequestContext[] = []
+    await use(async (account) => {
+      // Said, as it would otherwise start with the session of the owner.
+      const first = await playwright.request.newContext({ baseURL, storageState: { cookies: [], origins: [] } })
+      await first.get('/api/session')
+      const context = await open(playwright, baseURL, await first.storageState())
+      contexts.push(first, context)
+      if (account) {
+        const response = await context.post('/api/session', { data: account })
+        if (!response.ok()) throw new Error(`${account.name} cannot sign in: ${await response.text()}`)
+      }
+      return context
+    })
+    for (const context of contexts) await context.dispose()
+  },
+})

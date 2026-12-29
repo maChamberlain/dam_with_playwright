@@ -2,10 +2,10 @@
 
 [Back to the README](../README.md)
 
-The API is at http://localhost:8080. There is no sign-in, so requests need no key.
+The API is at http://localhost:8080. Everything but the status needs an [account](accounts.md): [sign in](#sign-in) first.
 
 - **Paths** start with `/`, which is the top folder (All assets). For example `/Marketing/logo.png`. Escape special characters in an address, such as `%20` for a space.
-- **Errors** have a status code, and a `detail` that says what is wrong. 400 is a request that is not valid, 404 is something that is not there, 409 is a conflict such as a taken name, 413 is too large, and 423 is [protected](#protection).
+- **Errors** have a status code, and a `detail` that says what is wrong. 400 is a request that is not valid, 401 is not signed in, 403 is not allowed, 404 is something that is not there, 409 is a conflict such as a taken name, 413 is too large, 423 is [protected](#protection), and 429 is too many wrong passwords.
 - **Deleting** answers 204 without a body.
 
 The examples are for macOS, Linux or Git Bash. PowerShell treats the quotes differently, so use Git Bash on Windows. Run this in it first, or it changes paths such as `/Marketing` into Windows ones:
@@ -13,6 +13,34 @@ The examples are for macOS, Linux or Git Bash. PowerShell treats the quotes diff
 ```sh
 export MSYS_NO_PATHCONV=1
 ```
+
+## Sign in
+
+Signing in gives two cookies. `DAM_SESSION` is the session. The value of `XSRF-TOKEN` has to be sent back in the header `X-XSRF-TOKEN` with every request that changes something, or the answer is 403.
+
+This makes a command, `dam`, that does this for the examples below. It keeps the cookies in the file `dam-cookies`, which lets anyone who has it act as you, so delete it afterwards:
+
+```sh
+dam() {
+  curl -s -b dam-cookies -c dam-cookies \
+    -H "X-XSRF-TOKEN: $(awk '$6 == "XSRF-TOKEN" { print $7 }' dam-cookies 2>/dev/null)" "$@"
+}
+
+dam http://localhost:8080/api/session
+
+dam -X POST http://localhost:8080/api/session \
+  -H "Content-Type: application/json" -d '{"name": "Olive", "password": "correct horse"}'
+```
+
+| Request | What it does |
+| --- | --- |
+| `GET /api/session` | Who is signed in: `{ "setUp": true, "account": { "id": "…", "name": "Olive", "role": "owner" } }`. The account is `null` if nobody is. `setUp` is `false` while there is no account at all |
+| `POST /api/setup` | Creates the first owner, and signs in. The body has `name` and `password` |
+| `POST /api/session` | Signs in. The body has `name` and `password` |
+| `DELETE /api/session` | Signs out |
+| `PUT /api/session/password` | Changes your own password. The body has `current` and `password` |
+
+An agent also needs an account for now. Give it one of its own, as a general user.
 
 ## Files
 
@@ -28,15 +56,15 @@ export MSYS_NO_PATHCONV=1
 | `DELETE /api/assets?path=` | Moves a file to the trash |
 
 ```sh
-curl -X POST http://localhost:8080/api/folders \
+dam -X POST http://localhost:8080/api/folders \
   -H "Content-Type: application/json" -d '{"parent": "/", "name": "Marketing"}'
 
-curl -X POST http://localhost:8080/api/assets -F "folder=/Marketing" -F "file=@brochure.docx"
+dam -X POST http://localhost:8080/api/assets -F "folder=/Marketing" -F "file=@brochure.docx"
 
-curl -X PUT "http://localhost:8080/api/assets/metadata?path=/Marketing/brochure.docx" \
+dam -X PUT "http://localhost:8080/api/assets/metadata?path=/Marketing/brochure.docx" \
   -H "Content-Type: application/json" -d '{"title": "Spring brochure", "tags": ["print"]}'
 
-curl -X PUT "http://localhost:8080/api/assets/content?path=/Marketing/brochure.docx" -F "file=@brochure.docx"
+dam -X PUT "http://localhost:8080/api/assets/content?path=/Marketing/brochure.docx" -F "file=@brochure.docx"
 ```
 
 A file looks like this in every answer:
@@ -54,7 +82,10 @@ A file looks like this in every answer:
   "modified": "2026-12-28T10:00:00.000Z",
   "attachments": [{ "name": "agent-rules.md", "type": "text/markdown", "size": 17 }],
   "foundIn": [],
-  "protectedBy": null
+  "protectedBy": null,
+  "uploadedBy": "Olive",
+  "changedBy": "Olive",
+  "changed": "2026-12-28T10:05:00.000Z"
 }
 ```
 
@@ -62,6 +93,7 @@ A file looks like this in every answer:
 - `modified` is when the contents last changed.
 - `foundIn` is only filled in by a search.
 - `protectedBy` is the path of what [protects](#protection) the file: its own, or that of a folder it is in. It is `null` if nothing does.
+- `uploadedBy`, `changedBy` and `changed` say who uploaded the file, and who changed anything about it last and when. They are `null` for what happened before there were accounts.
 
 Lists and searches come in pages: `{ "items": [...], "total": 42, "offset": 0, "limit": 20 }`. Set `offset` and `limit`, which can be 1 to 100.
 
@@ -72,7 +104,7 @@ Lists and searches come in pages: `{ "items": [...], "total": 42, "offset": 0, "
 The answer also has `folders`: every folder with an attachment that matched, each with `name`, `path` and `foundIn`. They are not counted in `total`.
 
 ```sh
-curl "http://localhost:8080/api/assets/search?q=brochure"
+dam "http://localhost:8080/api/assets/search?q=brochure"
 ```
 
 ## Folders
@@ -99,8 +131,11 @@ A folder looks like this: `{ "name": "Marketing", "path": "/Marketing", "protect
 What a folder protects can only be freed at that folder.
 
 ```sh
-curl -X PUT "http://localhost:8080/api/assets/protection?path=/Marketing/brochure.docx" \
+dam -X PUT "http://localhost:8080/api/assets/protection?path=/Marketing/brochure.docx" \
   -H "Content-Type: application/json" -d '{"protected": true}'
+
+dam -X PUT "http://localhost:8080/api/assets/protection?path=/Marketing/brochure.docx" \
+  -H "Content-Type: application/json" -d '{"protected": false}'
 ```
 
 ## Attachments
@@ -122,13 +157,13 @@ With the header `If-None-Match: *`, `PUT` only creates, and answers 409 if the n
 `GET /api/assets/attachments/applying?path=` lists everything that counts for a file, from its folders and its own. `text=true` adds the text.
 
 ```sh
-curl -X PUT "http://localhost:8080/api/folders/attachments?path=/Marketing&name=agent-rules.md" \
+dam -X PUT "http://localhost:8080/api/folders/attachments?path=/Marketing&name=agent-rules.md" \
   -H "Content-Type: text/plain" --data-binary "Use British spelling"
 
-curl -X PUT "http://localhost:8080/api/assets/attachments?path=/Marketing/brochure.docx&name=agent-rules.md" \
+dam -X PUT "http://localhost:8080/api/assets/attachments?path=/Marketing/brochure.docx&name=agent-rules.md" \
   -H "Content-Type: text/plain" --data-binary "Keep it to a page"
 
-curl "http://localhost:8080/api/assets/attachments/applying?path=/Marketing/brochure.docx&text=true"
+dam "http://localhost:8080/api/assets/attachments/applying?path=/Marketing/brochure.docx&text=true"
 ```
 
 To send a file as the text, use `--data-binary @agent-rules.md`.
@@ -137,10 +172,24 @@ To send a file as the text, use `--data-binary @agent-rules.md`.
 
 | Request | What it does |
 | --- | --- |
-| `GET /api/trash` | Lists what is in the trash, latest first. Each item has an `id` |
+| `GET /api/trash` | Lists what is in the trash, latest first. Each item has an `id`, and `deletedBy` |
 | `POST /api/trash/{id}/restore` | Puts an item back. Answers with its `path` now, and in `left` any folders that had to stay |
 | `DELETE /api/trash/{id}` | Deletes one item for good |
 | `DELETE /api/trash` | Empties the trash |
+
+## Accounts
+
+Only for owners. A `role` is `owner` or `user`.
+
+| Request | What it does |
+| --- | --- |
+| `GET /api/accounts` | Lists the accounts, each with `id`, `name` and `role` |
+| `POST /api/accounts` | Adds one. The body has `name` and `password`, and `role` if it is an owner |
+| `PUT /api/accounts/{id}/role` | Changes the role. The body is `{"role": "owner"}` |
+| `PUT /api/accounts/{id}/password` | Gives someone else a new password. The body has `password` |
+| `DELETE /api/accounts/{id}` | Removes one |
+
+Removing the last owner, or making them a general user, answers 409.
 
 ## Status
 

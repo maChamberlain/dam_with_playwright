@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test } from './test.ts'
 import { createFolder, newFolder } from './api/client.ts'
 
 test('create folders, move between them and see them after a reload', async ({ page }) => {

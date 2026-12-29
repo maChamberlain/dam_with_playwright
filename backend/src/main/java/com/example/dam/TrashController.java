@@ -31,14 +31,16 @@ class TrashController {
 	/** Puts a file or folder back where it was. */
 	@PostMapping("/{id}/restore")
 	Restored restore(@PathVariable String id) throws RepositoryException {
-		return trash.restore(id);
+		Restored restored = trash.restore(id);
+		Who.log("restored", restored.path());
+		return restored;
 	}
 
 	/** Deletes one file or folder for good. */
 	@DeleteMapping("/{id}")
 	@ResponseStatus(HttpStatus.NO_CONTENT)
 	void delete(@PathVariable String id) throws RepositoryException {
-		trash.delete(id);
+		Who.log("deleted for good", trash.delete(id));
 	}
 
 	/** Deletes everything in the trash for good. */
@@ -46,5 +48,6 @@ class TrashController {
 	@ResponseStatus(HttpStatus.NO_CONTENT)
 	void empty() throws RepositoryException {
 		trash.empty();
+		Who.log("emptied", "the trash");
 	}
 }

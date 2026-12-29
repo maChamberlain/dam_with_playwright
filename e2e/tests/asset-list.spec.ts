@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test } from './test.ts'
 
 test('page through the files of a folder and see a new upload in the list', async ({ page, request }) => {
   const folder = `list-${Date.now()}`

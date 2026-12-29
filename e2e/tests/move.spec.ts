@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test } from './test.ts'
 
 test('rename a file, move it to another folder, then rename that folder', async ({ page, request }) => {
   const folder = `move-${Date.now()}`

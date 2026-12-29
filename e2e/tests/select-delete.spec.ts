@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test } from './test.ts'
 
 test('see files from every folder under All assets, then select and delete files and a folder', async ({
   page,

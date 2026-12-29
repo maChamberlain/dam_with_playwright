@@ -79,6 +79,7 @@ function Trash({ onClose }: { onClose: () => void }) {
                   <th scope="col">Kind</th>
                   <th scope="col">Was in</th>
                   <th scope="col">Deleted</th>
+                  <th scope="col">By</th>
                   <th scope="col">Actions</th>
                 </tr>
               </thead>
@@ -89,6 +90,7 @@ function Trash({ onClose }: { onClose: () => void }) {
                     <td>{item.kind === 'folder' ? 'Folder' : 'File'}</td>
                     <td>{parentOf(item.path)}</td>
                     <td>{new Date(item.deleted).toLocaleString()}</td>
+                    <td>{item.deletedBy ?? 'Unknown'}</td>
                     {/* Named, so that the cell is not read out as both of its buttons. */}
                     <td aria-label="Actions" className="actions">
                       <button

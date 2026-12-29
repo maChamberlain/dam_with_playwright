@@ -61,6 +61,34 @@ h1 {
   font-size: 1.4rem;
 }
 
+.account {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.sign-in {
+  max-width: 26rem;
+}
+
+main > .sign-in {
+  margin-inline: auto;
+}
+
+.sign-in label {
+  display: block;
+}
+
+.sign-in :is(input, select) {
+  width: 100%;
+}
+
+.accounts > * + *,
+section[aria-label='My password'] > * + * {
+  margin-top: 1rem;
+}
+
 /* The label of a main section. */
 h2 {
   margin: 0 0 0.5rem;
@@ -322,13 +350,15 @@ textarea {
 
 input,
 textarea,
+select,
 button {
   max-width: 100%;
   font: inherit;
 }
 
 input,
-textarea {
+textarea,
+select {
   padding: 0.3rem 0.5rem;
   background: var(--panel);
   color: var(--text);
