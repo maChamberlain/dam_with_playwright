@@ -150,3 +150,13 @@
 - The time of the last clean-up is in last-clean-up.txt beside the store. Delete it to clean at the next
   start. dam.cleanup.enabled=false turns cleaning off.
 - This replaces the earlier notes that deleting, and saving attachments, never give space back.
+- What is attached to a folder counts for every file in it, at any depth (user's choice). Nothing is copied,
+  so a change counts everywhere at once, and moving a file changes what counts for it.
+- The app cannot tell rules from other text, so all attachments count. When names are the same, all are
+  returned, the closest to the file last. The reader decides which to follow.
+- GET /api/assets/attachments/applying gives an agent everything for a file in one request. With
+  text=true it has the text too.
+- A search lists folders apart from files, all at once, and the total counts only files. It does not list the
+  files that a folder attachment counts for. Folders are still not found by their own name.
+- Merging a restored folder keeps the attachments of both, numbered when a name is taken, even if there
+  are then more than 20.

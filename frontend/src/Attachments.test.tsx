@@ -6,8 +6,12 @@ import FolderBrowser from './FolderBrowser.tsx'
 
 const PATH = '/brochure.docx'
 let texts: Record<string, string>
+let folderTexts: Record<string, Record<string, string>>
 let version: number
 let asked: string[]
+
+const listOf = (from: Record<string, string>) =>
+  Object.entries(from).map(([name, text]) => ({ name, type: 'text/plain', size: text.length }))
 
 const asset = (foundIn: string[] = []) => ({
   name: 'brochure.docx',
@@ -19,13 +23,35 @@ const asset = (foundIn: string[] = []) => ({
   description: '',
   tags: [],
   modified: `2026-12-28T10:00:0${version}Z`,
-  attachments: Object.entries(texts).map(([name, text]) => ({ name, type: 'text/plain', size: text.length })),
+  attachments: listOf(texts),
   foundIn,
 })
+const pathIn = (request: Request) => new URL(request.url).searchParams.get('path')!
 const nameIn = (request: Request) => new URL(request.url).searchParams.get('name')!
 const page = (...items: object[]) => HttpResponse.json({ items, total: items.length, offset: 0, limit: 20 })
 
 const server = setupServer(
+  http.get('*/api/folders/attachments', ({ request }) => HttpResponse.json(listOf(folderTexts[pathIn(request)] ?? {}))),
+  http.get('*/api/folders/attachments/content', ({ request }) =>
+    HttpResponse.text(folderTexts[pathIn(request)][nameIn(request)]),
+  ),
+  http.put('*/api/folders/attachments', async ({ request }) => {
+    const path = pathIn(request)
+    folderTexts[path] = { ...folderTexts[path], [nameIn(request)]: await request.text() }
+    return HttpResponse.json(listOf(folderTexts[path]))
+  }),
+  http.delete('*/api/folders/attachments', ({ request }) => {
+    delete folderTexts[pathIn(request)][nameIn(request)]
+    return new HttpResponse(null, { status: 204 })
+  }),
+  http.get('*/api/assets/attachments/applying', () =>
+    HttpResponse.json([
+      ...['/', '/Marketing'].flatMap((from) =>
+        listOf(folderTexts[from] ?? {}).map((attachment) => ({ ...attachment, from, kind: 'folder' })),
+      ),
+      ...listOf(texts).map((attachment) => ({ ...attachment, from: PATH, kind: 'file' })),
+    ]),
+  ),
   http.get('*/api/folders', () => HttpResponse.json([])),
   http.get('*/api/assets', () => page(asset())),
   http.get('*/api/assets/search', () => page(asset(['rules.md', 'tone.md']))),
@@ -53,6 +79,7 @@ const server = setupServer(
 beforeAll(() => server.listen({ onUnhandledFrame: 'error' }))
 beforeEach(() => {
   texts = { 'rules.md': 'Be friendly' }
+  folderTexts = {}
   version = 0
   asked = []
 })
@@ -214,4 +241,126 @@ test('says why the contents could not be replaced', async () => {
 
   expect(await screen.findByRole('alert')).toHaveTextContent('Too large')
   expect(screen.getByRole('button', { name: 'Replace contents' })).toBeEnabled()
+})
+
+const folderAttachments = async () => within(await screen.findByRole('region', { name: 'Folder attachments' }))
+
+/** Marketing, with the folder 2026 in it. */
+function haveFolders() {
+  server.use(
+    http.get('*/api/folders', ({ request }) => {
+      const parent = new URL(request.url).searchParams.get('parent')
+      return HttpResponse.json(parent === '/' ? [{ name: 'Marketing', path: '/Marketing' }] : [])
+    }),
+  )
+}
+
+test('adds an attachment to a folder, and changes and deletes it', async () => {
+  haveFolders()
+  vi.spyOn(window, 'confirm').mockReturnValue(true)
+  render(<FolderBrowser />)
+  fireEvent.click(await screen.findByRole('button', { name: 'Marketing' }))
+
+  // Closed at first, but it says how many there are.
+  const section = await screen.findByRole('button', { name: 'Folder attachments (0)' })
+  expect(section).toHaveAttribute('aria-expanded', 'false')
+  expect(screen.queryByRole('button', { name: 'Add attachment' })).not.toBeInTheDocument()
+  fireEvent.click(section)
+  expect(section).toHaveAttribute('aria-expanded', 'true')
+  expect((await folderAttachments()).getByText(/also count for every file/)).toBeInTheDocument()
+
+  click('Add attachment')
+  type('Attachment name', 'rules.md')
+  type('Text', 'British spelling')
+  click('Save attachment')
+  expect(await screen.findByText('Saved rules.md')).toBeInTheDocument()
+  expect(folderTexts).toEqual({ '/Marketing': { 'rules.md': 'British spelling' } })
+  expect(await screen.findByRole('button', { name: 'Folder attachments (1)' })).toBeInTheDocument()
+
+  click('rules.md')
+  expect(await screen.findByLabelText('Text')).toHaveValue('British spelling')
+  click('Delete attachment')
+  expect(await screen.findByRole('button', { name: 'Folder attachments (0)' })).toBeInTheDocument()
+  expect(folderTexts).toEqual({ '/Marketing': {} })
+})
+
+test('says when the attachments of a folder cannot be loaded', async () => {
+  server.use(http.get('*/api/folders/attachments', () => HttpResponse.error()))
+  render(<FolderBrowser />)
+
+  expect(await screen.findByRole('alert')).toHaveTextContent('Cannot load the folder attachments')
+})
+
+test('shows what counts for a file from its folders, and opens the folder', async () => {
+  haveFolders()
+  folderTexts = { '/': { 'top.md': 'x' }, '/Marketing': { 'rules.md': 'British spelling' } }
+  await openDetails()
+
+  const list = within(await screen.findByRole('list', { name: 'From folders' }))
+  expect(list.getAllByRole('listitem').map((item) => item.textContent)).toEqual([
+    'top.md from All assets',
+    'rules.md from /Marketing',
+  ])
+
+  fireEvent.click(list.getByRole('button', { name: '/Marketing' }))
+
+  expect(await screen.findByLabelText('Folder name')).toHaveValue('Marketing')
+  // Open already, as that is what was asked for.
+  expect(await (await folderAttachments()).findByRole('button', { name: 'rules.md' })).toBeInTheDocument()
+})
+
+test('opens the attachments of the folder that is already open', async () => {
+  folderTexts = { '/': { 'top.md': 'x' } }
+  await openDetails()
+
+  fireEvent.click(within(await screen.findByRole('list', { name: 'From folders' })).getByRole('button', { name: 'All assets' }))
+
+  expect(await (await folderAttachments()).findByRole('button', { name: 'top.md' })).toBeInTheDocument()
+})
+
+test('shows a change to a folder in the details of a file that is open', async () => {
+  await openDetails()
+  expect(screen.queryByRole('list', { name: 'From folders' })).not.toBeInTheDocument()
+
+  fireEvent.click(await screen.findByRole('button', { name: 'Folder attachments (0)' }))
+  fireEvent.click((await folderAttachments()).getByRole('button', { name: 'Add attachment' }))
+  type('Attachment name', 'new.md')
+  click('Save attachment')
+
+  expect(await screen.findByRole('list', { name: 'From folders' })).toHaveTextContent('new.md from All assets')
+})
+
+test('says when it cannot tell what counts for a file from its folders', async () => {
+  server.use(http.get('*/api/assets/attachments/applying', () => HttpResponse.error()))
+  await openDetails()
+
+  expect(await screen.findByRole('alert')).toHaveTextContent('Cannot load what is attached to the folders')
+})
+
+test('shows folders that match a search, and opens one with its attachments', async () => {
+  haveFolders()
+  folderTexts = { '/Marketing': { 'rules.md': 'British spelling' } }
+  server.use(
+    http.get('*/api/assets/search', () =>
+      HttpResponse.json({
+        items: [],
+        total: 0,
+        offset: 0,
+        limit: 20,
+        folders: [{ name: 'Marketing', path: '/Marketing', foundIn: ['rules.md'] }],
+      }),
+    ),
+  )
+  render(<FolderBrowser />)
+  type('Search all files', 'spelling')
+  click('Search')
+
+  const list = within(await screen.findByRole('list', { name: 'Folders found' }))
+  expect(list.getByRole('listitem')).toHaveTextContent('/Marketing Found in rules.md')
+  expect(screen.getByText('No files match')).toBeInTheDocument()
+
+  fireEvent.click(list.getByRole('button', { name: '/Marketing' }))
+
+  expect(await screen.findByLabelText('Folder name')).toHaveValue('Marketing')
+  expect(await (await folderAttachments()).findByRole('button', { name: 'rules.md' })).toBeInTheDocument()
 })

@@ -48,7 +48,17 @@ export function thumbnailUrl(path: string, version?: string) {
   return `/api/assets/thumbnail?${new URLSearchParams({ path, ...(version && { v: version }) })}`
 }
 
-export type AssetPage = { items: Asset[]; total: number; offset: number; limit: number }
+/** A folder with attachments that a search found. */
+export type FoundFolder = { name: string; path: string; foundIn: string[] }
+
+export type AssetPage = {
+  items: Asset[]
+  total: number
+  offset: number
+  limit: number
+  /** Only in search results. The total does not count them. */
+  folders?: FoundFolder[]
+}
 
 /** The files of a folder. For the top folder, the files of every folder. */
 export async function listAssets(
@@ -112,21 +122,49 @@ export async function replaceContents(path: string, file: File): Promise<Asset> 
   return (await send('PUT', url, 'Could not replace the contents', { body })).json()
 }
 
-export async function readAttachment(path: string, name: string): Promise<string> {
-  const url = `/api/assets/attachments/content?${new URLSearchParams({ path, name })}`
-  return (await send('GET', url, 'Could not load the attachment')).text()
+/** What an attachment belongs to. */
+export type Owner = { kind: 'file' | 'folder'; path: string }
+
+const attachmentsUrl = ({ kind, path }: Owner, name: string, rest = '') =>
+  `/api/${kind === 'file' ? 'assets' : 'folders'}/attachments${rest}?${new URLSearchParams({ path, name })}`
+
+export async function readAttachment(owner: Owner, name: string): Promise<string> {
+  return (await send('GET', attachmentsUrl(owner, name, '/content'), 'Could not load the attachment')).text()
 }
 
-/** Saves the text, and returns the file it belongs to. A new one is refused if its name is taken. */
-export async function saveAttachment(path: string, name: string, text: string, isNew: boolean): Promise<Asset> {
-  const url = `/api/assets/attachments?${new URLSearchParams({ path, name })}`
+/** Saves the text, and returns everything attached there. A new one is refused if its name is taken. */
+export async function saveAttachment(
+  owner: Owner,
+  name: string,
+  text: string,
+  isNew: boolean,
+): Promise<Attachment[]> {
   const headers = { 'Content-Type': 'text/plain;charset=UTF-8', ...(isNew && { 'If-None-Match': '*' }) }
-  return (await send('PUT', url, 'Could not save the attachment', { headers, body: text })).json()
+  const init = { headers, body: text }
+  const response = await send('PUT', attachmentsUrl(owner, name), 'Could not save the attachment', init)
+  const saved = await response.json()
+  // For a file the answer is the whole file.
+  return owner.kind === 'file' ? (saved as Asset).attachments : saved
 }
 
-export async function deleteAttachment(path: string, name: string) {
-  const url = `/api/assets/attachments?${new URLSearchParams({ path, name })}`
-  await send('DELETE', url, 'Could not delete the attachment')
+export async function deleteAttachment(owner: Owner, name: string) {
+  await send('DELETE', attachmentsUrl(owner, name), 'Could not delete the attachment')
+}
+
+export async function listFolderAttachments(path: string, signal?: AbortSignal): Promise<Attachment[]> {
+  const response = await fetch(`/api/folders/attachments?${new URLSearchParams({ path })}`, { signal })
+  if (!response.ok) throw new Error(`HTTP ${response.status}`)
+  return response.json()
+}
+
+/** An attachment that counts for a file, and the path of what it is on. */
+export type Applying = Attachment & { from: string; kind: 'file' | 'folder' }
+
+/** Everything that counts for a file, from the top folder down to the file itself. */
+export async function listApplying(path: string, signal?: AbortSignal): Promise<Applying[]> {
+  const response = await fetch(`/api/assets/attachments/applying?${new URLSearchParams({ path })}`, { signal })
+  if (!response.ok) throw new Error(`HTTP ${response.status}`)
+  return response.json()
 }
 
 /** Moves a file to the trash. */

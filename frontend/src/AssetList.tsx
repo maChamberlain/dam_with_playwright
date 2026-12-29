@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import AssetDetails from './AssetDetails.tsx'
-import { listAssets, searchAssets, thumbnailUrl, type Asset, type AssetPage } from './api.ts'
+import { listAssets, searchAssets, thumbnailUrl, type Asset, type AssetPage, type FoundFolder } from './api.ts'
 import { parentOf } from './paths.ts'
 import SelectBox from './SelectBox.tsx'
 import type { Item, Selection } from './selection.ts'
@@ -14,6 +14,8 @@ type Listing = { offset: number; page?: AssetPage; failed?: boolean }
 type Props = ({ folder: string; search?: never } | { search: string; folder?: never }) & {
   version: number
   selection: Selection
+  /** Opens a folder at its attachments. */
+  onOpenFolder: (path: string) => void
   /** Shown above the list. */
   children?: ReactNode
 }
@@ -22,7 +24,7 @@ const asItem = ({ name, path }: Asset): Item => ({ kind: 'file', name, path })
 
 /** The files of one folder (of every folder, for the top one), or those a search finds, with the details of the
  * one that is open in a panel beside them. A change of version loads them again. */
-function AssetList({ folder, search, version, selection, children }: Props) {
+function AssetList({ folder, search, version, selection, onOpenFolder, children }: Props) {
   // Files from several folders are listed, so each one says where it is.
   const everywhere = search !== undefined || folder === '/'
   const [offset, setOffset] = useState(0)
@@ -199,12 +201,17 @@ function AssetList({ folder, search, version, selection, children }: Props) {
         <h2>{title}</h2>
         {children}
         {failed && page && <p role="alert">Cannot refresh the files</p>}
+        {page?.folders && page.folders.length > 0 && (
+          <FoundFolders folders={page.folders} onOpenFolder={onOpenFolder} />
+        )}
         {contents()}
       </section>
       {open && selected && (
         <AssetDetails
           key={selected.id}
           asset={open}
+          version={version}
+          onOpenFolder={onOpenFolder}
           onSaved={showSaved}
           onDeleted={() => {
             selection.drop(open.path)
@@ -220,6 +227,25 @@ function AssetList({ folder, search, version, selection, children }: Props) {
         />
       )}
     </>
+  )
+}
+
+type FoundProps = { folders: FoundFolder[]; onOpenFolder: (path: string) => void }
+
+function FoundFolders({ folders, onOpenFolder }: FoundProps) {
+  return (
+    <ul aria-label="Folders found">
+      {folders.map(({ path, foundIn }) => (
+        <li key={path}>
+          <span>
+            <button type="button" onClick={() => onOpenFolder(path)}>
+              {path === '/' ? 'All assets' : path}
+            </button>{' '}
+            <small>Found in {foundIn.join(', ')}</small>
+          </span>
+        </li>
+      ))}
+    </ul>
   )
 }
 

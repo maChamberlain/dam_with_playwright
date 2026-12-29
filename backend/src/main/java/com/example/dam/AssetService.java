@@ -113,8 +113,9 @@ class AssetService {
 	/**
 	 * A page of the files, in any folder, that the text finds. Those whose name, title or tag contains
 	 * it come first, in name order, then those with an attachment that has its words, best first.
+	 * Folders with such an attachment are apart, also best first.
 	 */
-	AssetPage search(String text, int offset, int limit) throws RepositoryException {
+	SearchPage search(String text, int offset, int limit) throws RepositoryException {
 		requireValidPage(offset, limit);
 		if (text.isBlank()) {
 			throw DamException.invalid("Enter something to search for");
@@ -124,12 +125,20 @@ class AssetService {
 			sort(files);
 			Map<String, List<String>> foundIn = DamContent.searchAttachments(session, text);
 			Set<String> listed = files.stream().map(AssetService::pathOf).collect(Collectors.toSet());
+			List<SearchPage.FoundFolder> folders = new ArrayList<>();
 			for (String path : foundIn.keySet()) {
-				if (!listed.contains(path)) {
-					files.add(session.getNode(path));
+				Node owner = session.getNode(path);
+				if (owner.isNodeType("nt:folder")) {
+					String relative = DamContent.relativePath(owner);
+					folders.add(new SearchPage.FoundFolder("/".equals(relative) ? "All assets" : owner.getName(),
+							relative, foundIn.get(path)));
+				}
+				else if (!listed.contains(path)) {
+					files.add(owner);
 				}
 			}
-			return page(files, foundIn, offset, limit);
+			AssetPage page = page(files, foundIn, offset, limit);
+			return new SearchPage(page.items(), page.total(), offset, limit, folders);
 		});
 	}
 

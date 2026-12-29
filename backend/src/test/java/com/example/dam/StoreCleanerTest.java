@@ -79,7 +79,7 @@ class StoreCleanerTest {
 			assets.upload("/", file("kept.bin", bytes()));
 			assets.describe("/kept.bin", new Metadata("Kept", "still here", List.of("one")));
 			for (int time = 0; time < 10; time++) {
-				app.getBean(AttachmentService.class).save("/kept.bin", "rules.md", ("friendly " + time).getBytes(), false);
+				app.getBean(AttachmentService.class).save(AttachmentService.file("/kept.bin"), "rules.md", ("friendly " + time).getBytes(), false);
 			}
 			kept = replace(assets, "/kept.bin");
 
@@ -113,7 +113,7 @@ class StoreCleanerTest {
 		AssetService assets = app.getBean(AssetService.class);
 		assertThat(read(app, "/kept.bin")).isEqualTo(kept);
 		assertThat(assets.get("/kept.bin").title()).isEqualTo("Kept");
-		assertThat(app.getBean(AttachmentService.class).read("/kept.bin", "rules.md")).isEqualTo("friendly 9");
+		assertThat(app.getBean(AttachmentService.class).read(AttachmentService.file("/kept.bin"), "rules.md")).isEqualTo("friendly 9");
 		assertThat(assets.search("friendly", 0, 10).items()).extracting(Asset::name).containsExactly("kept.bin");
 		assertThat(assets.thumbnail("/photo.png")).isNotEmpty();
 	}
@@ -134,7 +134,7 @@ class StoreCleanerTest {
 			trash.restore(trash.list().getFirst().id());
 			assertThat(read(app, "/trashed.bin")).isEqualTo(trashed);
 			// The store and its index can still be written to.
-			app.getBean(AttachmentService.class).save("/trashed.bin", "a.md", "afterwards".getBytes(), false);
+			app.getBean(AttachmentService.class).save(AttachmentService.file("/trashed.bin"), "a.md", "afterwards".getBytes(), false);
 			assertThat(app.getBean(AssetService.class).search("afterwards", 0, 10).total()).isEqualTo(1);
 		}
 	}

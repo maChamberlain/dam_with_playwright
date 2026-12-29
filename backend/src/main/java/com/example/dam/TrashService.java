@@ -138,7 +138,10 @@ class TrashService {
 		from.getNodes().forEachRemaining(child -> children.add((Node) child));
 		for (Node child : children) {
 			String name = child.getName();
-			if (child.isNodeType("nt:file") || !to.hasNode(name)) {
+			if (AttachmentService.isContainer(child)) {
+				AttachmentService.moveAll(from, to);
+			}
+			else if (child.isNodeType("nt:file") || !to.hasNode(name)) {
 				DamContent.move(child, new Destination(DamContent.relativePath(to), name));
 			}
 			else if (canMerge(child, to)) {

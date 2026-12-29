@@ -182,7 +182,7 @@ class DamContent {
 	}
 
 	/**
-	 * The attachments that have every word of the text, by the path of their file. Files with whole
+	 * The attachments that have every word of the text, by the path of their file or folder. Those with whole
 	 * words come before those where a word only starts the same, and better matches first.
 	 */
 	static Map<String, List<String>> searchAttachments(Session session, String text) throws RepositoryException {
@@ -201,7 +201,7 @@ class DamContent {
 			while (attachments.hasNext()) {
 				Node attachment = attachments.nextNode();
 				List<String> names = found.computeIfAbsent(attachment.getParent().getParent().getPath(),
-						file -> new ArrayList<>());
+						owner -> new ArrayList<>());
 				if (!names.contains(attachment.getName())) {
 					names.add(attachment.getName());
 				}
@@ -263,11 +263,12 @@ class DamContent {
 		if (name == null || name.isBlank() || !name.equals(name.strip()) || ".".equals(name) || "..".equals(name)
 				|| FORBIDDEN.matcher(name).find()) {
 			throw DamException.invalid(
-					("attachment".equals(kind) ? "An " : "A ") + kind + " name cannot be blank, start or end with a space, be . or .., or contain / : [ ] | *");
+					("attachment".equals(kind) ? "An " : "A ") + kind
+							+ " name cannot be blank, start or end with a space, be . or .., or contain / : [ ] | *");
 		}
 	}
 
 	static String relativePath(Node node) throws RepositoryException {
-		return node.getPath().substring(ROOT.length());
+		return ROOT.equals(node.getPath()) ? "/" : node.getPath().substring(ROOT.length());
 	}
 }

@@ -37,9 +37,12 @@ class AssetController {
 		return assets.list(folder, recursive, offset, limit);
 	}
 
-	/** Files in any folder whose name, title or tag contains the text, or with an attachment that has its words. */
+	/**
+	 * Files in any folder whose name, title or tag contains the text, and files and folders with an
+	 * attachment that has its words.
+	 */
 	@GetMapping("/search")
-	AssetPage search(@RequestParam String q, @RequestParam(defaultValue = "0") int offset,
+	SearchPage search(@RequestParam String q, @RequestParam(defaultValue = "0") int offset,
 			@RequestParam(defaultValue = "20") int limit) throws RepositoryException {
 		return assets.search(q, offset, limit);
 	}

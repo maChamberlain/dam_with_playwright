@@ -35,13 +35,26 @@ class AttachmentController {
 
 	@GetMapping
 	List<Attachment> list(@RequestParam String path) throws RepositoryException {
-		return attachments.list(path);
+		return attachments.list(AttachmentService.file(path));
 	}
 
 	/** The text itself, exactly as it was saved. */
 	@GetMapping("/content")
 	ResponseEntity<byte[]> content(@RequestParam String path, @RequestParam String name) throws RepositoryException {
-		String text = attachments.read(path, name);
+		return asText(name, attachments.read(AttachmentService.file(path), name));
+	}
+
+	/**
+	 * Everything that counts for a file: what is attached to the folders it is in, from the top down, and
+	 * then to the file itself.
+	 */
+	@GetMapping("/applying")
+	List<Applying> applying(@RequestParam String path, @RequestParam(defaultValue = "false") boolean text)
+			throws RepositoryException {
+		return attachments.applying(path, text);
+	}
+
+	static ResponseEntity<byte[]> asText(String name, String text) {
 		return ResponseEntity.ok()
 				.contentType(new MediaType(MediaType.parseMediaType(Attachment.typeOf(name)), StandardCharsets.UTF_8))
 				.header("X-Content-Type-Options", "nosniff")
@@ -53,14 +66,18 @@ class AttachmentController {
 	Asset save(@RequestParam String path, @RequestParam String name,
 			@RequestHeader(name = HttpHeaders.IF_NONE_MATCH, required = false) String ifNoneMatch, InputStream body)
 			throws RepositoryException, IOException {
-		// One byte more than allowed is enough to refuse it, without reading the rest.
-		attachments.save(path, name, body.readNBytes(AttachmentService.MAX_BYTES + 1), "*".equals(ifNoneMatch));
+		attachments.save(AttachmentService.file(path), name, limited(body), "*".equals(ifNoneMatch));
 		return assets.get(path);
+	}
+
+	/** One byte more than allowed is enough to refuse it, without reading the rest. */
+	static byte[] limited(InputStream body) throws IOException {
+		return body.readNBytes(AttachmentService.MAX_BYTES + 1);
 	}
 
 	@DeleteMapping
 	@ResponseStatus(HttpStatus.NO_CONTENT)
 	void delete(@RequestParam String path, @RequestParam String name) throws RepositoryException {
-		attachments.delete(path, name);
+		attachments.delete(AttachmentService.file(path), name);
 	}
 }

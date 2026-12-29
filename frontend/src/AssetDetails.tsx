@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type SubmitEvent } from 'react'
 import { contentUrl, deleteAsset, moveAsset, saveMetadata, thumbnailUrl, type Asset } from './api.ts'
 import Attachments from './Attachments.tsx'
+import FromFolders from './FromFolders.tsx'
 import DeleteButton from './DeleteButton.tsx'
 import MoveForm from './MoveForm.tsx'
 import ReplaceForm from './ReplaceForm.tsx'
@@ -9,6 +10,9 @@ import { readableSize } from './sizes.ts'
 
 type Props = {
   asset: Asset
+  /** A change means that something may have been attached to a folder. */
+  version: number
+  onOpenFolder: (path: string) => void
   onSaved: (updated: Asset) => void
   onDeleted: () => void
   onMoved: (moved: Asset) => void
@@ -16,7 +20,7 @@ type Props = {
 }
 
 /** A panel with everything about one file. It can be described, downloaded, moved and deleted here. */
-function AssetDetails({ asset, onSaved, onDeleted, onMoved, onClose }: Props) {
+function AssetDetails({ asset, version, onOpenFolder, onSaved, onDeleted, onMoved, onClose }: Props) {
   // Kept here, so reloading the list does not overwrite what is being typed.
   const [title, setTitle] = useState(asset.title)
   const [description, setDescription] = useState(asset.description)
@@ -96,7 +100,14 @@ function AssetDetails({ asset, onSaved, onDeleted, onMoved, onClose }: Props) {
           </>
         )}
       </p>
-      <Attachments asset={asset} onSaved={onSaved} />
+      <Attachments
+        label="Attachments"
+        heading="Attachments"
+        owner={{ kind: 'file', path: asset.path }}
+        attachments={asset.attachments}
+        onChanged={(attachments) => onSaved({ ...asset, attachments })}
+      />
+      <FromFolders path={asset.path} version={version} onOpenFolder={onOpenFolder} />
       <form aria-label={`Details of ${asset.name}`} onSubmit={submit}>
         <p>
           <label>

@@ -51,3 +51,4 @@
 - 2026-12-28: Drafted plan 010 (disk clean-up) after trying Oak's clean-up on throwaway stores: it works at startup, not while running.
 - 2026-12-28: Plan 010 done: disk clean-up at startup. Backend and all 174 Playwright tests pass. A copy of the real store went from 2407 to 1166 KB with the same contents as an uncleaned copy; the real store was not touched. No UI change.
 - 2026-12-28: Committed plan 010, fast-forwarded main and pushed it.
+- 2026-12-28: Plan 011 done: attachments on folders, which count for the files inside, in search and in the details of a file. Backend, 103 UI and 186 Playwright tests, build and lint pass; screenshots checked.

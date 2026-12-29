@@ -10,6 +10,7 @@ import java.util.List;
 import javax.jcr.Node;
 import javax.jcr.NodeIterator;
 import javax.jcr.RepositoryException;
+import javax.jcr.Session;
 
 import org.springframework.stereotype.Service;
 import tools.jackson.core.JacksonException;
@@ -17,7 +18,8 @@ import tools.jackson.databind.DeserializationFeature;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * Text documents that belong to a file. They are kept under its node, so they go wherever it goes.
+ * Text documents that belong to a file or a folder. They are kept under its node, so they go wherever
+ * it goes. Those of a folder count for every file inside it.
  */
 @Service
 class AttachmentService {
@@ -38,11 +40,47 @@ class AttachmentService {
 		this.content = content;
 	}
 
-	List<Attachment> list(String path) throws RepositoryException {
-		return content.inSession(session -> of(DamContent.file(session, path)));
+	/** Finds the file or folder that attachments belong to. */
+	interface Owner {
+		Node in(Session session) throws RepositoryException;
 	}
 
-	/** The attachments of a file, in name order. */
+	static Owner file(String path) {
+		return session -> DamContent.file(session, path);
+	}
+
+	static Owner folder(String path) {
+		return session -> DamContent.folder(session, path);
+	}
+
+	List<Attachment> list(Owner owner) throws RepositoryException {
+		return content.inSession(session -> of(owner.in(session)));
+	}
+
+	/**
+	 * Everything that counts for a file: the attachments of the top folder, of each folder on the way, and
+	 * its own. Names can be there more than once. The closest to the file is last.
+	 */
+	List<Applying> applying(String path, boolean withText) throws RepositoryException {
+		return content.inSession(session -> {
+			Node file = DamContent.file(session, path);
+			List<Node> owners = new ArrayList<>(List.of(file));
+			while (!owners.getFirst().getPath().equals(DamContent.ROOT)) {
+				owners.addFirst(owners.getFirst().getParent());
+			}
+			List<Applying> applying = new ArrayList<>();
+			for (Node owner : owners) {
+				for (Attachment attachment : of(owner)) {
+					applying.add(new Applying(DamContent.relativePath(owner), owner == file ? "file" : "folder",
+							attachment.name(), attachment.type(), attachment.size(),
+							withText ? textOf(existing(owner, attachment.name())) : null));
+				}
+			}
+			return applying;
+		});
+	}
+
+	/** The attachments of a file or folder, in name order. */
 	static List<Attachment> of(Node file) throws RepositoryException {
 		List<Attachment> attachments = new ArrayList<>();
 		if (file.hasNode(CONTAINER)) {
@@ -58,13 +96,16 @@ class AttachmentService {
 		return attachments;
 	}
 
-	String read(String path, String name) throws RepositoryException {
-		return content.inSession(
-				session -> existing(DamContent.file(session, path), name).getProperty("dam:text").getString());
+	String read(Owner owner, String name) throws RepositoryException {
+		return content.inSession(session -> textOf(existing(owner.in(session), name)));
+	}
+
+	private static String textOf(Node attachment) throws RepositoryException {
+		return attachment.getProperty("dam:text").getString();
 	}
 
 	/** Creates an attachment or, unless it may only be created, replaces its text. */
-	void save(String path, String name, byte[] bytes, boolean onlyCreate) throws RepositoryException {
+	void save(Owner owner, String name, byte[] bytes, boolean onlyCreate) throws RepositoryException {
 		DamContent.requireValidName("attachment", name);
 		if (bytes.length > MAX_BYTES) {
 			throw DamException.tooLarge("An attachment can be at most " + MAX_BYTES / 1024 + " KB");
@@ -74,16 +115,13 @@ class AttachmentService {
 			requireJson(name, text);
 		}
 		content.inSession(session -> content.change(session, current -> {
-			Node file = DamContent.file(current, path);
-			file.addMixin("dam:attachable");
-			Node container = file.hasNode(CONTAINER) ? file.getNode(CONTAINER)
-					: file.addNode(CONTAINER, "dam:attachments");
+			Node container = containerOf(owner.in(current));
 			boolean exists = container.hasNode(name);
 			if (exists && onlyCreate) {
 				throw DamException.duplicate("An attachment with that name already exists");
 			}
 			if (!exists && container.getNodes().getSize() >= MAX_ATTACHMENTS) {
-				throw DamException.invalid("A file can have at most " + MAX_ATTACHMENTS + " attachments");
+				throw DamException.invalid("There can be at most " + MAX_ATTACHMENTS + " attachments");
 			}
 			Node attachment = exists ? container.getNode(name) : container.addNode(name, "dam:attachment");
 			attachment.setProperty("dam:name", name);
@@ -93,11 +131,45 @@ class AttachmentService {
 		}));
 	}
 
-	void delete(String path, String name) throws RepositoryException {
+	void delete(Owner owner, String name) throws RepositoryException {
 		content.inSession(session -> content.change(session, current -> {
-			existing(DamContent.file(current, path), name).remove();
+			Node attachment = existing(owner.in(current), name);
+			Node container = attachment.getParent();
+			attachment.remove();
+			// Or a folder without anything in it would not count as empty.
+			if (!container.hasNodes()) {
+				container.remove();
+			}
 			return null;
 		}));
+	}
+
+	/** Where the attachments of a file or folder are kept, created if there are none yet. */
+	private static Node containerOf(Node owner) throws RepositoryException {
+		owner.addMixin("dam:attachable");
+		return owner.hasNode(CONTAINER) ? owner.getNode(CONTAINER) : owner.addNode(CONTAINER, "dam:attachments");
+	}
+
+	/**
+	 * Moves the attachments of one folder to another. One whose name is taken gets a number. There can be more
+	 * than usual afterwards, as none may be lost. The caller saves.
+	 */
+	static void moveAll(Node from, Node to) throws RepositoryException {
+		if (!from.hasNode(CONTAINER)) {
+			return;
+		}
+		Node target = containerOf(to);
+		for (Attachment attachment : of(from)) {
+			String name = FreeName.forFile(attachment.name(), target::hasNode);
+			String path = target.getPath() + "/" + name;
+			from.getSession().move(existing(from, attachment.name()).getPath(), path);
+			from.getSession().getNode(path).setProperty("dam:name", name);
+		}
+		from.getNode(CONTAINER).remove();
+	}
+
+	static boolean isContainer(Node node) throws RepositoryException {
+		return CONTAINER.equals(node.getName());
 	}
 
 	private static Node existing(Node file, String name) throws RepositoryException {

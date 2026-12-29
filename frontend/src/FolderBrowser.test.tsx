@@ -10,6 +10,8 @@ let uploadedTo: string[]
 let files: Record<string, string[]>
 
 const server = setupServer(
+  http.get('*/api/folders/attachments', () => HttpResponse.json([])),
+  http.get('*/api/assets/attachments/applying', () => HttpResponse.json([])),
   http.get('*/api/folders', ({ request }) => {
     const parent = new URL(request.url).searchParams.get('parent')!
     return HttpResponse.json(folders[parent] ?? [])

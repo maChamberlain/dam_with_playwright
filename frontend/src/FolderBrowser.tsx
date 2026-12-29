@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState, type SubmitEvent } from 'react'
 import AssetList from './AssetList.tsx'
 import DeleteButton from './DeleteButton.tsx'
+import FolderAttachments from './FolderAttachments.tsx'
 import MoveForm from './MoveForm.tsx'
 import SelectBox from './SelectBox.tsx'
 import SelectionBar from './SelectionBar.tsx'
@@ -22,6 +23,8 @@ function FolderBrowser() {
   // While this is set, the search results replace the open folder.
   const [search, setSearch] = useState<string>()
   const [inTrash, setInTrash] = useState(false)
+  // The folder that was opened for its attachments. The count makes opening the same one again work.
+  const [opened, setOpened] = useState({ path: '', count: 0 })
 
   useEffect(() => {
     // Aborting stops a slow response for a previous folder from replacing this one.
@@ -35,6 +38,13 @@ function FolderBrowser() {
   }, [path, version])
 
   const reload = useCallback(() => setVersion((current) => current + 1), [])
+
+  function openAttachments(folder: string) {
+    setSearch(undefined)
+    setPath(folder)
+    setOpened(({ count }) => ({ path: folder, count: count + 1 }))
+  }
+
   const current = listing.path === path ? listing : { path }
   const segments = path.split('/').filter(Boolean)
   // Held here so that the report of an upload outlasts a look at another folder or a search.
@@ -71,7 +81,13 @@ function FolderBrowser() {
         />
         <SelectionBar selection={selection} />
         <div className="panels">
-          <AssetList key={`search:${search}`} search={search} version={version} selection={selection} />
+          <AssetList
+            key={`search:${search}`}
+            search={search}
+            version={version}
+            selection={selection}
+            onOpenFolder={openAttachments}
+          />
         </div>
       </section>
     )
@@ -143,6 +159,14 @@ function FolderBrowser() {
           {/* Keyed by path so a typed name or error does not follow you to another folder. */}
           <NewFolderForm key={path} parent={path} onCreated={reload} />
 
+          <FolderAttachments
+            key={`attachments:${path}:${opened.path === path ? opened.count : ''}`}
+            path={path}
+            version={version}
+            startOpen={opened.path === path}
+            onChanged={reload}
+          />
+
           {segments.length > 0 && (
             <MoveForm
               key={`move:${path}`}
@@ -175,7 +199,13 @@ function FolderBrowser() {
           )}
         </section>
         {/* Keyed by path so each folder opens at its first page. */}
-        <AssetList key={`files:${path}`} folder={path} version={version} selection={selection}>
+        <AssetList
+          key={`files:${path}`}
+          folder={path}
+          version={version}
+          selection={selection}
+          onOpenFolder={openAttachments}
+        >
           <UploadForm
             results={uploads.results.filter((result) => result.folder === path)}
             progress={uploads.progress}

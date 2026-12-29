@@ -1,10 +1,10 @@
 import { expect, test } from '@playwright/test'
-import { newFolder, png, unique, uploadImage } from './api/client.ts'
+import { createFolder, newFolder, png, uploaded, uploadImage, word as newWord } from './api/client.ts'
 
 test('attach rules to a file, find the file by them, and replace its contents', async ({ page, request }) => {
   const folder = await newFolder(request, 'attach')
   await uploadImage(request, folder, 'banner.png')
-  const word = unique('w').replaceAll('-', '')
+  const word = newWord()
   page.on('dialog', (dialog) => dialog.accept())
   await page.goto('/')
   await page.getByRole('button', { name: folder.slice(1), exact: true }).click()
@@ -45,4 +45,42 @@ test('attach rules to a file, find the file by them, and replace its contents', 
     await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth),
   ).toBe(0)
   await page.screenshot({ path: '../_temporary/playwright/attachments-narrow.png' })
+})
+
+test('attach rules to a folder, and see that they count for a file further inside', async ({ page, request }) => {
+  const folder = await newFolder(request, 'house')
+  expect((await createFolder(request, folder, 'inner')).status()).toBe(201)
+  await uploaded(request, `${folder}/inner`, 'brochure.txt')
+  const id = newWord()
+  await page.goto('/')
+  await page.getByRole('button', { name: folder.slice(1), exact: true }).click()
+
+  await page.getByRole('button', { name: 'Folder attachments (0)' }).click()
+  await page.getByRole('button', { name: 'Add attachment' }).click()
+  await page.getByLabel('Attachment name').fill('agent-rules.md')
+  await page.getByRole('textbox', { name: 'Text', exact: true }).fill(`Use British ${id} spelling`)
+  await page.getByRole('button', { name: 'Save attachment' }).click()
+  await expect(page.getByRole('button', { name: 'Folder attachments (1)' })).toBeVisible()
+  await page.screenshot({ path: '../_temporary/playwright/folder-attachments-wide.png' })
+
+  await page.getByRole('button', { name: 'inner', exact: true }).click()
+  await page.getByRole('button', { name: 'brochure.txt' }).click()
+  const inherited = page.getByRole('list', { name: 'From folders' })
+  await expect(inherited).toContainText(`agent-rules.md from ${folder}`)
+  await page.setViewportSize({ width: 360, height: 800 })
+  await inherited.scrollIntoViewIfNeeded()
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth),
+  ).toBe(0)
+  await page.screenshot({ path: '../_temporary/playwright/folder-attachments-narrow.png' })
+  await page.setViewportSize({ width: 1280, height: 800 })
+
+  await page.getByLabel('Search all files').fill(id)
+  await page.getByRole('button', { name: 'Search', exact: true }).click()
+  const found = page.getByRole('list', { name: 'Folders found' })
+  await expect(found).toContainText('Found in agent-rules.md')
+  await page.screenshot({ path: '../_temporary/playwright/folder-search.png' })
+  await found.getByRole('button', { name: folder }).click()
+  await page.getByRole('button', { name: 'agent-rules.md' }).click()
+  await expect(page.getByRole('textbox', { name: 'Text', exact: true })).toHaveValue(`Use British ${id} spelling`)
 })

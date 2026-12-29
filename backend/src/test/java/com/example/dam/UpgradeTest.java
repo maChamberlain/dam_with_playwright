@@ -31,7 +31,7 @@ class UpgradeTest {
 			}
 
 			DamContent content = new DamContent(storage.repository());
-			new AttachmentService(content).save("/old.txt", "rules.md", "friendly".getBytes(), false);
+			new AttachmentService(content).save(AttachmentService.file("/old.txt"), "rules.md", "friendly".getBytes(), false);
 			// Starting again changes nothing.
 			new DamContent(storage.repository());
 

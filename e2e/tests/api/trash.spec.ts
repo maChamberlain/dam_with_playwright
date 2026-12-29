@@ -1,16 +1,21 @@
 import { expect, test, type APIRequestContext } from '@playwright/test'
 import {
+  attached,
+  attachToFolder,
   createFolder,
   expectRefusal,
   expectThumbnailStatus,
   list,
   listed,
   newFolder,
+  readAttachment,
+  readFolderAttachment,
   saveMetadata,
   text,
   unique,
   uploaded,
   uploadImage,
+  word,
 } from './client.ts'
 
 // Emptying the trash affects every test that uses it, so they are all in this file, including the
@@ -34,6 +39,115 @@ async function trashed(request: APIRequestContext, kind: 'assets' | 'folders', p
 }
 
 const restore = (request: APIRequestContext, id: string) => request.post(`/api/trash/${id}/restore`)
+
+/** The files and folders with an attachment that has these words. */
+async function results(request: APIRequestContext, q: string) {
+  const response = await request.get('/api/assets/search', { params: { q } })
+  const { items, folders } = await response.json()
+  return [...folders, ...items].map(({ name, foundIn }: { name: string; foundIn: string[] }) => [name, foundIn])
+}
+
+test('keeps attachments through a rename, a move, the trash and a restore', async ({ request }) => {
+  const folder = await newFolder(request)
+  const path = `${folder}/a.docx`
+  await uploaded(request, folder, 'a.docx')
+  await attached(request, path, 'a.md', 'kept')
+  await createFolder(request, folder, 'inner')
+  const moved = await request.post('/api/assets/move', {
+    params: { path },
+    data: { folder: `${folder}/inner`, name: 'b.docx' },
+  })
+  expect(moved.status()).toBe(200)
+  const now = `${folder}/inner/b.docx`
+  expect(await (await readAttachment(request, now, 'a.md')).text()).toBe('kept')
+
+  const { id } = await trashed(request, 'assets', now)
+  expect((await restore(request, id)).status()).toBe(200)
+
+  expect(await (await readAttachment(request, now, 'a.md')).text()).toBe('kept')
+})
+
+test('no longer finds text that was changed, deleted or put in the trash', async ({ request }) => {
+  const folder = await newFolder(request)
+  const path = `${folder}/a.docx`
+  await uploaded(request, folder, 'a.docx')
+  const [before, after] = [word(), word()]
+  await attached(request, path, 'a.md', before)
+  await attached(request, path, 'a.md', after)
+  expect(await results(request, before)).toEqual([])
+  expect(await results(request, after)).toHaveLength(1)
+
+  await request.post('/api/assets/move', { params: { path }, data: { folder, name: 'b.docx' } })
+  expect(await results(request, after)).toEqual([['b.docx', ['a.md']]])
+
+  const { id } = await trashed(request, 'assets', `${folder}/b.docx`)
+  expect(await results(request, after)).toEqual([])
+  await restore(request, id)
+  expect(await results(request, after)).toHaveLength(1)
+
+  await request.delete('/api/assets/attachments', { params: { path: `${folder}/b.docx`, name: 'a.md' } })
+  expect(await results(request, after)).toEqual([])
+})
+
+test('keeps the attachments of a folder through a rename, the trash and a restore', async ({ request }) => {
+  const [folder, id] = [await newFolder(request), word()]
+  await createFolder(request, folder, 'old')
+  expect((await attachToFolder(request, `${folder}/old`, 'rules.md', id)).status()).toBe(200)
+  const moved = await request.post('/api/folders/move', { params: { path: `${folder}/old` }, data: { folder, name: 'new' } })
+  expect(moved.status()).toBe(200)
+  expect(await results(request, id)).toEqual([['new', ['rules.md']]])
+
+  const item = await trashed(request, 'folders', `${folder}/new`)
+  expect(await results(request, id)).toEqual([])
+  expect((await restore(request, item.id)).status()).toBe(200)
+
+  expect(await (await readFolderAttachment(request, `${folder}/new`, 'rules.md')).text()).toBe(id)
+  expect(await results(request, id)).toEqual([['new', ['rules.md']]])
+})
+
+test('keeps the attachments of both when a restored folder is merged, at every level', async ({ request }) => {
+  const folder = await newFolder(request)
+  const [path, id] = [`${folder}/a`, word()]
+  const make = async (text: string) => {
+    await createFolder(request, folder, 'a')
+    await createFolder(request, path, 'b')
+    for (const place of [path, `${path}/b`]) {
+      expect((await attachToFolder(request, place, 'rules.md', `${text} ${id}`)).status()).toBe(200)
+    }
+  }
+  await make('first')
+  expect((await attachToFolder(request, path, 'only.md', 'x')).status()).toBe(200)
+  const item = await trashed(request, 'folders', path)
+  await make('second')
+
+  const restored = await restore(request, item.id)
+
+  expect(await restored.json()).toEqual({ path, left: [] })
+  for (const place of [path, `${path}/b`]) {
+    const read = async (name: string) => (await readFolderAttachment(request, place, name)).text()
+    expect(await read('rules.md')).toBe(`second ${id}`)
+    expect(await read('rules(1).md')).toBe(`first ${id}`)
+  }
+  expect(await (await readFolderAttachment(request, path, 'only.md')).text()).toBe('x')
+  // The index knows it by its new name. They match equally well, so they can be in any order.
+  expect((await results(request, id)).sort()).toEqual([
+    ['a', ['rules(1).md', 'rules.md']],
+    ['b', ['rules(1).md', 'rules.md']],
+  ])
+  expect((await trash(request)).some(({ id: left }) => left === item.id)).toBe(false)
+})
+
+test('merges the attachments of a restored folder into one that has none', async ({ request }) => {
+  const folder = await newFolder(request)
+  await createFolder(request, folder, 'a')
+  await attachToFolder(request, `${folder}/a`, 'rules.md', 'kept')
+  const { id } = await trashed(request, 'folders', `${folder}/a`)
+  await createFolder(request, folder, 'a')
+
+  expect((await restore(request, id)).status()).toBe(200)
+
+  expect(await (await readFolderAttachment(request, `${folder}/a`, 'rules.md')).text()).toBe('kept')
+})
 
 test('moves a deleted file to the trash, out of lists and searches', async ({ request }) => {
   const folder = await newFolder(request)

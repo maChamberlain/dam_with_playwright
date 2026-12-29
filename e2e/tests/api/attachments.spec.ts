@@ -2,12 +2,12 @@ import { expect, test, type APIRequestContext } from '@playwright/test'
 import {
   attach,
   attached,
-  createFolder,
   expectRefusal,
   listed,
   newFolder,
-  unique,
+  readAttachment,
   uploaded,
+  word,
   type AssetPage,
 } from './client.ts'
 
@@ -19,9 +19,6 @@ test.beforeEach(async ({ request }) => {
   path = `${folder}/a.docx`
   await uploaded(request, folder, 'a.docx')
 })
-
-const read = (request: APIRequestContext, of: string, name: string) =>
-  request.get('/api/assets/attachments/content', { params: { path: of, name } })
 
 const names = async (request: APIRequestContext, of: string) => {
   const response = await request.get('/api/assets/attachments', { params: { path: of } })
@@ -38,7 +35,7 @@ test('attaches text to a file and gives it back exactly', async ({ request }) =>
   const attachments = [{ name: 'agent-rules.md', type: 'text/markdown', size: Buffer.byteLength(rules) }]
   expect(await response.json()).toMatchObject({ path, attachments })
   expect((await listed(request, folder)).items[0].attachments).toEqual(attachments)
-  const content = await read(request, path, 'agent-rules.md')
+  const content = await readAttachment(request, path, 'agent-rules.md')
   expect(await content.text()).toBe(rules)
   expect(content.headers()['content-type'].toLowerCase()).toBe('text/markdown;charset=utf-8')
   expect(content.headers()['x-content-type-options']).toBe('nosniff')
@@ -67,7 +64,7 @@ test('replaces the text, unless asked only to create', async ({ request }) => {
   const refused = await attach(request, path, 'a.md', 'three', { 'If-None-Match': '*' })
 
   await expectRefusal(refused, 409, 'An attachment with that name already exists')
-  expect(await (await read(request, path, 'a.md')).text()).toBe('two')
+  expect(await (await readAttachment(request, path, 'a.md')).text()).toBe('two')
   expect(await names(request, path)).toEqual(['a.md'])
 })
 
@@ -79,7 +76,7 @@ test('deletes an attachment', async ({ request }) => {
   expect((await remove()).status()).toBe(204)
 
   expect(await names(request, path)).toEqual(['b.md'])
-  await expectRefusal(await read(request, path, 'a.md'), 404, 'Attachment not found')
+  await expectRefusal(await readAttachment(request, path, 'a.md'), 404, 'Attachment not found')
   await expectRefusal(await remove(), 404, 'Attachment not found')
 })
 
@@ -91,7 +88,7 @@ for (const text of ['{"a": }', '', '{} {}']) {
 
     expect(response.status()).toBe(400)
     expect((await response.json()).detail).toContain('is not valid JSON')
-    expect(await (await read(request, path, 'data.json')).text()).toBe('{"a": 1}')
+    expect(await (await readAttachment(request, path, 'data.json')).text()).toBe('{"a": 1}')
   })
 }
 
@@ -112,7 +109,7 @@ test('allows 256 KB for each attachment, and 20 for each file', async ({ request
   )
   for (let number = 1; number < 20; number++) await attached(request, path, `${number}.txt`, 'x')
 
-  await expectRefusal(await attach(request, path, '20.txt', 'x'), 400, 'A file can have at most 20 attachments')
+  await expectRefusal(await attach(request, path, '20.txt', 'x'), 400, 'There can be at most 20 attachments')
   // One that is there can still be changed.
   await attached(request, path, '19.txt', 'y')
 })
@@ -130,33 +127,11 @@ test('attaches only to files', async ({ request }) => {
   expect((await attach(request, `${path}x`, 'a.md', 'x')).status()).toBe(404)
 })
 
-test('keeps attachments through a rename, a move, the trash and a restore', async ({ request }) => {
-  await attached(request, path, 'a.md', 'kept')
-  await createFolder(request, folder, 'inner')
-  const moved = await request.post('/api/assets/move', {
-    params: { path },
-    data: { folder: `${folder}/inner`, name: 'b.docx' },
-  })
-  expect(moved.status()).toBe(200)
-  const now = `${folder}/inner/b.docx`
-  expect(await (await read(request, now, 'a.md')).text()).toBe('kept')
-
-  expect((await request.delete('/api/assets', { params: { path: now } })).status()).toBe(204)
-  const trash: { id: string; path: string }[] = await (await request.get('/api/trash')).json()
-  const { id } = trash.find((item) => item.path === now)!
-  expect((await request.post(`/api/trash/${id}/restore`)).status()).toBe(200)
-
-  expect(await (await read(request, now, 'a.md')).text()).toBe('kept')
-})
-
 test('does not list attachments as files', async ({ request }) => {
   await attached(request, path, 'a.md', 'x')
 
   expect((await listed(request, folder, { recursive: true })).total).toBe(1)
 })
-
-/** A word that no other test has. Hyphens would make it several. */
-const word = () => unique('w').replaceAll('-', '')
 
 async function found(request: APIRequestContext, q: string): Promise<AssetPage> {
   const response = await request.get('/api/assets/search', { params: { q } })
@@ -222,26 +197,6 @@ test('finds a word at the end of a long attachment', async ({ request }) => {
   await attached(request, path, 'long.md', `${'words '.repeat(40_000)}${id}`)
 
   expect(await results(request, id)).toEqual([['a.docx', ['long.md']]])
-})
-
-test('no longer finds text that was changed, deleted or put in the trash', async ({ request }) => {
-  const [before, after] = [word(), word()]
-  await attached(request, path, 'a.md', before)
-  await attached(request, path, 'a.md', after)
-  expect(await results(request, before)).toEqual([])
-  expect(await results(request, after)).toHaveLength(1)
-
-  await request.post('/api/assets/move', { params: { path }, data: { folder, name: 'b.docx' } })
-  expect(await results(request, after)).toEqual([['b.docx', ['a.md']]])
-
-  await request.delete('/api/assets', { params: { path: `${folder}/b.docx` } })
-  expect(await results(request, after)).toEqual([])
-  const trash: { id: string; path: string }[] = await (await request.get('/api/trash')).json()
-  await request.post(`/api/trash/${trash.find((item) => item.path === `${folder}/b.docx`)!.id}/restore`)
-  expect(await results(request, after)).toHaveLength(1)
-
-  await request.delete('/api/assets/attachments', { params: { path: `${folder}/b.docx`, name: 'a.md' } })
-  expect(await results(request, after)).toEqual([])
 })
 
 test('finds the file that an attachment belongs to by the name of the attachment', async ({ request }) => {

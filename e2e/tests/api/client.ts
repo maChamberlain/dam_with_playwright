@@ -111,6 +111,24 @@ export function attach(
   })
 }
 
+export const readAttachment = (request: APIRequestContext, path: string, name: string) =>
+  request.get('/api/assets/attachments/content', { params: { path, name } })
+
+/** Saves text that belongs to a folder, and so counts for every file in it. */
+export function attachToFolder(request: APIRequestContext, path: string, name: string, text: string) {
+  return request.put('/api/folders/attachments', {
+    params: { path, name },
+    headers: { 'Content-Type': 'text/plain' },
+    data: Buffer.from(text),
+  })
+}
+
+export const readFolderAttachment = (request: APIRequestContext, path: string, name: string) =>
+  request.get('/api/folders/attachments/content', { params: { path, name } })
+
+/** A word that no other test has. Hyphens would make it several. */
+export const word = () => unique('w').replaceAll('-', '')
+
 /** Attaches and expects it to work. */
 export async function attached(...args: Parameters<typeof attach>) {
   expect((await attach(...args)).status()).toBe(200)

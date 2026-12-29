@@ -44,7 +44,7 @@ class PersistenceTest {
 					.upload("/Kept", new MockMultipartFile("file", "big.bin", null, content));
 			app.getBean(AssetService.class)
 					.describe("/Kept/big.bin", new Metadata("Big", null, List.of("kept")));
-			app.getBean(AttachmentService.class).save("/Kept/big.bin", "rules.md", "friendly".getBytes(), false);
+			app.getBean(AttachmentService.class).save(AttachmentService.file("/Kept/big.bin"), "rules.md", "friendly".getBytes(), false);
 		}
 
 		try (var app = start()) {

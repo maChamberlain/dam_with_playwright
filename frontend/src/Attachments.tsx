@@ -1,15 +1,23 @@
 import { useRef, useState, type ChangeEvent, type SubmitEvent } from 'react'
 import DeleteButton from './DeleteButton.tsx'
-import { deleteAttachment, readAttachment, saveAttachment, type Asset } from './api.ts'
+import { deleteAttachment, readAttachment, saveAttachment, type Attachment, type Owner } from './api.ts'
 import { readableSize } from './sizes.ts'
 
 /** What is being edited. One that is not saved yet is new. */
 type Draft = { isNew: boolean; name: string; text: string }
 
-type Props = { asset: Asset; onSaved: (updated: Asset) => void }
+type Props = {
+  label: string
+  /** Shown above the list, when nothing else says what it is. */
+  heading?: string
+  help?: string
+  owner: Owner
+  attachments: Attachment[]
+  onChanged: (attachments: Attachment[]) => void
+}
 
-/** The text documents that belong to a file, such as rules for an agent that edits it. */
-function Attachments({ asset, onSaved }: Props) {
+/** The text documents that belong to a file or folder, such as rules for an agent. */
+function Attachments({ label, heading, help, owner, attachments, onChanged }: Props) {
   const [draft, setDraft] = useState<Draft>()
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
@@ -35,7 +43,7 @@ function Attachments({ asset, onSaved }: Props) {
     latest.current = name
     setError('')
     try {
-      const text = await readAttachment(asset.path, name)
+      const text = await readAttachment(owner, name)
       if (latest.current === name) edit({ isNew: false, name, text })
     } catch (failure) {
       if (latest.current === name) setError((failure as Error).message)
@@ -43,29 +51,34 @@ function Attachments({ asset, onSaved }: Props) {
   }
 
   return (
-    <section aria-label="Attachments" className="attachments">
-      <h4>Attachments</h4>
+    <section aria-label={label} className="attachments">
+      {heading && <h4>{heading}</h4>}
+      {help && (
+        <p>
+          <small>{help}</small>
+        </p>
+      )}
       {draft ? (
         <Editor
-          asset={asset}
+          owner={owner}
           draft={draft}
-          onSaved={(updated, name) => {
+          onSaved={(saved, name) => {
             finish(`Saved ${name}`)
-            onSaved(updated)
+            onChanged(saved)
           }}
           onDeleted={() => {
             finish(`Deleted ${draft.name}`)
-            onSaved({ ...asset, attachments: asset.attachments.filter(({ name }) => name !== draft.name) })
+            onChanged(attachments.filter(({ name }) => name !== draft.name))
           }}
           onCancel={() => finish('')}
         />
       ) : (
         <>
-          {asset.attachments.length === 0 ? (
+          {attachments.length === 0 ? (
             <p>Nothing attached yet</p>
           ) : (
             <ul>
-              {asset.attachments.map(({ name, size }) => (
+              {attachments.map(({ name, size }) => (
                 <li key={name}>
                   <button type="button" onClick={() => open(name)}>
                     {name}
@@ -91,14 +104,14 @@ function Attachments({ asset, onSaved }: Props) {
 }
 
 type EditorProps = {
-  asset: Asset
+  owner: Owner
   draft: Draft
-  onSaved: (updated: Asset, name: string) => void
+  onSaved: (attachments: Attachment[], name: string) => void
   onDeleted: () => void
   onCancel: () => void
 }
 
-function Editor({ asset, draft, onSaved, onDeleted, onCancel }: EditorProps) {
+function Editor({ owner, draft, onSaved, onDeleted, onCancel }: EditorProps) {
   const { isNew } = draft
   const [name, setName] = useState(draft.name)
   const [text, setText] = useState(draft.text)
@@ -110,7 +123,7 @@ function Editor({ asset, draft, onSaved, onDeleted, onCancel }: EditorProps) {
     setSaving(true)
     setError('')
     try {
-      onSaved(await saveAttachment(asset.path, name, text, isNew), name)
+      onSaved(await saveAttachment(owner, name, text, isNew), name)
     } catch (failure) {
       setError((failure as Error).message)
       setSaving(false)
@@ -170,7 +183,7 @@ function Editor({ asset, draft, onSaved, onDeleted, onCancel }: EditorProps) {
           label="Delete attachment"
           question={`Delete the attachment "${name}" forever? This cannot be undone.`}
           onDelete={async () => {
-            await deleteAttachment(asset.path, name)
+            await deleteAttachment(owner, name)
             onDeleted()
           }}
         />
