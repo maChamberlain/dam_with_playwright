@@ -89,6 +89,13 @@ section[aria-label='My password'] > * + * {
   margin-top: 1rem;
 }
 
+/* Wide enough to show a whole key. */
+.new-key input {
+  width: 30rem;
+  max-width: 100%;
+  font-family: ui-monospace, monospace;
+}
+
 /* The label of a main section. */
 h2 {
   margin: 0 0 0.5rem;

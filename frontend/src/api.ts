@@ -11,8 +11,9 @@ async function call(url: string, init: RequestInit = {}) {
   return response
 }
 
-export type Role = 'owner' | 'user'
-export type Account = { id: string; name: string; role: Role }
+export type Role = 'owner' | 'user' | 'agent'
+/** Only an agent says whether it has a key. */
+export type Account = { id: string; name: string; role: Role; hasKey?: boolean }
 
 /** Who is signed in. If it is not set up, there is no account at all yet. */
 export async function getSession(): Promise<{ setUp: boolean; account: Account | null }> {
@@ -51,8 +52,19 @@ export async function listAccounts(signal?: AbortSignal): Promise<Account[]> {
   return response.json()
 }
 
-export async function addAccount(name: string, password: string, role: Role) {
-  await send('POST', '/api/accounts', 'Could not add the account', json({ name, password, role }))
+/** An agent gets a key instead of a password, which is only ever in this answer. */
+export async function addAccount(name: string, password: string, role: Role): Promise<Account & { key?: string }> {
+  const body = role === 'agent' ? { name, role } : { name, password, role }
+  return (await send('POST', '/api/accounts', 'Could not add the account', json(body))).json()
+}
+
+/** The key it had stops working. */
+export async function renewKey(id: string): Promise<{ key: string }> {
+  return (await send('POST', `/api/accounts/${id}/key`, 'Could not make a new key')).json()
+}
+
+export async function cancelKey(id: string) {
+  await send('DELETE', `/api/accounts/${id}/key`, 'Could not cancel the key')
 }
 
 export async function removeAccount(id: string) {

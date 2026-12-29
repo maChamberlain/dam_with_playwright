@@ -72,6 +72,31 @@ class AccountServiceTest {
 	}
 
 	@Test
+	void anAgentIsNoOwnerAndCannotBecomeOne() throws Exception {
+		Account owner = first();
+		Account agent = accounts.addAgent("Editor").account();
+
+		assertThatThrownBy(() -> accounts.remove(owner.id())).hasMessage(LAST);
+		assertThatThrownBy(() -> accounts.setRole(agent.id(), Role.OWNER))
+				.hasMessage("An agent stays an agent, and nobody else can become one");
+		assertThatThrownBy(() -> accounts.setRole(owner.id(), Role.AGENT))
+				.hasMessage("An agent stays an agent, and nobody else can become one");
+	}
+
+	@Test
+	void keysAreNotStoredAsTheyAre() throws Exception {
+		AccountService.NewKey agent = accounts.addAgent("Editor");
+		String stored = content.<String, RuntimeException>inSession(session -> session
+				.getNode(AccountService.ROOT + "/" + agent.account().id()).getProperty("key").getString());
+
+		assertThat(agent.key()).startsWith("dam_").hasSizeGreaterThan(40);
+		assertThat(stored).hasSize(64).doesNotContain(agent.key());
+		// Knowing what is stored is worth nothing.
+		assertThat(accounts.byKey(stored)).isEmpty();
+		assertThat(accounts.byKey(agent.key())).contains(agent.account());
+	}
+
+	@Test
 	void anOwnerCanGoOnceThereIsAnother() throws Exception {
 		Account owner = first();
 		Account dana = accounts.add("Dana", "correct horse", Role.USER);

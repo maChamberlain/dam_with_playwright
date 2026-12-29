@@ -30,7 +30,7 @@ What is attached to a folder also counts for every file in it, and in the folder
 
 ## Use them with an agent
 
-One request gives an agent everything that counts for a file, with the text. The agent has to [sign in](api.md#sign-in) first, which also makes the command `dam`:
+One request gives an agent everything that counts for a file, with the text. [Agents](agents.md) says how to add an agent, and makes the command `dam`, which sends its key:
 
 ```sh
 dam "http://localhost:8080/api/assets/attachments/applying?path=/Marketing/brochure.docx&text=true"
@@ -51,6 +51,6 @@ The order is from All assets down to the file, so the closest is last. Attachmen
 
 To save its work, an agent [replaces the contents](api.md#files) of the file, which keeps its details and attachments. Uploading it again would make a second file.
 
-Everyone who may [change attachments](permissions.md) can change these rules, also an agent. General users may at first. Take that away from an agent's account at All assets, or [protect](using-the-app.md#protect-files-and-folders) the file or folder.
+Everyone who may [change attachments](permissions.md) can change these rules, also an agent. An agent may only do so if you gave it that permission. To stop everyone, [protect](using-the-app.md#protect-files-and-folders) the file or folder.
 
 An agent that may view a file gets everything that counts for it, also from folders it may not view.

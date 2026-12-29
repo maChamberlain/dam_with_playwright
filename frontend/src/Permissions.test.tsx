@@ -193,3 +193,18 @@ test('quick clicks all count', async () => {
   await waitFor(() => expect(details.getByRole('group', { name: 'Dana' })).toHaveAttribute('aria-busy', 'false'))
   expect(['View', 'Edit', 'Change attachments', 'Protect', 'Delete for good'].filter((name) => (box(name) as HTMLInputElement).checked)).toEqual(['View', 'Change attachments'])
 })
+
+test('an agent starts with nothing, and is not offered what it can never do', async () => {
+  const editor = { id: '3', name: 'Editor', role: 'agent', hasKey: true }
+  server.use(http.get('*/api/permissions', () => HttpResponse.json([{ account: editor, may: [], from: null }])))
+  await openBrand(true)
+  fireEvent.click(await screen.findByRole('button', { name: 'Permissions' }))
+
+  const group = within(await screen.findByRole('group', { name: 'Editor (agent)' }))
+  expect(group.getAllByRole('checkbox').map((box) => box.parentElement?.textContent?.trim())).toEqual([
+    'View',
+    'Edit',
+    'Change attachments',
+  ])
+  expect(group.getByText('Nothing given yet')).toBeInTheDocument()
+})

@@ -1,8 +1,11 @@
 package com.example.dam;
 
 import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.security.SecureRandom;
 import java.util.ArrayList;
+import java.util.Base64;
 import java.util.Comparator;
 import java.util.HexFormat;
 import java.util.List;
@@ -27,6 +30,15 @@ import org.springframework.stereotype.Service;
 class AccountService {
 
 	static final String ROOT = "/var/dam/accounts";
+
+	/** An agent with its key, which is not kept and cannot be shown again. */
+	record NewKey(Account account, String key) {
+	}
+
+	/** Makes a key easy to recognise, such as when one ends up in a file by accident. */
+	private static final String KEY_PREFIX = "dam_";
+
+	private static final String NO_PASSWORD = "An agent has a key and no password";
 
 	private static final int MAX_NAME = 50;
 
@@ -82,7 +94,9 @@ class AccountService {
 		guard.begin(given);
 		return content.inSession(session -> {
 			Node node = byName(session, given);
-			if (!matches(password, node == null ? nobody : node.getProperty("password").getString()) || node == null) {
+			// An agent has no password, and is treated as if it were not there.
+			boolean known = node != null && node.hasProperty("password");
+			if (!matches(password, known ? node.getProperty("password").getString() : nobody) || !known) {
 				throw DamException.notSignedIn("The name or password is wrong");
 			}
 			guard.succeeded(given);
@@ -104,6 +118,9 @@ class AccountService {
 
 	/** Changes someone's own password, and returns what their session continues with. */
 	SignedIn changeOwnPassword(Account account, String current, String next) throws RepositoryException {
+		if (account.role() == Role.AGENT) {
+			throw DamException.invalid(NO_PASSWORD);
+		}
 		guard.begin(account.name());
 		String before = content.inSession(session -> existing(session, account.id()).getProperty("password").getString());
 		if (!matches(current, before)) {
@@ -125,6 +142,9 @@ class AccountService {
 		String hash = hash(password);
 		return content.inSession(session -> content.change(session, current -> {
 			Node node = existing(current, id);
+			if (accountOf(node).role() == Role.AGENT) {
+				throw DamException.invalid(NO_PASSWORD);
+			}
 			node.setProperty("password", hash);
 			node.setProperty("stamp", UUID.randomUUID().toString());
 			return signedIn(node);
@@ -147,11 +167,75 @@ class AccountService {
 		return content.inSession(session -> accountOf(existing(session, id)));
 	}
 
+	/** Adds a person. For an agent, see {@link #addAgent}. */
 	Account add(String name, String password, Role role) throws RepositoryException {
 		String cleaned = cleaned(name);
 		String hash = hash(password);
 		return content.inSession(session -> content.change(session,
 				current -> accountOf(add(current, cleaned, hash, role == null ? Role.USER : role))));
+	}
+
+	NewKey addAgent(String name) throws RepositoryException {
+		String cleaned = cleaned(name);
+		String key = randomKey();
+		return content.inSession(session -> content.change(session, current -> {
+			Node node = add(current, cleaned, null, Role.AGENT);
+			node.setProperty("key", hashOfKey(key));
+			return new NewKey(accountOf(node), key);
+		}));
+	}
+
+	/** Gives an agent another key. The one it had stops working. */
+	NewKey renewKey(String id) throws RepositoryException {
+		String key = randomKey();
+		return new NewKey(saveKey(id, hashOfKey(key)), key);
+	}
+
+	/** The agent and its permissions stay, but it can do nothing until it gets another key. */
+	Account cancelKey(String id) throws RepositoryException {
+		return saveKey(id, null);
+	}
+
+	private Account saveKey(String id, String hash) throws RepositoryException {
+		return content.inSession(session -> content.change(session, current -> {
+			Node node = existing(current, id);
+			if (accountOf(node).role() != Role.AGENT) {
+				throw DamException.invalid("Only an agent has a key");
+			}
+			node.setProperty("key", hash);
+			return accountOf(node);
+		}));
+	}
+
+	/** The agent that has this key now. */
+	Optional<Account> byKey(String key) throws RepositoryException {
+		byte[] hash = hashOfKey(key).getBytes(StandardCharsets.US_ASCII);
+		return content.inSession(session -> {
+			for (Node node : nodes(session)) {
+				if (node.hasProperty("key") && MessageDigest.isEqual(hash,
+						node.getProperty("key").getString().getBytes(StandardCharsets.US_ASCII))) {
+					return Optional.of(accountOf(node));
+				}
+			}
+			return Optional.<Account>empty();
+		});
+	}
+
+	private static String randomKey() {
+		byte[] random = new byte[32];
+		new SecureRandom().nextBytes(random);
+		return KEY_PREFIX + Base64.getUrlEncoder().withoutPadding().encodeToString(random);
+	}
+
+	/** A fast hash is enough, as a random key cannot be guessed like a password can. */
+	private static String hashOfKey(String key) {
+		try {
+			byte[] hash = MessageDigest.getInstance("SHA-256").digest(key.getBytes(StandardCharsets.UTF_8));
+			return HexFormat.of().formatHex(hash);
+		}
+		catch (NoSuchAlgorithmException exception) {
+			throw new IllegalStateException(exception);
+		}
 	}
 
 	/** Returns the account that has gone. */
@@ -171,6 +255,9 @@ class AccountService {
 		}
 		return content.inSession(session -> content.change(session, current -> {
 			Node node = existing(current, id);
+			if (role == Role.AGENT || accountOf(node).role() == Role.AGENT) {
+				throw DamException.invalid("An agent stays an agent, and nobody else can become one");
+			}
 			if (role != Role.OWNER) {
 				requireAnotherOwner(current, accountOf(node));
 			}
@@ -251,8 +338,9 @@ class AccountService {
 	}
 
 	private static Account accountOf(Node node) throws RepositoryException {
-		return new Account(node.getName(), node.getProperty("name").getString(),
-				Role.valueOf(node.getProperty("role").getString()));
+		Role role = Role.valueOf(node.getProperty("role").getString());
+		return new Account(node.getName(), node.getProperty("name").getString(), role,
+				role == Role.AGENT ? node.hasProperty("key") : null);
 	}
 
 	private static SignedIn signedIn(Node node) throws RepositoryException {

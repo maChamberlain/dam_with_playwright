@@ -9,6 +9,7 @@ import {
   list,
   listed,
   newAccount,
+  newAgent,
   newFolder,
   password,
   protect,
@@ -117,6 +118,24 @@ test('restoring lets nobody see or do more than before', async ({ request, visit
   expect((await listed(hers, folder, { recursive: true })).total).toBe(2)
   expect((await restore(request, secret.id)).status()).toBe(200)
   expect((await listed(hers, folder, { recursive: true })).total).toBe(1)
+})
+
+test('merging a folder that an agent could view does not show it what is newer', async ({ request, program }) => {
+  const folder = await newFolder(request)
+  const { account, key } = await newAgent(request)
+  const its = await program(key)
+  const path = `${folder}/a`
+  await createFolder(request, folder, 'a')
+  await uploaded(request, path, 'old.txt')
+  await allow(request, path, account, ['view'])
+  const item = await trashed(request, 'folders', path)
+  await createFolder(request, folder, 'a')
+  await uploaded(request, path, 'new.txt')
+
+  expect((await restore(request, item.id)).status()).toBe(200)
+
+  expect((await listed(request, path)).total).toBe(2)
+  expect((await listed(its, '/', { recursive: true })).items.map(({ name }) => name)).not.toContain('new.txt')
 })
 
 test('merging a folder that was hidden does not show what was in it', async ({ request, visitor }) => {

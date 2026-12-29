@@ -196,3 +196,12 @@ The newest are at the end. A later one replaces an earlier one that says somethi
 - Everything in the trash keeps the inherited settings on its entry. A restore limits what comes back to those.
 - A request without an account may do nothing in Access, even if SecurityConfig would ever let it through. The app
   itself, outside a request, may do everything.
+- An agent is an account with the role agent and a random key instead of a password. Only a SHA-256 hash of the
+  key is kept: it is too long to guess, so it does not need the slow hash of a password.
+- If a request has a key, only the key counts, never a session. The CSRF check is left out for those requests, which
+  is only safe because of that.
+- Agents start with nothing, unlike general users. What an agent can never do is decided in PermissionRules, so a
+  setting in the store cannot change it.
+- An agent stays an agent, as a change of role would leave a person with a key or an agent with a password.
+- The Vite proxy uses its connections again. Each test run used about 5,700 of the 16,384 ports that Windows has for
+  outgoing connections, and holds them for minutes, so some requests timed out after a few runs in a row.

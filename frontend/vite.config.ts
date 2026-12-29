@@ -1,3 +1,4 @@
+import { Agent } from 'node:http'
 import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vitest/config'
 
@@ -14,7 +15,9 @@ export default defineConfig({
     strictPort: true,
     // Not localhost, which is tried as IPv6 too. The backend only answers on IPv4, and when that is slow on a
     // busy computer, trying both can fail.
-    proxy: { '/api': `http://127.0.0.1:${backendPort}` },
+    // Connections are used again. With a new one for each request, a few test runs in a row use up the ports of
+    // the computer, and then some requests time out.
+    proxy: { '/api': { target: `http://127.0.0.1:${backendPort}`, agent: new Agent({ keepAlive: true }) } },
   },
   test: {
     environment: 'jsdom',

@@ -64,3 +64,5 @@
 - 2026-12-28: Slice 30 done: permissions on folders and files, for each account. Backend, 127 UI and 236 Playwright tests, build and lint pass; screenshots checked.
 - 2026-12-28: Wrote docs/testing.md, the testing strategy, mainly for unit tests. No code change.
 - 2026-12-28: Committed slice 30 and the testing strategy, fast-forwarded main and pushed it. Started slice 31.
+- 2026-12-28: Slice 31 done: agents with keys, which start with nothing and never protect or delete for good. The Vite proxy reuses connections, as test runs used up the ports. Backend, 130 UI and 246 Playwright tests, build and lint pass; screenshots checked and the documented agent commands run.
+- 2026-12-28: Committed slice 31, fast-forwarded main and pushed it. Plan 013 is complete.

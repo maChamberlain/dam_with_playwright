@@ -4,7 +4,7 @@ import { setupServer } from 'msw/node'
 import { afterAll, afterEach, beforeAll, beforeEach, expect, test, vi } from 'vitest'
 import App from './App.tsx'
 
-type Account = { id: string; name: string; role: 'owner' | 'user' }
+type Account = { id: string; name: string; role: 'owner' | 'user' | 'agent'; hasKey?: boolean }
 const olive: Account = { id: '1', name: 'Olive', role: 'owner' }
 const dana: Account = { id: '2', name: 'Dana', role: 'user' }
 let setUp: boolean
@@ -49,9 +49,20 @@ const server = setupServer(
   http.get('*/api/accounts', () => only(() => HttpResponse.json(accounts))),
   http.post('*/api/accounts', async ({ request }) => {
     const { name, role } = await note(request)
-    const added = { id: '3', name, role: role as Account['role'] }
+    const agent = role === 'agent'
+    const added = { id: '3', name, role: role as Account['role'], ...(agent && { hasKey: true }) }
     accounts = [...accounts, added]
-    return HttpResponse.json(added, { status: 201 })
+    return HttpResponse.json({ ...added, ...(agent && { key: 'dam_first' }) }, { status: 201 })
+  }),
+  http.post('*/api/accounts/:id/key', async ({ request, params }) => {
+    await note(request)
+    accounts = accounts.map((each) => (each.id === params.id ? { ...each, hasKey: true } : each))
+    return HttpResponse.json({ ...accounts.find((each) => each.id === params.id), key: 'dam_second' })
+  }),
+  http.delete('*/api/accounts/:id/key', async ({ request, params }) => {
+    await note(request)
+    accounts = accounts.map((each) => (each.id === params.id ? { ...each, hasKey: false } : each))
+    return new HttpResponse(null, { status: 204 })
   }),
   http.put('*/api/accounts/:id/role', async ({ request, params }) => {
     const { role } = await note(request)
@@ -97,6 +108,7 @@ beforeEach(() => {
 afterEach(() => {
   server.resetHandlers()
   vi.restoreAllMocks()
+  Reflect.deleteProperty(navigator, 'clipboard')
 })
 afterAll(() => server.close())
 
@@ -222,6 +234,53 @@ test('an owner adds, changes and removes accounts', async () => {
   press('Remove Sam')
   await waitFor(() => expect(screen.queryByRole('row', { name: /Sam/ })).not.toBeInTheDocument())
   expect(window.confirm).toHaveBeenLastCalledWith('Remove the account "Sam"? What they uploaded stays.')
+})
+
+test('adds an agent and shows its key once', async () => {
+  const writeText = vi.fn().mockResolvedValue(undefined)
+  // The browser of these tests has no clipboard.
+  Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } })
+  await openAccounts()
+  fill('Name', 'Editor')
+  fill('Password', 'typed before')
+  fill('Role', 'agent')
+  expect(screen.queryByLabelText('Password')).not.toBeInTheDocument()
+  press('Add account')
+
+  expect(await screen.findByLabelText('Key of Editor')).toHaveValue('dam_first')
+  expect(sent.at(-1)?.body).toEqual({ name: 'Editor', role: 'agent' })
+  await screen.findByRole('row', { name: /Editor/ })
+  expect(row('Editor').getByText('Agent')).toBeInTheDocument()
+  expect(row('Editor').queryByRole('button', { name: /password|owner|general user/ })).not.toBeInTheDocument()
+
+  press('Copy key')
+  expect(await screen.findByText('Copied')).toBeInTheDocument()
+  expect(writeText).toHaveBeenCalledWith('dam_first')
+  writeText.mockRejectedValue(new Error('not allowed'))
+  press('Copy key')
+  expect(await screen.findByText('Could not copy it. Select the key and copy it yourself')).toBeInTheDocument()
+
+  press('Done')
+  expect(screen.queryByDisplayValue('dam_first')).not.toBeInTheDocument()
+})
+
+test('gives an agent a new key, and cancels it', async () => {
+  accounts = [...accounts, { id: '3', name: 'Editor', role: 'agent', hasKey: true }]
+  await openAccounts()
+  press('New key for Editor')
+  expect(await screen.findByLabelText('Key of Editor')).toHaveValue('dam_second')
+  expect(window.confirm).toHaveBeenLastCalledWith('Make a new key for "Editor"? The one it has stops working at once.')
+
+  press('Cancel the key of Editor')
+  expect(await screen.findByText('Agent, without a key')).toBeInTheDocument()
+  // It would no longer work.
+  expect(screen.queryByLabelText('Key of Editor')).not.toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: 'Cancel the key of Editor' })).not.toBeInTheDocument()
+
+  vi.mocked(window.confirm).mockClear()
+  press('New key for Editor')
+  expect(await screen.findByLabelText('Key of Editor')).toBeInTheDocument()
+  expect(window.confirm).not.toHaveBeenCalled()
 })
 
 test('says why the last owner cannot stop being one', async () => {

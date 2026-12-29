@@ -1,6 +1,7 @@
 package com.example.dam;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Set;
 
@@ -59,6 +60,9 @@ class PermissionService {
 		Account account = accounts.get(id);
 		if (account.role() == Role.OWNER) {
 			throw DamException.invalid("An owner may always do everything");
+		}
+		if (account.role() == Role.AGENT && !Collections.disjoint(may, PermissionRules.NOT_FOR_AGENTS)) {
+			throw DamException.invalid("An agent can never protect or delete for good");
 		}
 		return content.inSession(session -> content.change(session, current -> {
 			Node node = DamContent.fileOrFolder(current, path);

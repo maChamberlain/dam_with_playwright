@@ -2,7 +2,7 @@
 
 [Back to the README](../README.md)
 
-Everyone needs an account to use the app.
+Everyone needs an account to use the app, and so does every [agent](agents.md).
 
 ## The first owner
 
@@ -10,12 +10,13 @@ The first time you open the app, it asks for a name and password for the first *
 
 This also happens once after an update from a version without accounts. Your files stay as they are.
 
-## Two kinds of accounts
+## Three kinds of accounts
 
-| | Owner | General user |
-| --- | --- | --- |
-| Files, folders, attachments, protection and the trash | Everything, always | Everything, unless an owner [limits it](permissions.md) |
-| Accounts and permissions | Manages them | Only their own password |
+| | Owner | General user | Agent |
+| --- | --- | --- | --- |
+| Files, folders, attachments, protection and the trash | Everything, always | Everything, unless an owner [limits it](permissions.md) | Nothing, until an owner allows it. Never protection or deleting for good |
+| Accounts and permissions | Manages them | Only their own password | Nothing |
+| Gets in with | A password | A password | A key, only through the API |
 
 All owners have the same rights, so an owner can also remove another one.
 
@@ -23,12 +24,14 @@ All owners have the same rights, so an owner can also remove another one.
 
 ## Manage accounts
 
-As an owner, press **Accounts** at the top of the page. There you can add someone, make them an owner or a general user, give them a new password, or remove them. All of this counts at once: someone whose account is removed, or who gets a new password, is signed out.
+As an owner, press **Accounts** at the top of the page. There you can add someone, make a person an owner or a general user, give them a new password, or remove them. All of this counts at once: someone whose account is removed, or who gets a new password, is signed out.
 
 What someone uploaded stays when their account goes, with their name on it.
 
 - Names have up to 50 characters. Upper and lower case do not matter when signing in.
 - Passwords need at least 8 characters.
+
+An agent stays an agent. See [Agents](agents.md) for its key.
 
 ## Your own password and session
 

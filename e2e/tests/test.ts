@@ -13,6 +13,8 @@ const tokenIn = (state: State) => state.cookies.find(({ name }) => name === 'XSR
 type Fixtures = {
   /** Another browser, so to say: signed out, or signed in if given a name and password. */
   visitor: (account?: { name: string; password: string }) => Promise<APIRequestContext>
+  /** A program with only a key: no cookies and no token. */
+  program: (key: string) => Promise<APIRequestContext>
 }
 
 function open(playwright: PlaywrightWorkerArgs['playwright'], baseURL: string | undefined, state: State) {
@@ -26,6 +28,19 @@ export const test = base.extend<Fixtures>({
     const context = await open(playwright, baseURL, JSON.parse(readFileSync(storageState as string, 'utf8')))
     await use(context)
     await context.dispose()
+  },
+  program: async ({ playwright, baseURL }, use) => {
+    const contexts: APIRequestContext[] = []
+    await use(async (key) => {
+      const context = await playwright.request.newContext({
+        baseURL,
+        storageState: { cookies: [], origins: [] },
+        extraHTTPHeaders: { Authorization: `Bearer ${key}` },
+      })
+      contexts.push(context)
+      return context
+    })
+    for (const context of contexts) await context.dispose()
   },
   visitor: async ({ playwright, baseURL }, use) => {
     const contexts: APIRequestContext[] = []

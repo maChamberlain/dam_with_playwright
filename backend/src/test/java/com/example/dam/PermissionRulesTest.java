@@ -72,6 +72,20 @@ class PermissionRulesTest {
 		assertThat(PermissionRules.allowed(Role.OWNER, "dana", settings)).isEqualTo(ALL);
 	}
 
+	/** As for a general user, but it starts with nothing, and some things are never possible. */
+	@ParameterizedTest(name = "{0}")
+	@MethodSource("settings")
+	void anAgentStartsWithNothingAndNeverProtectsOrDeletesForGood(String name,
+			List<Map<String, Set<Permission>>> settings, Set<Permission> forAUser) {
+		boolean anythingSet = settings.stream().anyMatch(each -> each.containsKey("dana"));
+		Set<Permission> expected = EnumSet.noneOf(Permission.class);
+		if (anythingSet) {
+			expected.addAll(forAUser);
+			expected.removeAll(Set.of(PROTECT, DELETE));
+		}
+		assertThat(PermissionRules.allowed(Role.AGENT, "dana", settings)).isEqualTo(expected);
+	}
+
 	/** Every set of permissions, above every other one. */
 	@Test
 	void whatIsAboveNeverMattersOnceSomethingCloserIsSet() {

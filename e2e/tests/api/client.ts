@@ -147,7 +147,7 @@ export async function protectedNow(request: APIRequestContext, kind: 'file' | 'f
   expect((await protect(request, kind, path)).status()).toBe(200)
 }
 
-export type Account = { id: string; name: string; role: 'owner' | 'user' }
+export type Account = { id: string; name: string; role: 'owner' | 'user' | 'agent' }
 export const password = 'a long enough one'
 
 /** Adds an account, as an owner, with a name of its own and the password above. */
@@ -155,6 +155,14 @@ export async function newAccount(request: APIRequestContext, label = 'user', rol
   const response = await request.post('/api/accounts', { data: { name: unique(label), password, role } })
   expect(response.status()).toBe(201)
   return (await response.json()) as Account
+}
+
+/** Adds an agent, as an owner, and returns it with its key. */
+export async function newAgent(request: APIRequestContext, label = 'agent') {
+  const response = await request.post('/api/accounts', { data: { name: unique(label), role: 'agent' } })
+  expect(response.status()).toBe(201)
+  const { key, ...account } = await response.json()
+  return { account: account as Account, key: key as string }
 }
 
 /** Says what an account may do with a file or folder, and everything in it. */

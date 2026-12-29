@@ -8,6 +8,9 @@ import java.util.Set;
 /** Decides what someone may do. Knows nothing of files or the store, so that every case can be tested. */
 final class PermissionRules {
 
+	/** What an agent can never do, whatever is set. */
+	static final Set<Permission> NOT_FOR_AGENTS = Set.of(Permission.PROTECT, Permission.DELETE);
+
 	private PermissionRules() {
 	}
 
@@ -21,10 +24,15 @@ final class PermissionRules {
 		}
 		for (Map<String, Set<Permission>> closest : settings.reversed()) {
 			if (closest.containsKey(account)) {
-				return usable(closest.get(account));
+				Set<Permission> allowed = usable(closest.get(account));
+				if (role == Role.AGENT) {
+					allowed.removeAll(NOT_FOR_AGENTS);
+				}
+				return allowed;
 			}
 		}
-		return EnumSet.allOf(Permission.class);
+		// An agent only gets what it was given.
+		return role == Role.AGENT ? EnumSet.noneOf(Permission.class) : EnumSet.allOf(Permission.class);
 	}
 
 	/** Nothing can be done with what cannot be viewed. */

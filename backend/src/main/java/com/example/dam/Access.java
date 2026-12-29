@@ -187,14 +187,21 @@ final class Access {
 	 */
 	static void limit(Node node, Map<String, Set<Permission>> settings) throws RepositoryException {
 		for (Map.Entry<String, Set<Permission>> before : settings.entrySet()) {
-			// As a general user, since a setting does not count for owners while they are one.
-			Set<Permission> now = allowed(node, new Account(before.getKey(), "", Role.USER));
+			Set<Permission> now = allowed(node, new Account(before.getKey(), "", roleFor(node, before.getKey()), null));
 			Set<Permission> both = EnumSet.copyOf(now);
 			both.retainAll(PermissionRules.usable(before.getValue()));
 			if (!both.equals(now)) {
 				set(node, before.getKey(), both);
 			}
 		}
+	}
+
+	/** An owner counts as a general user here, since settings count again if they stop being one. */
+	private static Role roleFor(Node node, String account) throws RepositoryException {
+		String path = AccountService.ROOT + "/" + account;
+		Session session = node.getSession();
+		return session.nodeExists(path) && Role.AGENT.name().equals(session.getNode(path).getProperty("role").getString())
+				? Role.AGENT : Role.USER;
 	}
 
 	private static List<Node> fromTop(Node node) throws RepositoryException {

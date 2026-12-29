@@ -4,6 +4,8 @@ import java.util.List;
 
 import javax.jcr.RepositoryException;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
+
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -24,6 +26,15 @@ class AccountController {
 	record NewAccount(String name, String password, Role role) {
 	}
 
+	/** The key is only there for an agent, and never shown again. */
+	record Added(String id, String name, Role role, @JsonInclude(JsonInclude.Include.NON_NULL) Boolean hasKey,
+			@JsonInclude(JsonInclude.Include.NON_NULL) String key) {
+
+		static Added of(Account account, String key) {
+			return new Added(account.id(), account.name(), account.role(), account.hasKey(), key);
+		}
+	}
+
 	record NewRole(Role role) {
 	}
 
@@ -41,13 +52,40 @@ class AccountController {
 		return accounts.list();
 	}
 
-	/** A general user, unless another role is given. */
+	/** A general user, unless another role is given. An agent gets a key instead of a password. */
 	@PostMapping
 	@ResponseStatus(HttpStatus.CREATED)
-	Account add(@RequestBody NewAccount wanted) throws RepositoryException {
-		Account added = accounts.add(wanted.name(), wanted.password(), wanted.role());
+	Added add(@RequestBody NewAccount wanted) throws RepositoryException {
+		Added added;
+		if (wanted.role() == Role.AGENT) {
+			if (wanted.password() != null) {
+				throw DamException.invalid("An agent has a key and no password");
+			}
+			added = withKey(accounts.addAgent(wanted.name()));
+		}
+		else {
+			added = Added.of(accounts.add(wanted.name(), wanted.password(), wanted.role()), null);
+		}
 		Who.log("added the account", added.name());
 		return added;
+	}
+
+	private static Added withKey(AccountService.NewKey agent) {
+		return Added.of(agent.account(), agent.key());
+	}
+
+	/** Gives an agent another key. The one it had stops working. */
+	@PostMapping("/{id}/key")
+	Added renewKey(@PathVariable String id) throws RepositoryException {
+		Added renewed = withKey(accounts.renewKey(id));
+		Who.log("made a new key for", renewed.name());
+		return renewed;
+	}
+
+	@DeleteMapping("/{id}/key")
+	@ResponseStatus(HttpStatus.NO_CONTENT)
+	void cancelKey(@PathVariable String id) throws RepositoryException {
+		Who.log("cancelled the key of", accounts.cancelKey(id).name());
 	}
 
 	@DeleteMapping("/{id}")

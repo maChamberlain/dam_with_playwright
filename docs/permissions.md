@@ -14,6 +14,8 @@ Owners say what everyone else may do, on folders and on single files.
 
 Owners may always do everything. General users may do everything until an owner limits them.
 
+[Agents](agents.md) are the other way round: they may do nothing until an owner allows it, and can never protect or delete for good.
+
 ## Set them
 
 Open a folder, or click a file, and press **Permissions**. Tick what each person may do. It counts at once. To limit someone everywhere, do it at All assets.

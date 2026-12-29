@@ -16,7 +16,6 @@ import org.springframework.http.MediaType;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
-import org.springframework.security.config.annotation.web.configurers.CsrfConfigurer;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.csrf.CsrfException;
 import org.springframework.security.web.csrf.CsrfFilter;
@@ -33,7 +32,9 @@ class SecurityConfig {
 	SecurityFilterChain security(HttpSecurity http, AccountService accounts) throws Exception {
 		return http
 				// The page sends back a token from a cookie, which another website cannot read.
-				.csrf(CsrfConfigurer::spa)
+				.csrf(csrf -> csrf.spa()
+						// A browser never adds a key by itself, so another website cannot use one.
+						.ignoringRequestMatchers(SessionFilter::hasKey))
 				// Before the check of the token, so that a refusal can tell who is not signed in at all.
 				.addFilterBefore(new SessionFilter(accounts), CsrfFilter.class)
 				.authorizeHttpRequests(requests -> requests
@@ -44,7 +45,7 @@ class SecurityConfig {
 						// Only the page that says where the app is.
 						.anyRequest().permitAll())
 				.exceptionHandling(handling -> handling
-						.authenticationEntryPoint((request, response, exception) -> notSignedIn(response))
+						.authenticationEntryPoint((request, response, exception) -> notSignedIn(request, response))
 						.accessDeniedHandler(SecurityConfig::denied))
 				.logout(AbstractHttpConfigurer::disable)
 				.requestCache(AbstractHttpConfigurer::disable)
@@ -57,15 +58,16 @@ class SecurityConfig {
 			refuse(response, HttpStatus.FORBIDDEN, "Only an owner can do this");
 		}
 		else if (Who.name() == null && !List.of(OPEN).contains(request.getRequestURI())) {
-			notSignedIn(response);
+			notSignedIn(request, response);
 		}
 		else {
 			refuse(response, HttpStatus.FORBIDDEN, "This page is out of date. Reload it and try again");
 		}
 	}
 
-	private static void notSignedIn(HttpServletResponse response) throws IOException {
-		refuse(response, HttpStatus.UNAUTHORIZED, "Sign in first");
+	private static void notSignedIn(HttpServletRequest request, HttpServletResponse response) throws IOException {
+		refuse(response, HttpStatus.UNAUTHORIZED,
+				SessionFilter.hasKey(request) ? "The key is not valid" : "Sign in first");
 	}
 
 	/** In the same form as every other error. The detail is always one of the texts above. */

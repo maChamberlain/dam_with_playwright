@@ -13,9 +13,10 @@ It has two parts: a Java backend that stores the content, and a React page. The 
 | Page | What it covers |
 | --- | --- |
 | [Using the app](docs/using-the-app.md) | Files, folders, details, protection, search and the trash |
-| [Accounts](docs/accounts.md) | Signing in, owners and general users, and a forgotten password |
+| [Accounts](docs/accounts.md) | Signing in, owners, general users and agents, and a forgotten password |
 | [Permissions](docs/permissions.md) | Who may view, edit, protect and delete what |
-| [Attachments](docs/attachments.md) | Text that belongs to a file or folder, and how an agent uses it |
+| [Agents](docs/agents.md) | Giving a program a key, what it may do, and instructions for it |
+| [Attachments](docs/attachments.md) | Text that belongs to a file or folder, such as rules for an agent |
 | [API](docs/api.md) | Every request, with examples |
 | [Storage and settings](docs/storage-and-settings.md) | Where content is kept, backups, disk clean-up and settings |
 | [Development](docs/development.md) | Project layout, running the tests, and project records |

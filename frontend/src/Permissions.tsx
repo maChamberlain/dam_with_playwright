@@ -9,6 +9,9 @@ const LABELS: [Permission, string][] = [
   ['delete', 'Delete for good'],
 ]
 
+/** An agent can never do these. */
+const NOT_FOR_AGENTS: Permission[] = ['protect', 'delete']
+
 /** What everyone but owners may do with a file or folder. Closed at first. */
 function Permissions({ path }: { path: string }) {
   const [open, setOpen] = useState(false)
@@ -87,8 +90,13 @@ function Settings({ path }: { path: string }) {
       {settings.length === 0 && <p>There is nobody but owners yet</p>}
       {settings.map((setting) => (
         <fieldset key={setting.account.id} aria-busy={saving}>
-          <legend>{setting.account.name}</legend>
-          {LABELS.map(([permission, label]) => (
+          <legend>
+            {setting.account.name}
+            {setting.account.role === 'agent' && ' (agent)'}
+          </legend>
+          {LABELS.filter(
+            ([permission]) => setting.account.role !== 'agent' || !NOT_FOR_AGENTS.includes(permission),
+          ).map(([permission, label]) => (
             <label key={permission}>
               <input
                 type="checkbox"
@@ -100,7 +108,9 @@ function Settings({ path }: { path: string }) {
           ))}
           <small>
             {setting.from === null
-              ? 'Not limited anywhere'
+              ? setting.account.role === 'agent'
+                ? 'Nothing given yet'
+                : 'Not limited anywhere'
               : setting.from === path
                 ? 'Set here'
                 : `Set on ${setting.from === '/' ? 'All assets' : `the folder ${setting.from}`}`}
