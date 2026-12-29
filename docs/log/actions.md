@@ -54,3 +54,4 @@
 - 2026-12-28: Plan 011 done: attachments on folders, which count for the files inside, in search and in the details of a file. Backend, 103 UI and 186 Playwright tests, build and lint pass; screenshots checked.
 - 2026-12-28: Plan 012 done: the page rescales with the window, up to a maximum. All 187 Playwright and 103 UI tests, build and lint pass; screenshots checked from 320 to 3840 px. No backend change.
 - 2026-12-28: Committed plans 011 and 012, fast-forwarded main and pushed it.
+- 2026-12-28: Reviewed the documentation: the README keeps the description, set up and starting; the rest is in five linked pages in docs/. Followed the set up in a copy, ran every API example and checked the links. No code change.

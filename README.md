@@ -1,86 +1,72 @@
 # playwright-dam
 
-A digital asset management (DAM) app for storing, organising and finding files. Content is kept in an embedded JCR repository, so there is no database to install.
+A digital asset management (DAM) app for storing, organising and finding files in the browser.
 
-You can:
+You can upload files and whole folders, describe and search them, and restore what you deleted. You can also attach text to a file or folder, such as rules for an AI agent that edits it, and use everything through an HTTP API.
 
-- upload files by picking or dropping them, and whole folders by dropping them (up to 100 MB a file)
-- organise files in folders, and rename, move or delete files and folders
-- restore deleted files and folders from the trash, or delete them forever
-- edit file details such as title and tags
-- search all folders by name, title or tag
-- see image thumbnails, open images at full size and download files
+It has two parts: a Java backend that stores the content, and a React page. The content store is built in, so there is no database to install.
 
-There is no sign-in yet, so run it only on a machine or network you trust.
+> **There is no sign-in.** Anyone who can reach the app can read, change and delete everything in it. Run it only on a machine or network you trust.
 
-## Requirements
+## Documentation
 
-- Java 21 (with `JAVA_HOME` set)
-- Node.js 22 (22.22.2 or later) with npm
+| Page | What it covers |
+| --- | --- |
+| [Using the app](docs/using-the-app.md) | Files, folders, search, details and the trash |
+| [Attachments](docs/attachments.md) | Text that belongs to a file or folder, and how an agent uses it |
+| [API](docs/api.md) | Every request, with examples |
+| [Storage and settings](docs/storage-and-settings.md) | Where content is kept, backups, disk clean-up and settings |
+| [Development](docs/development.md) | Project layout, tests and project records |
 
-Maven is not needed: the included wrapper downloads it.
+## Set up
 
-## Run the app
+You need:
 
-Start the backend and the frontend in separate terminals, each from the project root.
+- **Java 21**, with `JAVA_HOME` set to its folder
+- **Node.js 22.22.2 or later in version 22**, or 24.15 or later in version 24, with npm
 
-**1. Backend**
+You do not need Maven. The backend downloads it, and its libraries, the first time it starts.
 
-macOS, Linux or Git Bash:
+Install the packages of the page once, from the project folder:
 
 ```sh
-cd backend
-./mvnw spring-boot:run
+cd frontend
+npm install
 ```
 
-Windows PowerShell:
+## Start the app
+
+Use two terminals, each in the project folder.
+
+**1. Start the backend**
+
+On Windows, in PowerShell:
 
 ```powershell
 cd backend
 .\mvnw.cmd spring-boot:run
 ```
 
-The API runs at http://localhost:8080. To check that it is up, open http://localhost:8080/api/status.
+On macOS or Linux, or in Git Bash:
 
-**2. Frontend**
+```sh
+cd backend
+./mvnw spring-boot:run
+```
+
+It is ready when http://localhost:8080/api/status shows the name of the repository.
+
+**2. Start the page**
 
 ```sh
 cd frontend
-npm install
 npm run dev
 ```
 
-**3. Open the app at http://localhost:5173**
+**3. Open http://localhost:5173**
 
-The frontend sends its `/api` requests to the backend on port 8080, so both must be running. Stop either one with Ctrl+C.
+The top of the page says "Connected to Apache Jackrabbit Oak". If it says "Cannot reach the server", start the backend and reload the page.
 
-## Where content is stored
+To stop, press Ctrl+C in each terminal. Your files are kept in `backend/data/`. See [Storage and settings](docs/storage-and-settings.md) to back them up or keep them somewhere else.
 
-Uploaded files are saved in `backend/data/`, which Git ignores. To use another folder, set the `DAM_REPOSITORY_DIR` environment variable before starting the backend.
-
-## Run the tests
-
-| Tests | Folder | Command |
-| --- | --- | --- |
-| Backend | `backend/` | `./mvnw test` |
-| Frontend | `frontend/` | `npm test` |
-| End to end and API | `e2e/` | `npm test` |
-
-Before the first end-to-end run, install the frontend packages as above, then run this in `e2e/`:
-
-```sh
-npm install
-npx playwright install chromium
-```
-
-To run only the API tests, use `npx playwright test tests/api` in `e2e/`.
-
-The end-to-end and API tests start both servers themselves, on ports 8080 and 5173. If you have your own running, stop them first or set the environment variable `E2E_PORT_OFFSET` to `10000` to use other ports. They use a separate content folder and do not touch your files.
-
-## Project layout
-
-- `backend/`: Java, Spring Boot and Apache Jackrabbit Oak
-- `frontend/`: React, TypeScript and Vite
-- `e2e/`: Playwright tests
-- `docs/`: plans, decisions, project rules and current progress
-- `scripts/`: helper scripts
+After you update the code, restart the backend, and run `npm install` in `frontend` again.

@@ -1,0 +1,63 @@
+# Using the app
+
+[Back to the README](../README.md)
+
+The page shows the open folder: its folders on the left, its files in the middle and, once you click a file, the file's details on the right. On a narrow window these go under each other.
+
+**All assets** is the top folder. It lists the files of every folder, and says where each one is.
+
+## Upload
+
+- **Files:** choose one or more and press **Upload**, or drop them anywhere on the page.
+- **Folders:** drop them on the page. Everything in them is uploaded, with the same folders inside.
+
+They go into the open folder, or into the top folder when you are at All assets. You can open other folders while an upload runs. The browser asks before you leave the page during an upload, as leaving stops it.
+
+A file can be up to 100 MB. If one fails, the page says why and the rest go on.
+
+An upload never overwrites. If the name is taken, the new file gets a number, as in `logo(1).png`. Dropping a folder that is already there adds to it.
+
+Hidden files that Windows and macOS put in folders, such as `Thumbs.db` and `.DS_Store`, are left out.
+
+## Organise
+
+- **New folder:** type a name in the folder panel and press **Create folder**.
+- **Rename or move:** change the name, the folder, or both. Type the folder as a path, such as `/Marketing/2026`. For a file, this is in its details. For a folder, open the folder first.
+- **Delete several at once:** tick files and folders, then press **Delete selected**. Ticks are kept while you turn pages, but not when you open another folder.
+
+Names cannot contain `/ : [ ] | *`, or start or end with a space.
+
+Moving or renaming a file to a taken name gives it a number. A folder is refused instead.
+
+## File details
+
+Click a file to see its details. There you can:
+
+- add a **title** (up to 200 characters), a **description** (up to 2,000) and up to 20 **tags** of 50 characters, separated by commas
+- **download** it, or open an image at full size
+- add **attachments**, and see which come from its folders: see [Attachments](attachments.md)
+- **replace its contents** with another file. Its name, details and attachments stay. The old contents cannot be brought back
+
+PNG, JPEG, GIF and BMP images get a thumbnail shortly after they are uploaded, unless they are larger than 40 megapixels.
+
+## Search
+
+Search looks in every folder. It ignores upper and lower case.
+
+| Where | What matches |
+| --- | --- |
+| File name, title and tags | The text exactly as you typed it, anywhere, even in the middle of a word |
+| Names and text of attachments | All of your words, in any order, in one attachment. The start of a word is enough |
+
+Files found by name, title or tag come first. When an attachment matched, the result says "Found in" and its name. Folders with a matching attachment are listed above the files.
+
+Search does not look at descriptions, inside the files themselves, or at the names of folders.
+
+## Trash
+
+Deleting moves files and folders to the trash. Open **Trash** to:
+
+- **restore** something to where it was. Missing folders on the way are made again. If its name is taken, a file gets a number, and a folder is joined with the one that is there
+- **delete it forever**, or **empty the trash**. This cannot be undone
+
+Nothing leaves the trash by itself.

@@ -1,5 +1,7 @@
 # Decisions
 
+The newest are at the end. A later one replaces an earlier one that says something else.
+
 ## 2026-12-23
 - Backend is Spring Boot with embedded Oak: easy to test, suits TDD.
   Rejected: Apache Sling (more to learn), AEM (needs a licence).
