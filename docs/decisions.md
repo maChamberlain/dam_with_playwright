@@ -141,3 +141,12 @@
 - An asset has a modified time. The page puts it in the address of a picture, as the browser
   would otherwise keep showing the old one.
 - There is no sign-in, so anyone who can reach the app can change the rules that agents follow.
+- Space is given back at startup, before requests, at most once a day (StoreCleaner). Trying it while the
+  app runs gave nothing back. A server that is never restarted keeps growing.
+- Nodes are compacted first, as old revisions still refer to old binaries. If that fails, no binary is
+  removed. A failure is logged and never stops the app from starting.
+- Binaries are removed whatever their age, as nothing is being uploaded at startup. Do not call the
+  cleaner on a store that is in use.
+- The time of the last clean-up is in last-clean-up.txt beside the store. Delete it to clean at the next
+  start. dam.cleanup.enabled=false turns cleaning off.
+- This replaces the earlier notes that deleting, and saving attachments, never give space back.

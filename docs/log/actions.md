@@ -47,3 +47,7 @@
 - 2026-12-28: Committed plan 008 on the branch slice-19-front-end-gaps; not merged or pushed.
 - 2026-12-28: Plan 009 done: attachments, a full-text index to search them (oak-lucene 2.8.0 added), and replacing the contents of a file. Backend, 96 UI and 173 Playwright tests, build and lint pass; screenshots checked; a copy of the local store was upgraded and searched.
 - 2026-12-28: Committed plan 009 on the branch plan-009-attachments; not merged or pushed.
+- 2026-12-28: Fast-forwarded main to 5c404e1 (slices 19 to 22) and pushed it.
+- 2026-12-28: Drafted plan 010 (disk clean-up) after trying Oak's clean-up on throwaway stores: it works at startup, not while running.
+- 2026-12-28: Plan 010 done: disk clean-up at startup. Backend and all 174 Playwright tests pass. A copy of the real store went from 2407 to 1166 KB with the same contents as an uncleaned copy; the real store was not touched. No UI change.
+- 2026-12-28: Committed plan 010, fast-forwarded main and pushed it.

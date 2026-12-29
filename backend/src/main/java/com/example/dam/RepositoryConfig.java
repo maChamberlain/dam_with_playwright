@@ -9,13 +9,10 @@ import org.apache.jackrabbit.api.JackrabbitRepository;
 import org.apache.jackrabbit.core.data.DataStoreException;
 import org.apache.jackrabbit.oak.Oak;
 import org.apache.jackrabbit.oak.jcr.Jcr;
-import org.apache.jackrabbit.oak.plugins.blob.datastore.DataStoreBlobStore;
-import org.apache.jackrabbit.oak.plugins.blob.datastore.OakFileDataStore;
 import org.apache.jackrabbit.oak.plugins.index.lucene.LuceneIndexEditorProvider;
 import org.apache.jackrabbit.oak.plugins.index.lucene.LuceneIndexProvider;
 import org.apache.jackrabbit.oak.segment.SegmentNodeStoreBuilders;
-import org.apache.jackrabbit.oak.segment.file.FileStore;
-import org.apache.jackrabbit.oak.segment.file.FileStoreBuilder;
+import org.apache.jackrabbit.oak.segment.compaction.SegmentGCOptions;
 import org.apache.jackrabbit.oak.segment.file.InvalidFileStoreVersionException;
 import org.apache.jackrabbit.oak.spi.commit.Observer;
 import org.apache.jackrabbit.oak.spi.query.QueryIndexProvider;
@@ -37,7 +34,8 @@ class RepositoryConfig {
 
 	/** An empty directory setting keeps everything in memory, which the tests use. */
 	@Bean
-	Storage storage(@Value("${dam.repository.dir:}") String directory)
+	Storage storage(@Value("${dam.repository.dir:}") String directory,
+			@Value("${dam.cleanup.enabled:true}") boolean cleanUp)
 			throws IOException, InvalidFileStoreVersionException, DataStoreException {
 		LuceneIndexProvider index = new LuceneIndexProvider();
 		if (directory.isBlank()) {
@@ -45,21 +43,14 @@ class RepositoryConfig {
 		}
 		File root = new File(directory).getAbsoluteFile();
 
-		OakFileDataStore binaries = new OakFileDataStore();
-		binaries.setPath(new File(root, "binaries").getPath());
-		binaries.init(root.getPath());
-
-		FileStore segments = FileStoreBuilder.fileStoreBuilder(new File(root, "segments"))
-				.withBlobStore(new DataStoreBlobStore(binaries))
-				// Memory mapped files stay locked on Windows after the store is closed.
-				.withMemoryMapping(false)
-				.build();
-
-		Repository repository = create(new Oak(SegmentNodeStoreBuilders.builder(segments).build()), index);
+		if (cleanUp) {
+			new StoreCleaner(root).cleanIfDue();
+		}
+		Stores stores = Stores.open(root, SegmentGCOptions.defaultGCOptions());
+		Repository repository = create(new Oak(SegmentNodeStoreBuilders.builder(stores.segments()).build()), index);
 		return new Storage(repository, () -> {
 			index.close();
-			segments.close();
-			binaries.close();
+			stores.close();
 		});
 	}
 

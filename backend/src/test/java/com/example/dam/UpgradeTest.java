@@ -17,7 +17,7 @@ class UpgradeTest {
 
 	@Test
 	void aStoreFromBeforeAttachmentsCanHaveThem() throws Exception {
-		try (var storage = new RepositoryConfig().storage("")) {
+		try (var storage = new RepositoryConfig().storage("", true)) {
 			Session session = storage.repository().login(new SimpleCredentials("admin", "admin".toCharArray()));
 			try (var types = new InputStreamReader(new ClassPathResource("dam.cnd").getInputStream())) {
 				CndImporter.registerNodeTypes(types, session);
