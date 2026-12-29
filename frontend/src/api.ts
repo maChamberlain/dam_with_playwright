@@ -27,9 +27,9 @@ export async function saveMetadata(path: string, metadata: Metadata): Promise<As
     method: 'PUT',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(metadata),
-  })
-  if (!response.ok) {
-    const problem = await response.json().catch(() => null)
+  }).catch(() => null)
+  if (!response?.ok) {
+    const problem = await response?.json().catch(() => null)
     throw new Error(problem?.detail ?? 'Could not save the details')
   }
   return response.json()

@@ -112,3 +112,10 @@
 - Thumbs.db, desktop.ini, .DS_Store and ._ files are left out of a dropped folder without a message.
   Other hidden files, such as .env, are uploaded, as they may be wanted.
 - While files are being uploaded the browser asks before leaving the page. It uses its own words.
+- What is typed about a file is kept when the file is renamed and stays on the page. If its new name
+  puts it on another page, the list says "Moved to" and its path, as it does for another folder.
+- When a refresh fails, the files already shown stay, with a message, and so do open details. While
+  a thumbnail is pending the page keeps trying.
+- Files picked during an upload replace the choice, so failed files of that upload are not kept
+  chosen. The report still names them.
+- Closing the details of a file gives the focus back to its name in the list.

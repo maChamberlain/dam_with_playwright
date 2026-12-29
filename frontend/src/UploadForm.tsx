@@ -1,4 +1,4 @@
-import { useState, type SubmitEvent } from 'react'
+import { useRef, useState, type SubmitEvent } from 'react'
 import type { UploadResult } from './uploads.ts'
 
 type Props = {
@@ -10,13 +10,21 @@ type Props = {
 
 function UploadForm({ results, progress, onUpload }: Props) {
   const [chosen, setChosen] = useState<File[]>([])
+  const latest = useRef(chosen)
+
+  function choose(files: File[]) {
+    latest.current = files
+    setChosen(files)
+  }
 
   async function submit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault()
     const form = event.currentTarget
-    // Only the failed files stay chosen, so trying again does not resend the others.
     const failed = await onUpload(chosen)
-    setChosen(failed)
+    // Files picked in the meantime are the ones to upload next.
+    if (latest.current !== chosen) return
+    // Only the failed files stay chosen, so trying again does not resend the others.
+    choose(failed)
     if (failed.length === 0) form.reset()
   }
 
@@ -24,7 +32,7 @@ function UploadForm({ results, progress, onUpload }: Props) {
     <form onSubmit={submit}>
       <label>
         File{' '}
-        <input type="file" multiple onChange={(event) => setChosen(Array.from(event.target.files ?? []))} />
+        <input type="file" multiple onChange={(event) => choose(Array.from(event.target.files ?? []))} />
       </label>{' '}
       <button type="submit" disabled={chosen.length === 0 || progress !== undefined}>
         {progress ? 'Uploading…' : 'Upload'}

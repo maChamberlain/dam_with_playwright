@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import AssetDetails from './AssetDetails.tsx'
 import { listAssets, searchAssets, thumbnailUrl, type Asset, type AssetPage } from './api.ts'
 import { parentOf } from './paths.ts'
@@ -29,8 +29,13 @@ function AssetList({ folder, search, version, selection, children }: Props) {
   const [listing, setListing] = useState<Listing>({ offset: 0 })
 
   const [check, setCheck] = useState(0)
-  const [selected, setSelected] = useState<string>()
+  // The id stays the same when the file is renamed, so what is being typed about it is kept.
+  const [selected, setSelected] = useState<{ path: string; id: number }>()
+  const nextId = useRef(0)
+  const openButton = useRef<HTMLButtonElement>(null)
   const [movedTo, setMovedTo] = useState('')
+  // A file that was just moved, until the list has been loaded again.
+  const justMoved = useRef<string>(undefined)
 
   useEffect(() => {
     const controller = new AbortController()
@@ -42,10 +47,18 @@ function AssetList({ folder, search, version, selection, children }: Props) {
       .then((page) => {
         // Deleting can empty the last page, so step back to the one before it.
         if (page.items.length === 0 && offset > 0) setOffset(Math.max(0, offset - PAGE_SIZE))
-        else setListing({ offset, page })
+        else {
+          setListing({ offset, page })
+          const moved = justMoved.current
+          justMoved.current = undefined
+          // Its new name can put it on another page.
+          if (moved && !page.items.some((asset) => asset.path === moved)) setMovedTo(moved)
+        }
       })
       .catch(() => {
-        if (!controller.signal.aborted) setListing({ offset, failed: true })
+        if (controller.signal.aborted) return
+        // What was already loaded stays, with any details that are open.
+        setListing((current) => ({ offset, page: current.offset === offset ? current.page : undefined, failed: true }))
       })
     return () => controller.abort()
   }, [folder, search, offset, version, check])
@@ -75,8 +88,9 @@ function AssetList({ folder, search, version, selection, children }: Props) {
     const stayed = everywhere || parentOf(moved.path) === folder
     setMovedTo(stayed ? '' : moved.path)
     // A renamed file is still here, so keep its details open under the new path.
-    setSelected(stayed ? moved.path : undefined)
+    setSelected((current) => (stayed && current ? { ...current, path: moved.path } : undefined))
     if (stayed) {
+      justMoved.current = moved.path
       setListing((current) => {
         if (!current.page) return current
         const items = current.page.items.map((asset) => (asset.path === from ? moved : asset))
@@ -90,12 +104,17 @@ function AssetList({ folder, search, version, selection, children }: Props) {
 
   function show(asset: Asset) {
     setMovedTo('')
-    setSelected(asset.path)
+    if (asset.path !== selected?.path) setSelected({ path: asset.path, id: nextId.current++ })
+  }
+
+  function turnTo(start: number) {
+    justMoved.current = undefined
+    setMovedTo('')
+    setOffset(start)
   }
 
   function contents() {
-    if (failed) return <p role="alert">Cannot load files</p>
-    if (!page) return <p>Loading files…</p>
+    if (!page) return failed ? <p role="alert">Cannot load files</p> : <p>Loading files…</p>
     if (page.total === 0) {
       return (
         <>
@@ -138,7 +157,11 @@ function AssetList({ folder, search, version, selection, children }: Props) {
                   <Preview asset={asset} />
                 </td>
                 <td>
-                  <button type="button" aria-current={asset === open || undefined}>
+                  <button
+                    type="button"
+                    ref={asset === open ? openButton : undefined}
+                    aria-current={asset === open || undefined}
+                  >
                     {asset.name}
                   </button>
                 </td>
@@ -151,13 +174,13 @@ function AssetList({ folder, search, version, selection, children }: Props) {
         </table>
         {page.total > PAGE_SIZE && (
           <nav aria-label="File pages">
-            <button type="button" disabled={offset === 0} onClick={() => setOffset(offset - PAGE_SIZE)}>
+            <button type="button" disabled={offset === 0} onClick={() => turnTo(offset - PAGE_SIZE)}>
               Previous page
             </button>{' '}
             <span>
               {offset + 1}–{last} of {page.total}
             </span>{' '}
-            <button type="button" disabled={last >= page.total} onClick={() => setOffset(offset + PAGE_SIZE)}>
+            <button type="button" disabled={last >= page.total} onClick={() => turnTo(offset + PAGE_SIZE)}>
               Next page
             </button>
           </nav>
@@ -168,17 +191,18 @@ function AssetList({ folder, search, version, selection, children }: Props) {
   }
 
   const title = search === undefined ? 'Files' : 'Search results'
-  const open = failed ? undefined : page?.items.find((asset) => asset.path === selected)
+  const open = page?.items.find((asset) => asset.path === selected?.path)
   return (
     <>
       <section aria-label="File list" className="panel files">
         <h2>{title}</h2>
         {children}
+        {failed && page && <p role="alert">Cannot refresh the files</p>}
         {contents()}
       </section>
-      {open && (
+      {open && selected && (
         <AssetDetails
-          key={open.path}
+          key={selected.id}
           asset={open}
           onSaved={showSaved}
           onDeleted={() => {
@@ -187,7 +211,11 @@ function AssetList({ folder, search, version, selection, children }: Props) {
             setCheck((current) => current + 1)
           }}
           onMoved={(moved) => showMoved(open.path, moved)}
-          onClose={() => setSelected(undefined)}
+          onClose={() => {
+            // The button that has the focus goes, so give it back to the file.
+            openButton.current?.focus()
+            setSelected(undefined)
+          }}
         />
       )}
     </>

@@ -1263,3 +1263,246 @@ test('warns before leaving the page only while files are being uploaded', async 
   })
   await waitFor(() => expect(asksBeforeLeaving()).toBe(false))
 })
+
+/** Holds each upload until it is released, then lets the handler before this one answer it. */
+function holdUploads() {
+  const waiting: (() => void)[] = []
+  server.use(
+    http.post('*/api/assets', async () => {
+      await new Promise<void>((go) => waiting.push(go))
+      return undefined
+    }),
+  )
+  return async () => {
+    await waitFor(() => expect(waiting).not.toHaveLength(0))
+    waiting.shift()!()
+  }
+}
+
+test('keeps files that are picked while others are being uploaded', async () => {
+  acceptNamedUploads()
+  const release = holdUploads()
+  render(<FolderBrowser />)
+  const pick = (name: string) =>
+    fireEvent.change(screen.getByLabelText('File'), { target: { files: pictures(name) } })
+  pick('a.png')
+  fireEvent.click(uploadButton())
+  expect(await screen.findByText('0 of 1 file done')).toBeInTheDocument()
+
+  pick('b.png')
+  await release()
+
+  expect(await screen.findByText('Uploaded a.png')).toBeInTheDocument()
+  await waitFor(() => expect(uploadButton()).toBeEnabled())
+  fireEvent.click(uploadButton())
+  await release()
+  expect(await screen.findByText('Uploaded b.png')).toBeInTheDocument()
+  expect(files).toEqual({ '/': ['a.png', 'b.png'] })
+})
+
+test('finishes an upload in the folder it was started in after another is opened', async () => {
+  acceptNamedUploads()
+  const release = holdUploads()
+  render(<FolderBrowser />)
+  fireEvent.click(await screen.findByRole('button', { name: 'Marketing' }))
+  fireEvent.drop(document.body, dragged('a.png'))
+  expect(await screen.findByText('0 of 1 file done')).toBeInTheDocument()
+
+  fireEvent.click(screen.getByRole('button', { name: 'All assets' }))
+  expect(screen.getByText('0 of 1 file done')).toBeInTheDocument()
+  await release()
+
+  await waitFor(() => expect(screen.queryByText('0 of 1 file done')).not.toBeInTheDocument())
+  expect(files).toEqual({ '/Marketing': ['a.png'] })
+  expect(screen.queryByText('Uploaded a.png')).not.toBeInTheDocument()
+  fireEvent.click(await screen.findByRole('button', { name: 'Marketing' }))
+  expect(await screen.findByText('Uploaded a.png')).toBeInTheDocument()
+})
+
+test('keeps unsaved details when the file is renamed', async () => {
+  files = { '/': ['old.png'] }
+  acceptMoves()
+  await openFile('old.png')
+  type('Title', 'New title')
+  type('Description', 'New description')
+  type('Tags', 'one, two')
+
+  type('File name', 'new.png')
+  fireEvent.click(screen.getByRole('button', { name: 'Rename or move file' }))
+
+  expect(await screen.findByRole('form', { name: 'Details of new.png' })).toBeInTheDocument()
+  expect(screen.getByLabelText('Title')).toHaveValue('New title')
+  expect(screen.getByLabelText('Description')).toHaveValue('New description')
+  expect(screen.getByLabelText('Tags')).toHaveValue('one, two')
+  expect(screen.getByLabelText('File name')).toHaveValue('new.png')
+})
+
+test('does not carry unsaved details over to another file', async () => {
+  files = { '/': ['old.png', 'other.png'] }
+  acceptMoves()
+  await openFile('old.png')
+  type('Title', 'New title')
+  type('File name', 'new.png')
+  fireEvent.click(screen.getByRole('button', { name: 'Rename or move file' }))
+  await screen.findByRole('form', { name: 'Details of new.png' })
+
+  fireEvent.click(screen.getByRole('button', { name: 'other.png' }))
+
+  expect(screen.getByLabelText('Title')).toHaveValue('')
+})
+
+test('says where a file went when its new name puts it on another page', async () => {
+  files = { '/': numbered(21) }
+  acceptMoves()
+  await openFile('photo-01.png')
+
+  type('File name', 'z.png')
+  fireEvent.click(screen.getByRole('button', { name: 'Rename or move file' }))
+
+  expect(await screen.findByText('Moved to /z.png')).toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: 'z.png' })).not.toBeInTheDocument()
+  fireEvent.click(screen.getByRole('button', { name: 'Next page' }))
+  expect(await screen.findByRole('button', { name: 'z.png' })).toBeInTheDocument()
+  expect(screen.queryByText('Moved to /z.png')).not.toBeInTheDocument()
+})
+
+test('does not say a renamed file moved when only the page is turned', async () => {
+  files = { '/': numbered(21) }
+  acceptMoves()
+  render(<FolderBrowser />)
+  fireEvent.click(await screen.findByRole('button', { name: 'Next page' }))
+  fireEvent.click(await screen.findByRole('button', { name: 'photo-21.png' }))
+  type('File name', 'z.png')
+  fireEvent.click(screen.getByRole('button', { name: 'Rename or move file' }))
+  await screen.findByRole('form', { name: 'Details of z.png' })
+
+  fireEvent.click(screen.getByRole('button', { name: 'Previous page' }))
+
+  expect(await screen.findByRole('button', { name: 'photo-01.png' })).toBeInTheDocument()
+  expect(screen.queryByText(/Moved to/)).not.toBeInTheDocument()
+})
+
+test('keeps the list and what is being typed when a refresh fails, and tries again', async () => {
+  const answers = ['pending', 'fail', 'ready']
+  server.use(
+    http.get('*/api/assets', () => {
+      const answer = answers.length > 1 ? answers.shift()! : answers[0]
+      if (answer === 'fail') return new HttpResponse(null, { status: 500 })
+      return HttpResponse.json({ items: [asset(answer)], total: 1, offset: 0, limit: 20 })
+    }),
+  )
+  await openDetails()
+  type('Title', 'Half a ti')
+
+  expect(await screen.findByRole('alert', {}, { timeout: 4000 })).toHaveTextContent('Cannot refresh the files')
+  expect(screen.getByRole('button', { name: 'photo one.png' })).toBeInTheDocument()
+  expect(screen.getByLabelText('Title')).toHaveValue('Half a ti')
+
+  expect(await screen.findByRole('img', {}, { timeout: 4000 })).toBeInTheDocument()
+  expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  expect(screen.getByLabelText('Title')).toHaveValue('Half a ti')
+}, 10_000)
+
+test('keeps what is being typed when a thumbnail becomes ready', async () => {
+  listWithThumbnails('pending', 'ready')
+  await openDetails()
+
+  type('Title', 'Half a ti')
+
+  expect(await screen.findByRole('img', {}, { timeout: 4000 })).toBeInTheDocument()
+  expect(screen.getByLabelText('Title')).toHaveValue('Half a ti')
+})
+
+test('says when the connection is lost while saving details', async () => {
+  editableFile()
+  server.use(http.put('*/api/assets/metadata', () => HttpResponse.error()))
+  await openDetails()
+
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+
+  expect(await screen.findByRole('alert')).toHaveTextContent('Could not save the details')
+})
+
+test('ignores a slow answer for a folder that is no longer open', async () => {
+  files = { '/Marketing': ['slow.png'] }
+  let asked = 0
+  let answered = 0
+  const slow = async ({ request }: { request: Request }) => {
+    const params = new URL(request.url).searchParams
+    if ((params.get('parent') ?? params.get('folder')) !== '/Marketing') return undefined
+    asked += 1
+    await new Promise((go) => setTimeout(go, 200))
+    answered += 1
+    return undefined
+  }
+  server.use(http.get('*/api/folders', slow), http.get('*/api/assets', slow))
+  render(<FolderBrowser />)
+  fireEvent.click(await screen.findByRole('button', { name: 'Marketing' }))
+  await waitFor(() => expect(asked).toBe(2))
+
+  fireEvent.click(screen.getByRole('button', { name: 'All assets' }))
+  await waitFor(() => expect(answered).toBe(2))
+  // Time for a late answer to reach the page, if anything were still waiting for it.
+  await new Promise((go) => setTimeout(go, 50))
+
+  expect(screen.getByRole('checkbox', { name: 'Select folder Marketing' })).toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: '2026' })).not.toBeInTheDocument()
+  // Only the list of every folder says where each file is.
+  expect(screen.getByRole('columnheader', { name: 'Folder' })).toBeInTheDocument()
+})
+
+test('drops a file from the search results once an edit stops it matching', async () => {
+  let stored = { ...asset('none'), tags: ['brand'] }
+  server.use(
+    http.get('*/api/assets/search', ({ request }) => {
+      const items = stored.tags.includes(new URL(request.url).searchParams.get('q')!) ? [stored] : []
+      return HttpResponse.json({ items, total: items.length, offset: 0, limit: 20 })
+    }),
+    http.put('*/api/assets/metadata', async ({ request }) => {
+      stored = { ...stored, ...((await request.json()) as object) }
+      return HttpResponse.json(stored)
+    }),
+  )
+  render(<FolderBrowser />)
+  search('brand')
+  fireEvent.click(await screen.findByRole('button', { name: 'photo one.png' }))
+
+  type('Tags', 'other')
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+
+  expect(await screen.findByText('No files match')).toBeInTheDocument()
+  expect(detailsPanel()).not.toBeInTheDocument()
+})
+
+test('pages through search results, and starts another search at the first page', async () => {
+  files = { '/': [...numbered(21), ...numbered(21).map((name) => name.replace('photo', 'logo'))] }
+  acceptSearches()
+  render(<FolderBrowser />)
+  search('photo')
+  expect(await screen.findByText('1–20 of 21')).toBeInTheDocument()
+
+  fireEvent.click(screen.getByRole('button', { name: 'Next page' }))
+  expect(await screen.findByRole('button', { name: 'photo-21.png' })).toBeInTheDocument()
+  expect(screen.getByText('21–21 of 21')).toBeInTheDocument()
+
+  search('logo')
+  expect(await screen.findByRole('button', { name: 'logo-01.png' })).toBeInTheDocument()
+  expect(screen.getByText('1–20 of 21')).toBeInTheDocument()
+})
+
+test('names ten items in the question before a large delete, and counts the rest', async () => {
+  folders['/'].push({ name: 'Sales', path: '/Sales' })
+  files = { '/': numbered(10) }
+  const confirm = answerConfirm(false)
+  render(<FolderBrowser />)
+  await tick('Select all files on this page')
+  await tick('Select all folders')
+
+  deleteSelected()
+
+  const named = ['/Marketing', '/Sales', ...numbered(8).map((name) => `/${name}`)]
+  expect(confirm).toHaveBeenCalledExactlyOnceWith(
+    'Move 2 folders with everything in them and 10 files to the trash?\n\n' +
+      `${named.join('\n')}\nand 2 more`,
+  )
+})

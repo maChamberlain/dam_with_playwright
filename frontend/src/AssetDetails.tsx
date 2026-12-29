@@ -117,7 +117,9 @@ function AssetDetails({ asset, onSaved, onDeleted, onMoved, onClose }: Props) {
         <p aria-live="polite">{saved && 'Saved'}</p>
         {error && <p role="alert">{error}</p>}
       </form>
+      {/* Keyed by path, so it starts again from the name the server gave. */}
       <MoveForm
+        key={asset.path}
         path={asset.path}
         nameLabel="File name"
         folderLabel="In folder"

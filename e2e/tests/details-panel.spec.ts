@@ -54,3 +54,24 @@ test('select a file and see its metadata in a panel on the right', async ({ page
   const [results, beside] = [await box(files), await box(panel)]
   expect(beside.x).toBeGreaterThanOrEqual(results.x + results.width)
 })
+
+test('open and close the details of a file with the keyboard, without losing your place', async ({ page, request }) => {
+  const folder = await newFolder(request, 'keyboard')
+  await uploaded(request, folder, 'first.txt')
+  await uploaded(request, folder, 'second.txt')
+  await page.goto('/')
+  await page.getByRole('button', { name: folder.slice(1), exact: true }).click()
+  const second = page.getByRole('button', { name: 'second.txt' })
+  const panel = page.getByRole('complementary', { name: 'File details' })
+
+  await second.focus()
+  await page.keyboard.press('Enter')
+  await expect(panel.getByRole('heading', { name: 'second.txt' })).toBeVisible()
+
+  // The panel comes straight after the last file.
+  await page.keyboard.press('Tab')
+  await expect(panel.getByRole('button', { name: 'Close' })).toBeFocused()
+  await page.keyboard.press('Enter')
+  await expect(panel).toBeHidden()
+  await expect(second).toBeFocused()
+})

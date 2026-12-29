@@ -43,3 +43,5 @@
 - 2026-12-28: Committed plan 007, fast-forwarded main and pushed it.
 - 2026-12-28: Dropped folders leave out hidden system files, and the page asks before leaving during an upload. UI and Playwright tests, build and lint pass. No backend change.
 - 2026-12-28: Committed slice 18, fast-forwarded main and pushed it.
+- 2026-12-28: Plan 008 done: tests for 15 gaps in the front end, and fixes for the seven that failed. All 86 UI and 145 Playwright tests, build and lint pass. No backend change.
+- 2026-12-28: Committed plan 008 on the branch slice-19-front-end-gaps; not merged or pushed.
