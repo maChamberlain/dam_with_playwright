@@ -160,3 +160,6 @@
   files that a folder attachment counts for. Folders are still not found by their own name.
 - Merging a restored folder keeps the attachments of both, numbered when a name is taken, even if there
   are then more than 20.
+- The page grows with the window: the root text size grows from 1280 to 2880 px, up to one and a half times, and
+  nearly everything is in rem. The maximum is --page-width in index.css (120rem, so 2880 px). Text does not
+  shrink on a small window; the columns go under each other instead.

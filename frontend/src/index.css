@@ -7,6 +7,13 @@
   --line: #d5d9df;
   --accent: #1a5fb4;
   --error: #b3261e;
+  --page-width: 120rem;
+  /* The side columns grow and shrink with the window. */
+  --folders: clamp(14rem, 22vw, 26rem);
+  --details: clamp(16rem, 25vw, 30rem);
+  /* Almost everything is in rem, so this scales the page: as usual up to 1280px wide, and up to one and a
+     half times at 2880px, where the page also stops getting wider. The rem part keeps the reader's own text size and zoom working. */
+  font-size: clamp(100%, 0.6rem + 0.5vw, 150%);
 }
 
 @media (prefers-color-scheme: dark) {
@@ -43,7 +50,8 @@ header {
   align-items: baseline;
   justify-content: space-between;
   gap: 0 1rem;
-  padding: 0.75rem 1rem;
+  /* In line with the page below, which has a maximum width. */
+  padding: 0.75rem max(1rem, (100% - var(--page-width)) / 2 + 1rem);
   background: var(--panel);
   border-bottom: 1px solid var(--line);
 }
@@ -77,7 +85,7 @@ header p {
 }
 
 main {
-  max-width: 80rem;
+  max-width: var(--page-width);
   margin: 0 auto;
   padding: 1rem;
 }
@@ -94,11 +102,11 @@ main {
    folders above the files if all three do not fit. */
 @media (min-width: 52rem) {
   .panels:has(> .folders) {
-    grid-template-columns: minmax(0, 18rem) minmax(0, 1fr);
+    grid-template-columns: minmax(0, var(--folders)) minmax(0, 1fr);
   }
 
   .panels:has(> .details) {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 20rem);
+    grid-template-columns: minmax(0, 1fr) minmax(0, var(--details));
     grid-template-rows: auto 1fr;
   }
 
@@ -114,7 +122,7 @@ main {
 
 @media (min-width: 75rem) {
   .panels:has(> .folders):has(> .details) {
-    grid-template-columns: minmax(0, 18rem) minmax(0, 1fr) minmax(0, 20rem);
+    grid-template-columns: minmax(0, var(--folders)) minmax(0, 1fr) minmax(0, var(--details));
   }
 }
 
@@ -198,6 +206,7 @@ main {
   color: var(--muted);
 }
 
+.folders input:not([type='checkbox']),
 .details :is(input, textarea) {
   width: 100%;
 }
@@ -258,6 +267,15 @@ nav {
   display: flex;
   align-items: center;
   gap: 0.5rem;
+}
+
+/* The boxes fill their column, whatever its width. */
+.folders form label {
+  display: block;
+}
+
+.folders form button {
+  margin-top: 0.35rem;
 }
 
 input[type='checkbox'] {

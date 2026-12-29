@@ -52,3 +52,5 @@
 - 2026-12-28: Plan 010 done: disk clean-up at startup. Backend and all 174 Playwright tests pass. A copy of the real store went from 2407 to 1166 KB with the same contents as an uncleaned copy; the real store was not touched. No UI change.
 - 2026-12-28: Committed plan 010, fast-forwarded main and pushed it.
 - 2026-12-28: Plan 011 done: attachments on folders, which count for the files inside, in search and in the details of a file. Backend, 103 UI and 186 Playwright tests, build and lint pass; screenshots checked.
+- 2026-12-28: Plan 012 done: the page rescales with the window, up to a maximum. All 187 Playwright and 103 UI tests, build and lint pass; screenshots checked from 320 to 3840 px. No backend change.
+- 2026-12-28: Committed plans 011 and 012, fast-forwarded main and pushed it.
