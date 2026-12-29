@@ -40,6 +40,25 @@ Click a file to see its details. There you can:
 
 PNG, JPEG, GIF and BMP images get a thumbnail shortly after they are uploaded, unless they are larger than 40 megapixels.
 
+## Protect files and folders
+
+Protection stops everyone, you included, from changing something by accident.
+
+- **A file:** tick **Protect file** in its details.
+- **A folder:** open it and tick **Protect folder and everything in it**. This covers the folders inside too.
+
+What is protected is marked **Protected** in the lists. You can still open, search and download it, and read its attachments. You cannot:
+
+- replace its contents, or change its details or attachments
+- rename, move or delete it, so it cannot reach the trash or be deleted for good
+- add anything to a protected folder, by uploading, moving or restoring from the trash
+
+A folder that has something protected in it cannot be renamed, moved or deleted either. The rest of what is in it can still change.
+
+To change something, untick the box first. If a folder protects it, open that folder and untick it there. All assets cannot be protected.
+
+**Anyone who can reach the app can turn protection off**, as there is no sign-in yet. An attachment on an unprotected folder still counts for a protected file in it, and can still change.
+
 ## Search
 
 Search looks in every folder. It ignores upper and lower case.

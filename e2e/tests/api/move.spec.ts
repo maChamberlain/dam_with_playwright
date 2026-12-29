@@ -97,7 +97,7 @@ test('renames and moves a folder with its contents', async ({ request }) => {
   const moved = await move(request, 'folders', `${top}/inner`, `${top}/other`, 'renamed')
 
   expect(moved.status()).toBe(200)
-  expect(await moved.json()).toEqual({ name: 'renamed', path: `${top}/other/renamed` })
+  expect(await moved.json()).toEqual({ name: 'renamed', path: `${top}/other/renamed`, protectedBy: null })
   await expectThumbnail(request, `${top}/other/renamed/a.png`)
   expect((await list(request, `${top}/inner`)).status()).toBe(404)
 })

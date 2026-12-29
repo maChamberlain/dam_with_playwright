@@ -12,7 +12,7 @@ It has two parts: a Java backend that stores the content, and a React page. The 
 
 | Page | What it covers |
 | --- | --- |
-| [Using the app](docs/using-the-app.md) | Files, folders, search, details and the trash |
+| [Using the app](docs/using-the-app.md) | Files, folders, details, protection, search and the trash |
 | [Attachments](docs/attachments.md) | Text that belongs to a file or folder, and how an agent uses it |
 | [API](docs/api.md) | Every request, with examples |
 | [Storage and settings](docs/storage-and-settings.md) | Where content is kept, backups, disk clean-up and settings |

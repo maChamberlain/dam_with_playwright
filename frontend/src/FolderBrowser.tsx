@@ -3,11 +3,20 @@ import AssetList from './AssetList.tsx'
 import DeleteButton from './DeleteButton.tsx'
 import FolderAttachments from './FolderAttachments.tsx'
 import MoveForm from './MoveForm.tsx'
+import Protection from './Protection.tsx'
 import SelectBox from './SelectBox.tsx'
 import SelectionBar from './SelectionBar.tsx'
 import Trash from './Trash.tsx'
 import UploadForm from './UploadForm.tsx'
-import { createFolder, deleteFolder, listFolders, moveFolder, type Folder } from './api.ts'
+import {
+  createFolder,
+  deleteFolder,
+  folderProtectedBy,
+  listFolders,
+  moveFolder,
+  protectFolder,
+  type Folder,
+} from './api.ts'
 import { parentOf } from './paths.ts'
 import { useSelection, type Item } from './selection.ts'
 import { useFileDrop, useUploads } from './uploads.ts'
@@ -19,6 +28,7 @@ const asItem = ({ name, path }: Folder): Item => ({ kind: 'folder', name, path }
 function FolderBrowser() {
   const [path, setPath] = useState('/')
   const [listing, setListing] = useState<Listing>({ path: '/' })
+  const [protection, setProtection] = useState<{ path: string; protectedBy: string | null }>()
   const [version, setVersion] = useState(0)
   // While this is set, the search results replace the open folder.
   const [search, setSearch] = useState<string>()
@@ -34,6 +44,10 @@ function FolderBrowser() {
       .catch(() => {
         if (!controller.signal.aborted) setListing({ path, failed: true })
       })
+    folderProtectedBy(path, controller.signal)
+      .then((protectedBy) => setProtection({ path, protectedBy }))
+      // Without an answer everything is offered, and the server refuses what is not possible.
+      .catch(() => {})
     return () => controller.abort()
   }, [path, version])
 
@@ -46,13 +60,15 @@ function FolderBrowser() {
   }
 
   const current = listing.path === path ? listing : { path }
+  const protectedBy = protection?.path === path ? protection.protectedBy : null
+  const locked = protectedBy !== null
   const segments = path.split('/').filter(Boolean)
   // Held here so that the report of an upload outlasts a look at another folder or a search.
   const uploads = useUploads(reload)
   const place = inTrash ? 'trash' : search === undefined ? `folder:${path}` : `search:${search}`
   const selection = useSelection(place, reload)
   // Search results and the trash are not folders, so files dropped on them have nowhere to go.
-  useFileDrop(search === undefined && !inTrash ? (reading) => uploads.uploadDrop(path, reading) : undefined)
+  useFileDrop(search === undefined && !inTrash && !locked ? (reading) => uploads.uploadDrop(path, reading) : undefined)
 
   if (inTrash) {
     return (
@@ -150,6 +166,7 @@ function FolderBrowser() {
                     <button type="button" onClick={() => setPath(folder.path)}>
                       {folder.name}
                     </button>
+                    {folder.protectedBy && <small className="protected">Protected</small>}
                   </li>
                 ))}
               </ul>
@@ -157,17 +174,32 @@ function FolderBrowser() {
           )}
 
           {/* Keyed by path so a typed name or error does not follow you to another folder. */}
-          <NewFolderForm key={path} parent={path} onCreated={reload} />
+          {!locked && <NewFolderForm key={path} parent={path} onCreated={reload} />}
+
+          {segments.length > 0 && (
+            <Protection
+              key={`protection:${path}`}
+              label="Protect folder and everything in it"
+              path={path}
+              protectedBy={protectedBy}
+              onSet={async (on) => {
+                const changed = await protectFolder(path, on)
+                setProtection({ path, protectedBy: changed.protectedBy ?? null })
+                reload()
+              }}
+            />
+          )}
 
           <FolderAttachments
             key={`attachments:${path}:${opened.path === path ? opened.count : ''}`}
             path={path}
             version={version}
             startOpen={opened.path === path}
+            readOnly={locked}
             onChanged={reload}
           />
 
-          {segments.length > 0 && (
+          {segments.length > 0 && !locked && (
             <MoveForm
               key={`move:${path}`}
               path={path}
@@ -183,7 +215,7 @@ function FolderBrowser() {
             />
           )}
 
-          {segments.length > 0 && (
+          {segments.length > 0 && !locked && (
             <DeleteButton
               key={`delete:${path}`}
               label="Delete folder"
@@ -206,11 +238,13 @@ function FolderBrowser() {
           selection={selection}
           onOpenFolder={openAttachments}
         >
-          <UploadForm
-            results={uploads.results.filter((result) => result.folder === path)}
-            progress={uploads.progress}
-            onUpload={(files) => uploads.upload(path, files)}
-          />
+          {!locked && (
+            <UploadForm
+              results={uploads.results.filter((result) => result.folder === path)}
+              progress={uploads.progress}
+              onUpload={(files) => uploads.upload(path, files)}
+            />
+          )}
         </AssetList>
       </div>
     </section>

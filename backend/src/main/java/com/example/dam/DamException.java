@@ -36,6 +36,10 @@ class DamException extends RuntimeException {
 		return conflict(message);
 	}
 
+	static DamException locked(String message) {
+		return new DamException(HttpStatus.LOCKED, message);
+	}
+
 	static DamException conflict(String message) {
 		return new DamException(HttpStatus.CONFLICT, message);
 	}

@@ -7,11 +7,12 @@ type Props = {
   /** A change loads them again. */
   version: number
   startOpen: boolean
+  readOnly: boolean
   onChanged: () => void
 }
 
 /** What is attached to the open folder. Closed at first, as most folders have nothing. */
-function FolderAttachments({ path, version, startOpen, onChanged }: Props) {
+function FolderAttachments({ path, version, startOpen, readOnly, onChanged }: Props) {
   const [open, setOpen] = useState(startOpen)
   const [attachments, setAttachments] = useState<Attachment[]>()
   const [failed, setFailed] = useState(false)
@@ -43,6 +44,7 @@ function FolderAttachments({ path, version, startOpen, onChanged }: Props) {
           help={`These also count for every file${path === '/' ? '' : ' in this folder and in the folders inside it'}.`}
           owner={{ kind: 'folder', path }}
           attachments={attachments}
+          readOnly={readOnly}
           onChanged={(changed) => {
             setAttachments(changed)
             onChanged()

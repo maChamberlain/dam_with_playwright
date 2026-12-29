@@ -66,7 +66,7 @@ class FolderService {
 		});
 	}
 
-	private static Folder toFolder(Node node) throws RepositoryException {
-		return new Folder(node.getName(), DamContent.relativePath(node));
+	static Folder toFolder(Node node) throws RepositoryException {
+		return new Folder(node.getName(), DamContent.relativePath(node), DamContent.protectedBy(node));
 	}
 }

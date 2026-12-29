@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState, type SubmitEvent } from 'react'
-import { contentUrl, deleteAsset, moveAsset, saveMetadata, thumbnailUrl, type Asset } from './api.ts'
+import { contentUrl, deleteAsset, moveAsset, protectAsset, saveMetadata, thumbnailUrl, type Asset } from './api.ts'
 import Attachments from './Attachments.tsx'
 import FromFolders from './FromFolders.tsx'
 import DeleteButton from './DeleteButton.tsx'
 import MoveForm from './MoveForm.tsx'
+import Protection from './Protection.tsx'
 import ReplaceForm from './ReplaceForm.tsx'
 import { parentOf } from './paths.ts'
 import { readableSize } from './sizes.ts'
@@ -28,6 +29,8 @@ function AssetDetails({ asset, version, onOpenFolder, onSaved, onDeleted, onMove
   const [saved, setSaved] = useState(false)
   const [error, setError] = useState('')
   const [saving, setSaving] = useState(false)
+
+  const locked = Boolean(asset.protectedBy)
 
   const panel = useRef<HTMLElement>(null)
   useEffect(() => {
@@ -100,7 +103,14 @@ function AssetDetails({ asset, version, onOpenFolder, onSaved, onDeleted, onMove
           </>
         )}
       </p>
+      <Protection
+        label="Protect file"
+        path={asset.path}
+        protectedBy={asset.protectedBy}
+        onSet={async (on) => onSaved(await protectAsset(asset.path, on))}
+      />
       <Attachments
+        readOnly={locked}
         label="Attachments"
         heading="Attachments"
         owner={{ kind: 'file', path: asset.path }}
@@ -111,44 +121,51 @@ function AssetDetails({ asset, version, onOpenFolder, onSaved, onDeleted, onMove
       <form aria-label={`Details of ${asset.name}`} onSubmit={submit}>
         <p>
           <label>
-            Title <input value={title} maxLength={200} onChange={edit(setTitle)} />
+            Title <input value={title} readOnly={locked} maxLength={200} onChange={edit(setTitle)} />
           </label>
         </p>
         <p>
           <label>
-            Description <textarea value={description} maxLength={2000} onChange={edit(setDescription)} />
+            Description{' '}
+            <textarea value={description} readOnly={locked} maxLength={2000} onChange={edit(setDescription)} />
           </label>
         </p>
         <p>
           <label>
-            Tags <input value={tags} onChange={edit(setTags)} aria-describedby="tags-help" />
+            Tags <input value={tags} readOnly={locked} onChange={edit(setTags)} aria-describedby="tags-help" />
           </label>{' '}
           <small id="tags-help">Separate tags with commas</small>
         </p>
-        <button type="submit" disabled={saving}>
-          Save
-        </button>
+        {!locked && (
+          <button type="submit" disabled={saving}>
+            Save
+          </button>
+        )}
         <p aria-live="polite">{saved && 'Saved'}</p>
         {error && <p role="alert">{error}</p>}
       </form>
-      {/* Keyed by path, so it starts again from the name the server gave. */}
-      <MoveForm
-        key={asset.path}
-        path={asset.path}
-        nameLabel="File name"
-        folderLabel="In folder"
-        button="Rename or move file"
-        onMove={async (destination) => onMoved(await moveAsset(asset.path, destination))}
-      />
-      <ReplaceForm asset={asset} onReplaced={onSaved} />
-      <DeleteButton
-        label="Delete file"
-        question={`Move "${asset.name}" to the trash?`}
-        onDelete={async () => {
-          await deleteAsset(asset.path)
-          onDeleted()
-        }}
-      />
+      {!locked && (
+        <>
+          {/* Keyed by path, so it starts again from the name the server gave. */}
+          <MoveForm
+            key={asset.path}
+            path={asset.path}
+            nameLabel="File name"
+            folderLabel="In folder"
+            button="Rename or move file"
+            onMove={async (destination) => onMoved(await moveAsset(asset.path, destination))}
+          />
+          <ReplaceForm asset={asset} onReplaced={onSaved} />
+          <DeleteButton
+            label="Delete file"
+            question={`Move "${asset.name}" to the trash?`}
+            onDelete={async () => {
+              await deleteAsset(asset.path)
+              onDeleted()
+            }}
+          />
+        </>
+      )}
     </aside>
   )
 }

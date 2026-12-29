@@ -166,6 +166,7 @@ function AssetList({ folder, search, version, selection, onOpenFolder, children 
                   >
                     {asset.name}
                   </button>
+                  {asset.protectedBy && <small className="protected">Protected</small>}
                   {asset.foundIn.length > 0 && <small className="found-in">Found in {asset.foundIn.join(', ')}</small>}
                 </td>
                 {everywhere && <td>{parentOf(asset.path)}</td>}

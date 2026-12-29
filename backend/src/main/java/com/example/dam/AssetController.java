@@ -25,8 +25,11 @@ class AssetController {
 
 	private final AssetService assets;
 
-	AssetController(AssetService assets) {
+	private final ProtectionService protection;
+
+	AssetController(AssetService assets, ProtectionService protection) {
 		this.assets = assets;
+		this.protection = protection;
 	}
 
 	/** The files in a folder and, if recursive, in every folder inside it. */
@@ -75,6 +78,13 @@ class AssetController {
 	@PostMapping("/move")
 	Asset move(@RequestParam String path, @RequestBody Destination destination) throws RepositoryException {
 		return assets.move(path, destination);
+	}
+
+	/** Protects a file from every change, or frees it. */
+	@PutMapping("/protection")
+	Asset protect(@RequestParam String path, @RequestBody Protection wanted) throws RepositoryException {
+		protection.protectFile(path, wanted.wanted());
+		return assets.get(path);
 	}
 
 	/** Replaces all of a file's metadata. */

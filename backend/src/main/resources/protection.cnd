@@ -1,0 +1,4 @@
+<dam = 'http://example.com/dam/1.0'>
+
+// On a file or folder that nobody may change. On a folder it counts for everything inside it.
+[dam:protected] mixin

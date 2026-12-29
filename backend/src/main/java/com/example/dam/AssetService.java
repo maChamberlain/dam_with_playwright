@@ -87,6 +87,7 @@ class AssetService {
 		Metadata cleaned = metadata.cleaned();
 		return content.inSession(session -> content.change(session, current -> {
 			Node file = DamContent.file(current, path);
+			DamContent.requireFree(file);
 			file.addMixin("dam:described");
 			file.setProperty("dam:title", cleaned.title());
 			file.setProperty("dam:description", cleaned.description());
@@ -213,7 +214,8 @@ class AssetService {
 		Node resource = file.getNode("jcr:content");
 		return new Asset(file.getName(), DamContent.relativePath(file), resource.getProperty("jcr:mimeType").getString(),
 				resource.getProperty("jcr:data").getLength(), thumbnails.status(resource), textOf(file, "dam:title"),
-				textOf(file, "dam:description"), tagsOf(file), modified(file), AttachmentService.of(file), List.of());
+				textOf(file, "dam:description"), tagsOf(file), modified(file), AttachmentService.of(file), List.of(),
+				DamContent.protectedBy(file));
 	}
 
 	private static Instant modified(Node file) throws RepositoryException {
@@ -240,14 +242,16 @@ class AssetService {
 	Asset replace(String path, MultipartFile upload) throws RepositoryException, IOException {
 		return content.<Asset, IOException>inSession(session -> {
 			// Checked before storing the bytes too, which would otherwise be kept for nothing.
-			DamContent.file(session, path);
+			DamContent.requireFree(DamContent.file(session, path));
 			// Stored before taking the lock, so a large upload does not hold up other writes.
 			Binary binary;
 			try (InputStream stream = upload.getInputStream()) {
 				binary = session.getValueFactory().createBinary(stream);
 			}
 			Node resource = content.change(session, current -> {
-				Node changed = DamContent.file(current, path).getNode("jcr:content");
+				Node target = DamContent.file(current, path);
+				DamContent.requireFree(target);
+				Node changed = target.getNode("jcr:content");
 				String type = upload.getContentType();
 				// The generic type says nothing, so what is known about the file is better.
 				if (type == null || MediaType.APPLICATION_OCTET_STREAM_VALUE.equals(type)) {

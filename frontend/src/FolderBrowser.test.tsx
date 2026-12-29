@@ -10,6 +10,7 @@ let uploadedTo: string[]
 let files: Record<string, string[]>
 
 const server = setupServer(
+  http.get('*/api/folders/protection', () => HttpResponse.json({ protectedBy: null })),
   http.get('*/api/folders/attachments', () => HttpResponse.json([])),
   http.get('*/api/assets/attachments/applying', () => HttpResponse.json([])),
   http.get('*/api/folders', ({ request }) => {

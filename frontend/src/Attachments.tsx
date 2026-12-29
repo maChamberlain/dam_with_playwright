@@ -13,11 +13,13 @@ type Props = {
   help?: string
   owner: Owner
   attachments: Attachment[]
+  /** They can be read, but not changed. */
+  readOnly: boolean
   onChanged: (attachments: Attachment[]) => void
 }
 
 /** The text documents that belong to a file or folder, such as rules for an agent. */
-function Attachments({ label, heading, help, owner, attachments, onChanged }: Props) {
+function Attachments({ label, heading, help, owner, attachments, readOnly, onChanged }: Props) {
   const [draft, setDraft] = useState<Draft>()
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
@@ -62,6 +64,7 @@ function Attachments({ label, heading, help, owner, attachments, onChanged }: Pr
         <Editor
           owner={owner}
           draft={draft}
+          readOnly={readOnly}
           onSaved={(saved, name) => {
             finish(`Saved ${name}`)
             onChanged(saved)
@@ -88,13 +91,15 @@ function Attachments({ label, heading, help, owner, attachments, onChanged }: Pr
               ))}
             </ul>
           )}
-          <button
-            type="button"
-            autoFocus={returned}
-            onClick={() => edit({ isNew: true, name: '', text: '' })}
-          >
-            Add attachment
-          </button>
+          {!readOnly && (
+            <button
+              type="button"
+              autoFocus={returned}
+              onClick={() => edit({ isNew: true, name: '', text: '' })}
+            >
+              Add attachment
+            </button>
+          )}
           {error && <p role="alert">{error}</p>}
         </>
       )}
@@ -106,12 +111,13 @@ function Attachments({ label, heading, help, owner, attachments, onChanged }: Pr
 type EditorProps = {
   owner: Owner
   draft: Draft
+  readOnly: boolean
   onSaved: (attachments: Attachment[], name: string) => void
   onDeleted: () => void
   onCancel: () => void
 }
 
-function Editor({ owner, draft, onSaved, onDeleted, onCancel }: EditorProps) {
+function Editor({ owner, draft, readOnly, onSaved, onDeleted, onCancel }: EditorProps) {
   const { isNew } = draft
   const [name, setName] = useState(draft.name)
   const [text, setText] = useState(draft.text)
@@ -151,7 +157,7 @@ function Editor({ owner, draft, onSaved, onDeleted, onCancel }: EditorProps) {
             Attachment name{' '}
             <input
               value={name}
-              readOnly={!isNew}
+              readOnly={readOnly || !isNew}
               autoFocus={isNew}
               aria-describedby="attachment-help"
               onChange={(event) => setName(event.target.value)}
@@ -162,23 +168,33 @@ function Editor({ owner, draft, onSaved, onDeleted, onCancel }: EditorProps) {
         <p>
           <label>
             Text{' '}
-            <textarea rows={10} value={text} autoFocus={!isNew} onChange={(event) => setText(event.target.value)} />
+            <textarea
+              rows={10}
+              value={text}
+              readOnly={readOnly}
+              autoFocus={!isNew}
+              onChange={(event) => setText(event.target.value)}
+            />
           </label>
         </p>
-        <p>
-          <label>
-            Load from a text file <input type="file" onChange={load} />
-          </label>
-        </p>
-        <button type="submit" disabled={saving}>
-          Save attachment
-        </button>{' '}
+        {!readOnly && (
+          <>
+            <p>
+              <label>
+                Load from a text file <input type="file" onChange={load} />
+              </label>
+            </p>
+            <button type="submit" disabled={saving}>
+              Save attachment
+            </button>{' '}
+          </>
+        )}
         <button type="button" onClick={onCancel}>
-          Cancel
+          {readOnly ? 'Close attachment' : 'Cancel'}
         </button>
         {error && <p role="alert">{error}</p>}
       </form>
-      {!isNew && (
+      {!isNew && !readOnly && (
         <DeleteButton
           label="Delete attachment"
           question={`Delete the attachment "${name}" forever? This cannot be undone.`}

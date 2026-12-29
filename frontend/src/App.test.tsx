@@ -7,6 +7,7 @@ import App from './App.tsx'
 const server = setupServer(
   http.get('*/api/status', () => HttpResponse.json({ repository: 'Test Repository' })),
   http.get('*/api/folders', () => HttpResponse.json([])),
+  http.get('*/api/folders/protection', () => HttpResponse.json({ protectedBy: null })),
   http.get('*/api/folders/attachments', () => HttpResponse.json([])),
 )
 beforeAll(() => server.listen({ onUnhandledFrame: 'error' }))

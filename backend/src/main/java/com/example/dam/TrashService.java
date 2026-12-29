@@ -46,6 +46,7 @@ class TrashService {
 	 * through {@link DamContent#change}.
 	 */
 	void add(Node node) throws RepositoryException {
+		DamContent.requireAllFree(node);
 		Session session = node.getSession();
 		String path = DamContent.relativePath(node);
 		Set<String> names = namesFrom(session, parentOf(path));

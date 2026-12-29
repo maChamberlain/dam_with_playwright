@@ -16,6 +16,8 @@ export type Asset = {
   attachments: { name: string; type: string; size: number }[]
   /** In search results, the attachments that matched. */
   foundIn: string[]
+  /** What has to be freed before this can change: its own path, or that of a folder it is in. */
+  protectedBy: string | null
 }
 export type AssetPage = { items: Asset[]; total: number; offset: number; limit: number }
 
@@ -125,6 +127,17 @@ export function attachToFolder(request: APIRequestContext, path: string, name: s
 
 export const readFolderAttachment = (request: APIRequestContext, path: string, name: string) =>
   request.get('/api/folders/attachments/content', { params: { path, name } })
+
+/** Protects a file or folder, or frees it. */
+export function protect(request: APIRequestContext, kind: 'file' | 'folder', path: string, on = true) {
+  const url = `/api/${kind === 'file' ? 'assets' : 'folders'}/protection`
+  return request.put(url, { params: { path }, data: { protected: on } })
+}
+
+/** Protects and expects it to work. */
+export async function protectedNow(request: APIRequestContext, kind: 'file' | 'folder', path: string) {
+  expect((await protect(request, kind, path)).status()).toBe(200)
+}
 
 /** A word that no other test has. Hyphens would make it several. */
 export const word = () => unique('w').replaceAll('-', '')

@@ -16,7 +16,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 class UpgradeTest {
 
 	@Test
-	void aStoreFromBeforeAttachmentsCanHaveThem() throws Exception {
+	void aStoreFromBeforeAttachmentsAndProtectionCanHaveThem() throws Exception {
 		try (var storage = new RepositoryConfig().storage("", true)) {
 			Session session = storage.repository().login(new SimpleCredentials("admin", "admin".toCharArray()));
 			try (var types = new InputStreamReader(new ClassPathResource("dam.cnd").getInputStream())) {
@@ -34,6 +34,10 @@ class UpgradeTest {
 			new AttachmentService(content).save(AttachmentService.file("/old.txt"), "rules.md", "friendly".getBytes(), false);
 			// Starting again changes nothing.
 			new DamContent(storage.repository());
+
+			new ProtectionService(content).protectFile("/old.txt", true);
+			assertThat(content.<String, RuntimeException>inSession(
+					current -> DamContent.protectedBy(DamContent.file(current, "/old.txt")))).isEqualTo("/old.txt");
 
 			var found = content.inSession(current -> DamContent.searchAttachments(current, "friendly").keySet());
 			assertThat(found).containsExactly("/content/dam/old.txt");

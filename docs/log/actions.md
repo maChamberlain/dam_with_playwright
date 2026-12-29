@@ -55,3 +55,7 @@
 - 2026-12-28: Plan 012 done: the page rescales with the window, up to a maximum. All 187 Playwright and 103 UI tests, build and lint pass; screenshots checked from 320 to 3840 px. No backend change.
 - 2026-12-28: Committed plans 011 and 012, fast-forwarded main and pushed it.
 - 2026-12-28: Reviewed the documentation: the README keeps the description, set up and starting; the rest is in five linked pages in docs/. Followed the set up in a copy, ran every API example and checked the links. No code change.
+- 2026-12-28: Wrote plan 013 (protection, sign-in, permissions, agent keys). Not approved yet, nothing built.
+- 2026-12-28: Changed plan 013: several owners, and never fewer than one.
+- 2026-12-28: Plan 013 approved, with Spring Security for slice 29. Slice 28 done: protect files and folders. Backend, 109 UI and 198 Playwright tests, build and lint pass; screenshots checked.
+- 2026-12-28: Committed slice 28, fast-forwarded main and pushed it. Started slice 29.

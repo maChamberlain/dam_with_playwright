@@ -8,6 +8,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -21,10 +22,17 @@ class FolderController {
 	record NewFolder(String parent, String name) {
 	}
 
+	/** What has to be freed before a folder can change, or null. */
+	record ProtectedBy(String protectedBy) {
+	}
+
 	private final FolderService folders;
 
-	FolderController(FolderService folders) {
+	private final ProtectionService protection;
+
+	FolderController(FolderService folders, ProtectionService protection) {
 		this.folders = folders;
+		this.protection = protection;
 	}
 
 	@GetMapping
@@ -37,6 +45,17 @@ class FolderController {
 	void delete(@RequestParam String path, @RequestParam(defaultValue = "false") boolean recursive)
 			throws RepositoryException {
 		folders.delete(path, recursive);
+	}
+
+	@GetMapping("/protection")
+	ProtectedBy protection(@RequestParam String path) throws RepositoryException {
+		return new ProtectedBy(protection.ofFolder(path));
+	}
+
+	/** Protects a folder and everything in it from every change, or frees it. */
+	@PutMapping("/protection")
+	Folder protect(@RequestParam String path, @RequestBody Protection wanted) throws RepositoryException {
+		return protection.protectFolder(path, wanted.wanted());
 	}
 
 	/** Renames a folder, moves it, or both. */

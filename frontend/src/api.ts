@@ -1,4 +1,9 @@
-export type Folder = { name: string; path: string }
+export type Folder = {
+  name: string
+  path: string
+  /** What has to be freed before this can change: its own path, or that of a folder it is in. */
+  protectedBy?: string | null
+}
 
 export async function listFolders(parent: string, signal?: AbortSignal): Promise<Folder[]> {
   const response = await fetch(`/api/folders?${new URLSearchParams({ parent })}`, { signal })
@@ -17,6 +22,8 @@ export type Asset = {
   attachments: Attachment[]
   /** In search results, the names of the attachments that matched. */
   foundIn: string[]
+  /** As for a folder. */
+  protectedBy?: string | null
 } & Metadata
 
 /** Text that belongs to a file. The size is in bytes. */
@@ -112,6 +119,30 @@ async function send(method: 'DELETE' | 'GET' | 'POST' | 'PUT', url: string, fall
     throw new Error(problem?.detail ?? fallback)
   }
   return response
+}
+
+const protection = (on: boolean) => ({
+  headers: { 'Content-Type': 'application/json' },
+  body: JSON.stringify({ protected: on }),
+})
+
+/** Protects a file from every change, or frees it. */
+export async function protectAsset(path: string, on: boolean): Promise<Asset> {
+  const url = `/api/assets/protection?${new URLSearchParams({ path })}`
+  return (await send('PUT', url, 'Could not change the protection', protection(on))).json()
+}
+
+/** Protects a folder and everything in it, or frees it. */
+export async function protectFolder(path: string, on: boolean): Promise<Folder> {
+  const url = `/api/folders/protection?${new URLSearchParams({ path })}`
+  return (await send('PUT', url, 'Could not change the protection', protection(on))).json()
+}
+
+/** The path of what protects a folder, or null. */
+export async function folderProtectedBy(path: string, signal?: AbortSignal): Promise<string | null> {
+  const response = await fetch(`/api/folders/protection?${new URLSearchParams({ path })}`, { signal })
+  if (!response.ok) throw new Error(`HTTP ${response.status}`)
+  return (await response.json()).protectedBy
 }
 
 /** Replaces the bytes of a file. Its name, details and attachments stay. */

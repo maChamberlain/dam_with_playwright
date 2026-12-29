@@ -165,3 +165,13 @@ The newest are at the end. A later one replaces an earlier one that says somethi
 - The page grows with the window: the root text size grows from 1280 to 2880 px, up to one and a half times, and
   nearly everything is in rem. The maximum is --page-width in index.css (120rem, so 2880 px). Text does not
   shrink on a small window; the columns go under each other instead.
+- Protection blocks every change to a file, also to its contents and details (user's choice).
+- Agents stay outside the app and get in through the API, each with its own key (plan 013).
+- There can be several owners, and always at least one: the last cannot be removed or made a general user (user's choice).
+- Protection is a mark on the node (dam:protected). It is checked inside DamContent.change, so nothing can be
+  protected between the check and the save. New code that changes content must call DamContent.requireFree,
+  or requireAllFree when a whole folder goes along.
+- Refused with 423. protectedBy names the highest folder that protects something, as that has to be freed first.
+- A restore that would put anything into a protected folder is refused as a whole.
+- Unit tests (JUnit) are for logic with many cases and no storage: the permission rules and the wait after wrong
+  passwords. That every request applies the rules is tested through the API, in TypeScript.

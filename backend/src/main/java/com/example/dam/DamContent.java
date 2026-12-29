@@ -31,6 +31,9 @@ class DamContent {
 
 	static final String ROOT = "/content/dam";
 
+	/** On what nobody may change, and on a folder whose contents nobody may change. */
+	static final String PROTECTED = "dam:protected";
+
 	static final String SEARCH = "SELECT * FROM [nt:file] AS file WHERE ISDESCENDANTNODE(file, '" + ROOT
 			+ "') AND (LOWER(NAME(file)) LIKE $pattern OR LOWER(file.[dam:title]) LIKE $pattern"
 			+ " OR LOWER(file.[dam:tags]) LIKE $pattern)";
@@ -53,6 +56,7 @@ class DamContent {
 			registerNodeTypes(session, "dam:described", "dam.cnd");
 			// Apart from the others, as a store may have been made before there were attachments.
 			registerNodeTypes(session, "dam:attachable", "attachments.cnd");
+			registerNodeTypes(session, PROTECTED, "protection.cnd");
 			FullTextIndex.define(session);
 			JcrUtils.getOrCreateByPath(ROOT, "nt:folder", session);
 			session.save();
@@ -96,7 +100,7 @@ class DamContent {
 	/** Adds a folder and saves it. Refused if the name is taken. */
 	Node addFolder(Session session, String parent, String name) throws RepositoryException {
 		return addChild(session, parent, node -> {
-			requireFree(node, name);
+			requireNameFree(node, name);
 			return node.addNode(name, "nt:folder");
 		});
 	}
@@ -117,12 +121,14 @@ class DamContent {
 	private synchronized Node addChild(Session session, String folder, Addition addition)
 			throws RepositoryException {
 		session.refresh(false);
-		Node child = addition.to(folder(session, folder));
+		Node parent = folder(session, folder);
+		requireFree(parent);
+		Node child = addition.to(parent);
 		session.save();
 		return child;
 	}
 
-	private static void requireFree(Node parent, String name) throws RepositoryException {
+	private static void requireNameFree(Node parent, String name) throws RepositoryException {
 		if (parent.hasNode(name)) {
 			String kind = parent.getNode(name).isNodeType("nt:folder") ? "folder" : "file";
 			throw DamException.duplicate("A " + kind + " with that name already exists");
@@ -152,6 +158,8 @@ class DamContent {
 		if ((parent.getPath() + "/").startsWith(node.getPath() + "/")) {
 			throw DamException.invalid("A folder cannot be moved into itself");
 		}
+		requireAllFree(node);
+		requireFree(parent);
 		String prefix = parent.getPath() + "/";
 		// What is being moved does not stand in its own way.
 		FreeName.Taken taken = other -> parent.hasNode(other) && !(prefix + other).equals(node.getPath());
@@ -159,7 +167,7 @@ class DamContent {
 		if (target.equals(node.getPath())) {
 			return node;
 		}
-		requireFree(parent, target.substring(prefix.length()));
+		requireNameFree(parent, target.substring(prefix.length()));
 		session.move(node.getPath(), target);
 		return session.getNode(target);
 	}
@@ -218,10 +226,62 @@ class DamContent {
 			if (name.isEmpty()) {
 				continue;
 			}
-			folder = folder.hasNode(name) ? folder.getNode(name) : folder.addNode(name, "nt:folder");
+			if (!folder.hasNode(name)) {
+				requireFree(folder);
+				folder.addNode(name, "nt:folder");
+			}
+			folder = folder.getNode(name);
 			if (!folder.isNodeType("nt:folder")) {
 				throw DamException.conflict("The folder " + relativePath(folder)
 						+ " cannot be recreated, as a file now has that name");
+			}
+		}
+	}
+
+	/**
+	 * The path of what protects a file or folder: its own, or that of the highest protected folder that it
+	 * is in. Null if nothing does, which is also so for everything in the trash.
+	 */
+	static String protectedBy(Node node) throws RepositoryException {
+		String found = null;
+		for (Node each = node; each.getPath().startsWith(ROOT + "/"); each = each.getParent()) {
+			if (each.isNodeType(PROTECTED)) {
+				found = relativePath(each);
+			}
+		}
+		return found;
+	}
+
+	/**
+	 * Refuses to change what is protected. Every change to a file or folder, or to what is in or attached to
+	 * it, calls this from inside {@link #change}, so that it cannot become protected in between.
+	 */
+	static void requireFree(Node node) throws RepositoryException {
+		String path = protectedBy(node);
+		if (path != null) {
+			boolean folder = node.getSession().getNode(ROOT + path).isNodeType("nt:folder");
+			throw DamException.locked("\"" + path + "\" is protected" + (folder ? ", with everything in it" : ""));
+		}
+	}
+
+	/** As {@link #requireFree}, for a change that also takes everything inside a folder along. */
+	static void requireAllFree(Node node) throws RepositoryException {
+		requireFree(node);
+		if (node.isNodeType("nt:folder")) {
+			requireNothingProtectedIn(node);
+		}
+	}
+
+	private static void requireNothingProtectedIn(Node folder) throws RepositoryException {
+		NodeIterator children = folder.getNodes();
+		while (children.hasNext()) {
+			Node child = children.nextNode();
+			if (child.isNodeType(PROTECTED)) {
+				throw DamException.locked("\"" + relativePath(child)
+						+ "\" is protected, so its folder cannot be moved, renamed or deleted");
+			}
+			if (child.isNodeType("nt:folder")) {
+				requireNothingProtectedIn(child);
 			}
 		}
 	}

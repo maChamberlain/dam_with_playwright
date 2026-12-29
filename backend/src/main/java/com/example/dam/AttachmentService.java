@@ -115,7 +115,7 @@ class AttachmentService {
 			requireJson(name, text);
 		}
 		content.inSession(session -> content.change(session, current -> {
-			Node container = containerOf(owner.in(current));
+			Node container = containerOf(changeable(owner, current));
 			boolean exists = container.hasNode(name);
 			if (exists && onlyCreate) {
 				throw DamException.duplicate("An attachment with that name already exists");
@@ -133,7 +133,7 @@ class AttachmentService {
 
 	void delete(Owner owner, String name) throws RepositoryException {
 		content.inSession(session -> content.change(session, current -> {
-			Node attachment = existing(owner.in(current), name);
+			Node attachment = existing(changeable(owner, current), name);
 			Node container = attachment.getParent();
 			attachment.remove();
 			// Or a folder without anything in it would not count as empty.
@@ -142,6 +142,12 @@ class AttachmentService {
 			}
 			return null;
 		}));
+	}
+
+	private static Node changeable(Owner owner, Session session) throws RepositoryException {
+		Node node = owner.in(session);
+		DamContent.requireFree(node);
+		return node;
 	}
 
 	/** Where the attachments of a file or folder are kept, created if there are none yet. */
@@ -158,6 +164,7 @@ class AttachmentService {
 		if (!from.hasNode(CONTAINER)) {
 			return;
 		}
+		DamContent.requireFree(to);
 		Node target = containerOf(to);
 		for (Attachment attachment : of(from)) {
 			String name = FreeName.forFile(attachment.name(), target::hasNode);

@@ -31,6 +31,7 @@ const nameIn = (request: Request) => new URL(request.url).searchParams.get('name
 const page = (...items: object[]) => HttpResponse.json({ items, total: items.length, offset: 0, limit: 20 })
 
 const server = setupServer(
+  http.get('*/api/folders/protection', () => HttpResponse.json({ protectedBy: null })),
   http.get('*/api/folders/attachments', ({ request }) => HttpResponse.json(listOf(folderTexts[pathIn(request)] ?? {}))),
   http.get('*/api/folders/attachments/content', ({ request }) =>
     HttpResponse.text(folderTexts[pathIn(request)][nameIn(request)]),

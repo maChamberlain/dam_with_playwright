@@ -8,6 +8,8 @@ import {
   list,
   listed,
   newFolder,
+  protect,
+  protectedNow,
   readAttachment,
   readFolderAttachment,
   saveMetadata,
@@ -135,6 +137,46 @@ test('keeps the attachments of both when a restored folder is merged, at every l
     ['b', ['rules(1).md', 'rules.md']],
   ])
   expect((await trash(request)).some(({ id: left }) => left === item.id)).toBe(false)
+})
+
+test('restores nothing into a protected folder, until it is freed', async ({ request }) => {
+  const folder = await newFolder(request)
+  await uploaded(request, folder, 'a.txt')
+  const file = await trashed(request, 'assets', `${folder}/a.txt`)
+  // A folder that has to be created again on the way.
+  await createFolder(request, folder, 'gone')
+  await uploaded(request, `${folder}/gone`, 'b.txt')
+  const lost = await trashed(request, 'assets', `${folder}/gone/b.txt`)
+  await trashed(request, 'folders', `${folder}/gone`)
+  await protectedNow(request, 'folder', folder)
+
+  for (const { id } of [file, lost]) {
+    await expectRefusal(await restore(request, id), 423, `"${folder}" is protected, with everything in it`)
+  }
+  expect((await listed(request, folder, { recursive: true })).total).toBe(0)
+
+  await protect(request, 'folder', folder, false)
+  for (const { id } of [file, lost]) expect((await restore(request, id)).status()).toBe(200)
+  expect((await listed(request, folder, { recursive: true })).total).toBe(2)
+})
+
+test('merges nothing into a protected folder, and leaves all of it in the trash', async ({ request }) => {
+  const folder = await newFolder(request)
+  const path = `${folder}/a`
+  await createFolder(request, folder, 'a')
+  await createFolder(request, path, 'b')
+  await uploaded(request, path, 'free.txt')
+  expect((await attachToFolder(request, `${path}/b`, 'rules.md', 'old')).status()).toBe(200)
+  const item = await trashed(request, 'folders', path)
+  await createFolder(request, folder, 'a')
+  await createFolder(request, path, 'b')
+  await protectedNow(request, 'folder', `${path}/b`)
+
+  await expectRefusal(await restore(request, item.id), 423, `"${path}/b" is protected, with everything in it`)
+
+  expect((await listed(request, path, { recursive: true })).total).toBe(0)
+  expect((await trash(request)).some(({ id }) => id === item.id)).toBe(true)
+  await expectRefusal(await readFolderAttachment(request, `${path}/b`, 'rules.md'), 404, 'Attachment not found')
 })
 
 test('merges the attachments of a restored folder into one that has none', async ({ request }) => {
@@ -280,7 +322,7 @@ test('recreates only the missing folders when restoring a file', async ({ reques
   const files = await listed(request, top, { recursive: true })
   expect(files.items.map((item) => item.path)).toEqual([`${inner}/wanted.txt`])
   const folders = await request.get('/api/folders', { params: { parent: middle } })
-  expect(await folders.json()).toEqual([{ name: 'inner', path: inner }])
+  expect(await folders.json()).toEqual([{ name: 'inner', path: inner, protectedBy: null }])
 
   // The rest is still in the trash, and joins the recreated folders when restored.
   expect((await trash(request)).some((item) => item.id === folder.id)).toBe(true)

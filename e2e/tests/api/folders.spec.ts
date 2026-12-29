@@ -6,16 +6,16 @@ test('creates a folder and lists it', async ({ request }) => {
 
   const created = await createFolder(request, '/', name)
   expect(created.status()).toBe(201)
-  expect(await created.json()).toEqual({ name, path: `/${name}` })
+  expect(await created.json()).toEqual({ name, path: `/${name}`, protectedBy: null })
   const child = await createFolder(request, `/${name}`, 'child')
   expect(child.status()).toBe(201)
   expect((await child.json()).path).toBe(`/${name}/child`)
 
   const top = await request.get('/api/folders', { params: { parent: '/' } })
   expect(top.status()).toBe(200)
-  expect(await top.json()).toContainEqual({ name, path: `/${name}` })
+  expect(await top.json()).toContainEqual({ name, path: `/${name}`, protectedBy: null })
   const inside = await request.get('/api/folders', { params: { parent: `/${name}` } })
-  expect(await inside.json()).toEqual([{ name: 'child', path: `/${name}/child` }])
+  expect(await inside.json()).toEqual([{ name: 'child', path: `/${name}/child`, protectedBy: null }])
 })
 
 test('rejects a duplicate name', async ({ request }) => {
