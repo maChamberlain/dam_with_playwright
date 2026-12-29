@@ -38,6 +38,12 @@
 			<artifactId>oak-jcr</artifactId>
 			<version>${oak.version}</version>
 		</dependency>
+		<!-- The full-text index. -->
+		<dependency>
+			<groupId>org.apache.jackrabbit</groupId>
+			<artifactId>oak-lucene</artifactId>
+			<version>${oak.version}</version>
+		</dependency>
 		<dependency>
 			<groupId>org.apache.jackrabbit</groupId>
 			<artifactId>oak-segment-tar</artifactId>

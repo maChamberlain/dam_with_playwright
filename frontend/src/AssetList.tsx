@@ -164,6 +164,7 @@ function AssetList({ folder, search, version, selection, children }: Props) {
                   >
                     {asset.name}
                   </button>
+                  {asset.foundIn.length > 0 && <small className="found-in">Found in {asset.foundIn.join(', ')}</small>}
                 </td>
                 {everywhere && <td>{parentOf(asset.path)}</td>}
                 <td>{asset.mimeType}</td>
@@ -226,7 +227,7 @@ function Preview({ asset }: { asset: Asset }) {
   if (asset.thumbnail === 'pending') return 'Making thumbnail…'
   if (asset.thumbnail === 'failed') return 'No preview'
   if (asset.thumbnail === 'ready') {
-    return <img src={thumbnailUrl(asset.path)} alt={`Thumbnail of ${asset.name}`} />
+    return <img src={thumbnailUrl(asset.path, asset.modified)} alt={`Thumbnail of ${asset.name}`} />
   }
   return null
 }

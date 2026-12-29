@@ -11,10 +11,14 @@ import org.apache.jackrabbit.oak.Oak;
 import org.apache.jackrabbit.oak.jcr.Jcr;
 import org.apache.jackrabbit.oak.plugins.blob.datastore.DataStoreBlobStore;
 import org.apache.jackrabbit.oak.plugins.blob.datastore.OakFileDataStore;
+import org.apache.jackrabbit.oak.plugins.index.lucene.LuceneIndexEditorProvider;
+import org.apache.jackrabbit.oak.plugins.index.lucene.LuceneIndexProvider;
 import org.apache.jackrabbit.oak.segment.SegmentNodeStoreBuilders;
 import org.apache.jackrabbit.oak.segment.file.FileStore;
 import org.apache.jackrabbit.oak.segment.file.FileStoreBuilder;
 import org.apache.jackrabbit.oak.segment.file.InvalidFileStoreVersionException;
+import org.apache.jackrabbit.oak.spi.commit.Observer;
+import org.apache.jackrabbit.oak.spi.query.QueryIndexProvider;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -35,9 +39,9 @@ class RepositoryConfig {
 	@Bean
 	Storage storage(@Value("${dam.repository.dir:}") String directory)
 			throws IOException, InvalidFileStoreVersionException, DataStoreException {
+		LuceneIndexProvider index = new LuceneIndexProvider();
 		if (directory.isBlank()) {
-			return new Storage(new Jcr(new Oak()).createRepository(), () -> {
-			});
+			return new Storage(create(new Oak(), index), index::close);
 		}
 		File root = new File(directory).getAbsoluteFile();
 
@@ -51,12 +55,20 @@ class RepositoryConfig {
 				.withMemoryMapping(false)
 				.build();
 
-		Repository repository = new Jcr(new Oak(SegmentNodeStoreBuilders.builder(segments).build()))
-				.createRepository();
+		Repository repository = create(new Oak(SegmentNodeStoreBuilders.builder(segments).build()), index);
 		return new Storage(repository, () -> {
+			index.close();
 			segments.close();
 			binaries.close();
 		});
+	}
+
+	/** The index provider also observes changes, so that a search sees the latest ones. */
+	private static Repository create(Oak oak, LuceneIndexProvider index) {
+		return new Jcr(oak).with((QueryIndexProvider) index)
+				.with((Observer) index)
+				.with(new LuceneIndexEditorProvider())
+				.createRepository();
 	}
 
 	@Bean(destroyMethod = "")

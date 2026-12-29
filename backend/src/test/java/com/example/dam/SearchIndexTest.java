@@ -26,4 +26,16 @@ class SearchIndexTest {
 
 		assertThat(plan).contains("nodeType").doesNotContain("traverse");
 	}
+
+	@Test
+	void searchesAttachmentsThroughTheFullTextIndex() throws Exception {
+		String plan = content.inSession(session -> {
+			var query = session.getWorkspace().getQueryManager()
+					.createQuery("explain " + DamContent.SEARCH_ATTACHMENTS, Query.JCR_SQL2);
+			query.bindValue("words", session.getValueFactory().createValue("x*"));
+			return query.execute().getRows().nextRow().getValue("plan").getString();
+		});
+
+		assertThat(plan).contains("attachmentText").doesNotContain("traverse").doesNotContain("nodeType");
+	}
 }

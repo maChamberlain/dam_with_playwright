@@ -37,7 +37,7 @@ class AssetController {
 		return assets.list(folder, recursive, offset, limit);
 	}
 
-	/** Files in any folder whose name, title or tag contains the text. */
+	/** Files in any folder whose name, title or tag contains the text, or with an attachment that has its words. */
 	@GetMapping("/search")
 	AssetPage search(@RequestParam String q, @RequestParam(defaultValue = "0") int offset,
 			@RequestParam(defaultValue = "20") int limit) throws RepositoryException {
@@ -48,6 +48,13 @@ class AssetController {
 	void content(@RequestParam String path, @RequestParam(defaultValue = "false") boolean view,
 			HttpServletResponse response) throws RepositoryException, IOException {
 		assets.send(path, view, response);
+	}
+
+	/** Replaces a file's bytes. Its name, details and attachments stay. */
+	@PutMapping("/content")
+	Asset replace(@RequestParam String path, @RequestParam MultipartFile file)
+			throws RepositoryException, IOException {
+		return assets.replace(path, file);
 	}
 
 	@GetMapping(path = "/thumbnail", produces = MediaType.IMAGE_PNG_VALUE)

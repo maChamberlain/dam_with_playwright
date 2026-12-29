@@ -5,7 +5,10 @@ import java.io.InputStreamReader;
 import java.io.Reader;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
+import java.util.Map;
 import java.util.regex.Pattern;
 
 import javax.jcr.Node;
@@ -26,11 +29,19 @@ import org.springframework.stereotype.Component;
 @Component
 class DamContent {
 
-	private static final String ROOT = "/content/dam";
+	static final String ROOT = "/content/dam";
 
 	static final String SEARCH = "SELECT * FROM [nt:file] AS file WHERE ISDESCENDANTNODE(file, '" + ROOT
 			+ "') AND (LOWER(NAME(file)) LIKE $pattern OR LOWER(file.[dam:title]) LIKE $pattern"
 			+ " OR LOWER(file.[dam:tags]) LIKE $pattern)";
+
+	/** Ordered by how well they match. */
+	static final String SEARCH_ATTACHMENTS = "SELECT * FROM [dam:attachment] AS attachment WHERE"
+			+ " ISDESCENDANTNODE(attachment, '" + ROOT + "') AND CONTAINS(attachment.*, $words)"
+			+ " ORDER BY [jcr:score] DESC";
+
+	/** Everything between words, as the index splits text. The 's of a possessive is not a word. */
+	private static final Pattern BETWEEN_WORDS = Pattern.compile("(['’]s(?![\\p{L}\\p{N}])|[^\\p{L}\\p{M}\\p{N}])+");
 
 	private static final Pattern FORBIDDEN = Pattern.compile("[/:\\[\\]|*]");
 
@@ -39,18 +50,22 @@ class DamContent {
 	DamContent(Repository repository) throws RepositoryException {
 		this.repository = repository;
 		inSession(session -> {
-			registerNodeTypes(session);
+			registerNodeTypes(session, "dam:described", "dam.cnd");
+			// Apart from the others, as a store may have been made before there were attachments.
+			registerNodeTypes(session, "dam:attachable", "attachments.cnd");
+			FullTextIndex.define(session);
 			JcrUtils.getOrCreateByPath(ROOT, "nt:folder", session);
 			session.save();
 			return null;
 		});
 	}
 
-	private static void registerNodeTypes(Session session) throws RepositoryException {
-		if (session.getWorkspace().getNodeTypeManager().hasNodeType("dam:described")) {
+	/** Registers the types in a file, unless the store already has the one that is named. */
+	private static void registerNodeTypes(Session session, String type, String file) throws RepositoryException {
+		if (session.getWorkspace().getNodeTypeManager().hasNodeType(type)) {
 			return;
 		}
-		try (Reader definitions = new InputStreamReader(new ClassPathResource("dam.cnd").getInputStream(),
+		try (Reader definitions = new InputStreamReader(new ClassPathResource(file).getInputStream(),
 				StandardCharsets.UTF_8)) {
 			CndImporter.registerNodeTypes(definitions, session);
 		}
@@ -166,6 +181,36 @@ class DamContent {
 		return files;
 	}
 
+	/**
+	 * The attachments that have every word of the text, by the path of their file. Files with whole
+	 * words come before those where a word only starts the same, and better matches first.
+	 */
+	static Map<String, List<String>> searchAttachments(Session session, String text) throws RepositoryException {
+		// Only words are left, in lower case, so nothing in the text can act as an operator.
+		List<String> words = BETWEEN_WORDS.splitAsStream(text.toLowerCase(Locale.ROOT))
+				.filter(word -> !word.isEmpty())
+				.toList();
+		Map<String, List<String>> found = new LinkedHashMap<>();
+		if (words.isEmpty()) {
+			return found;
+		}
+		for (String wanted : List.of(String.join(" ", words), String.join("* ", words) + "*")) {
+			Query query = session.getWorkspace().getQueryManager().createQuery(SEARCH_ATTACHMENTS, Query.JCR_SQL2);
+			query.bindValue("words", session.getValueFactory().createValue(wanted));
+			NodeIterator attachments = query.execute().getNodes();
+			while (attachments.hasNext()) {
+				Node attachment = attachments.nextNode();
+				List<String> names = found.computeIfAbsent(attachment.getParent().getParent().getPath(),
+						file -> new ArrayList<>());
+				if (!names.contains(attachment.getName())) {
+					names.add(attachment.getName());
+				}
+			}
+		}
+		found.values().forEach(names -> names.sort(String.CASE_INSENSITIVE_ORDER));
+		return found;
+	}
+
 	/** Creates the folders on a path that do not exist, all empty. The caller saves. */
 	static void createMissingFolders(Session session, String path) throws RepositoryException {
 		Node folder = session.getNode(ROOT);
@@ -218,7 +263,7 @@ class DamContent {
 		if (name == null || name.isBlank() || !name.equals(name.strip()) || ".".equals(name) || "..".equals(name)
 				|| FORBIDDEN.matcher(name).find()) {
 			throw DamException.invalid(
-					"A " + kind + " name cannot be blank, start or end with a space, be . or .., or contain / : [ ] | *");
+					("attachment".equals(kind) ? "An " : "A ") + kind + " name cannot be blank, start or end with a space, be . or .., or contain / : [ ] | *");
 		}
 	}
 

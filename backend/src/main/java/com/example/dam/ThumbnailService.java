@@ -77,6 +77,12 @@ class ThumbnailService {
 		}
 	}
 
+	/** Starts again for a file whose contents were replaced. The caller saves, together with the file. */
+	void registerAgain(Node resource, String mimeType) throws RepositoryException {
+		remove(resource);
+		register(resource, mimeType);
+	}
+
 	/** Call once the file is saved. */
 	void generateLater(Node resource) throws RepositoryException {
 		if (!"none".equals(status(resource))) {

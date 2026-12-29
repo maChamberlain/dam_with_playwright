@@ -161,6 +161,22 @@ main {
   display: block;
 }
 
+.attachments {
+  padding-block: 0.75rem;
+  border-block: 1px solid var(--line);
+}
+
+.attachments h4 {
+  margin: 0;
+}
+
+/* Under the name of the file. */
+.found-in {
+  display: block;
+  margin-top: 0.25rem;
+  color: var(--muted);
+}
+
 .details :is(input, textarea) {
   width: 100%;
 }

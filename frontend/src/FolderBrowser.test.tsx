@@ -42,6 +42,8 @@ const server = setupServer(
       title: '',
       description: '',
       tags: [],
+      attachments: [],
+      foundIn: [],
     }))
     return HttpResponse.json({ items, total: found.length, offset, limit })
   }),
@@ -219,6 +221,8 @@ const asset = (thumbnail: string) => ({
   title: '',
   description: '',
   tags: [],
+  attachments: [],
+  foundIn: [],
 })
 
 /** Answers the file list with each thumbnail status in turn, then repeats the last. */
@@ -465,6 +469,8 @@ function acceptMoves() {
         title: '',
         description: '',
         tags: [],
+        attachments: [],
+        foundIn: [],
       })
     }),
     http.post('*/api/folders/move', async ({ request }) => {
@@ -570,6 +576,8 @@ function acceptSearches() {
         title: '',
         description: '',
         tags: [],
+        attachments: [],
+        foundIn: [],
       }))
       return HttpResponse.json({ items, total: found.length, offset, limit })
     }),

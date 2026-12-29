@@ -11,6 +11,11 @@ export type Asset = {
   title: string
   description: string
   tags: string[]
+  /** When the contents last changed. */
+  modified: string
+  attachments: { name: string; type: string; size: number }[]
+  /** In search results, the attachments that matched. */
+  foundIn: string[]
 }
 export type AssetPage = { items: Asset[]; total: number; offset: number; limit: number }
 
@@ -89,6 +94,26 @@ export function saveMetadata(request: APIRequestContext, path: string, body: str
     headers: { 'Content-Type': 'application/json' },
     data: Buffer.from(body),
   })
+}
+
+/** Saves text that belongs to a file. */
+export function attach(
+  request: APIRequestContext,
+  path: string,
+  name: string,
+  text: string | Buffer,
+  headers: Record<string, string> = {},
+) {
+  return request.put('/api/assets/attachments', {
+    params: { path, name },
+    headers: { 'Content-Type': 'text/plain', ...headers },
+    data: Buffer.from(text),
+  })
+}
+
+/** Attaches and expects it to work. */
+export async function attached(...args: Parameters<typeof attach>) {
+  expect((await attach(...args)).status()).toBe(200)
 }
 
 export async function expectRefusal(response: APIResponse, status: number, detail: string) {

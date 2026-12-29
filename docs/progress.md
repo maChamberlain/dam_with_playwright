@@ -1,9 +1,9 @@
 # Progress
 
-**Plan:** docs/plans/008-front-end-gaps.md (complete)
-**Slice:** 19 (tests for gaps in the front end, and their fixes) done,
-committed on branch slice-19-front-end-gaps, not merged yet
-**Next step:** agree the next plan (the "Later" list in plan 003:
-permissions and sign-in, versioning, workflows).
+**Plan:** docs/plans/009-attachments.md (complete)
+**Slice:** 20 to 22 (attachments, searching them, replacing contents) done and committed on branch
+plan-009-attachments, which also has slice 19. Neither is merged to main yet.
+**Next step:** disk clean-up is suggested, as the index leaves old files. Or from the "Later" list in plan 003:
+permissions and sign-in, versioning, workflows.
 **Failing test:** none
 **Open questions:** none

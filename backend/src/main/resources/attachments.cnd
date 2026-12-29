@@ -1,0 +1,14 @@
+<dam = 'http://example.com/dam/1.0'>
+
+// Text that belongs to a file. The name is also a property, so that the full-text index has it.
+[dam:attachment]
+  - dam:name (string) mandatory
+  - dam:text (string) mandatory
+  - dam:size (long) mandatory
+
+[dam:attachments]
+  + * (dam:attachment)
+
+// Added to a file node once something is attached to it.
+[dam:attachable] mixin
+  + dam:attachments (dam:attachments)

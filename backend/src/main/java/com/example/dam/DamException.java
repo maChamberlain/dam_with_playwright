@@ -16,6 +16,10 @@ class DamException extends RuntimeException {
 		return new DamException(HttpStatus.BAD_REQUEST, message);
 	}
 
+	static DamException tooLarge(String message) {
+		return new DamException(HttpStatus.CONTENT_TOO_LARGE, message);
+	}
+
 	static DamException notFound() {
 		return notFound("Folder not found");
 	}

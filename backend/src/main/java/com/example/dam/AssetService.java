@@ -3,11 +3,16 @@ package com.example.dam;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
+import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Calendar;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 import javax.jcr.Binary;
 import javax.jcr.Node;
@@ -74,6 +79,10 @@ class AssetService {
 				session -> thumbnails.read(DamContent.file(session, path).getNode("jcr:content")));
 	}
 
+	Asset get(String path) throws RepositoryException {
+		return content.inSession(session -> toAsset(DamContent.file(session, path)));
+	}
+
 	Asset describe(String path, Metadata metadata) throws RepositoryException {
 		Metadata cleaned = metadata.cleaned();
 		return content.inSession(session -> content.change(session, current -> {
@@ -101,13 +110,27 @@ class AssetService {
 		}));
 	}
 
-	/** A page of the files, in any folder, whose name, title or tag contains the text. */
+	/**
+	 * A page of the files, in any folder, that the text finds. Those whose name, title or tag contains
+	 * it come first, in name order, then those with an attachment that has its words, best first.
+	 */
 	AssetPage search(String text, int offset, int limit) throws RepositoryException {
 		requireValidPage(offset, limit);
 		if (text.isBlank()) {
 			throw DamException.invalid("Enter something to search for");
 		}
-		return content.inSession(session -> page(DamContent.search(session, text.strip()), offset, limit));
+		return content.inSession(session -> {
+			List<Node> files = DamContent.search(session, text.strip());
+			sort(files);
+			Map<String, List<String>> foundIn = DamContent.searchAttachments(session, text);
+			Set<String> listed = files.stream().map(AssetService::pathOf).collect(Collectors.toSet());
+			for (String path : foundIn.keySet()) {
+				if (!listed.contains(path)) {
+					files.add(session.getNode(path));
+				}
+			}
+			return page(files, foundIn, offset, limit);
+		});
 	}
 
 	/** A page of the files in a folder and, if recursive, in every folder inside it, in name order. */
@@ -117,7 +140,8 @@ class AssetService {
 			// Reads every child to sort and count them. Use an indexed query if folders grow large.
 			List<Node> files = new ArrayList<>();
 			addFiles(DamContent.folder(session, folder), recursive, files);
-			return page(files, offset, limit);
+			sort(files);
+			return page(files, Map.of(), offset, limit);
 		});
 	}
 
@@ -140,15 +164,20 @@ class AssetService {
 		}
 	}
 
-	/** Part of the files, in name order. Files with the same name are in path order. */
-	private AssetPage page(List<Node> files, int offset, int limit) throws RepositoryException {
+	/** By name. Files with the same name are in path order. */
+	private static void sort(List<Node> files) {
 		files.sort(Comparator.comparing(AssetService::nameOf, String.CASE_INSENSITIVE_ORDER)
 				.thenComparing(AssetService::nameOf)
 				.thenComparing(AssetService::pathOf));
+	}
+
+	/** Part of the files. */
+	private AssetPage page(List<Node> files, Map<String, List<String>> foundIn, int offset, int limit)
+			throws RepositoryException {
 		int from = Math.min(offset, files.size());
 		List<Asset> items = new ArrayList<>();
 		for (Node file : files.subList(from, Math.min(from + limit, files.size()))) {
-			items.add(toAsset(file));
+			items.add(toAsset(file).withFoundIn(foundIn.getOrDefault(file.getPath(), List.of())));
 		}
 		return new AssetPage(items, files.size(), offset, limit);
 	}
@@ -175,7 +204,13 @@ class AssetService {
 		Node resource = file.getNode("jcr:content");
 		return new Asset(file.getName(), DamContent.relativePath(file), resource.getProperty("jcr:mimeType").getString(),
 				resource.getProperty("jcr:data").getLength(), thumbnails.status(resource), textOf(file, "dam:title"),
-				textOf(file, "dam:description"), tagsOf(file));
+				textOf(file, "dam:description"), tagsOf(file), modified(file), AttachmentService.of(file), List.of());
+	}
+
+	private static Instant modified(Node file) throws RepositoryException {
+		Node resource = file.getNode("jcr:content");
+		return (resource.hasProperty("jcr:lastModified") ? resource.getProperty("jcr:lastModified")
+				: file.getProperty("jcr:created")).getDate().toInstant();
 	}
 
 	private static String textOf(Node file, String property) throws RepositoryException {
@@ -190,6 +225,36 @@ class AssetService {
 			}
 		}
 		return tags;
+	}
+
+	/** Replaces the bytes of a file, and makes its thumbnail again. */
+	Asset replace(String path, MultipartFile upload) throws RepositoryException, IOException {
+		return content.<Asset, IOException>inSession(session -> {
+			// Checked before storing the bytes too, which would otherwise be kept for nothing.
+			DamContent.file(session, path);
+			// Stored before taking the lock, so a large upload does not hold up other writes.
+			Binary binary;
+			try (InputStream stream = upload.getInputStream()) {
+				binary = session.getValueFactory().createBinary(stream);
+			}
+			Node resource = content.change(session, current -> {
+				Node changed = DamContent.file(current, path).getNode("jcr:content");
+				String type = upload.getContentType();
+				// The generic type says nothing, so what is known about the file is better.
+				if (type == null || MediaType.APPLICATION_OCTET_STREAM_VALUE.equals(type)) {
+					type = changed.getProperty("jcr:mimeType").getString();
+				}
+				changed.setProperty("jcr:data", binary);
+				changed.setProperty("jcr:mimeType", type);
+				changed.setProperty("jcr:lastModified", Calendar.getInstance());
+				thumbnails.registerAgain(changed, type);
+				return changed;
+			});
+			// Read before starting the work, so the response does not depend on how fast it is.
+			Asset asset = toAsset(resource.getParent());
+			thumbnails.generateLater(resource);
+			return asset;
+		});
 	}
 
 	Asset upload(String folder, MultipartFile file) throws RepositoryException, IOException {

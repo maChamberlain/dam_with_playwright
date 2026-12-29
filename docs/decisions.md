@@ -119,3 +119,25 @@
 - Files picked during an upload replace the choice, so failed files of that upload are not kept
   chosen. The report still names them.
 - Closing the details of a file gives the focus back to its name in the list.
+- Attachments are named texts under the file's own node (dam:attachments), not files beside it, so
+  they go wherever it goes and never show up in lists. Limits: 20 for each file, 256 KB each.
+- The type of an attachment comes from the ending of its name. HTML and anything unknown is sent as
+  plain text. JSON has to be valid; Markdown and YAML are not checked.
+- PUT creates or replaces an attachment, and the last save wins. The page sends If-None-Match: * for a
+  new one, so that adding never replaces by accident. Deleting an attachment is for good.
+- Added oak-lucene 2.8.0 for a full-text index of attachments. It holds its own copy of Lucene
+  4.7.2, which is no longer maintained. Look at this again before the app is on a network.
+- The index is updated as part of each save, not in the background, so a search is never behind.
+  Measured: 30 to 45 ms a search from 250 to 1,000 attachments.
+- The cost is disk space: each save of an attachment leaves 150 to 200 KB of old index files behind, about
+  200 MB for 1,000 saves, until there is a disk clean-up (on the "Later" list of plan 003).
+- Attachments are searched by words, whole or from their start, all in one attachment. Names, titles and
+  tags are still matched anywhere in the text and without an index. Chinese and Japanese text has no
+  spaces between words and may not be found.
+- Node types for attachments are in a file of their own, registered at startup if they are missing,
+  so that a store from before them is upgraded.
+- PUT /api/assets/content replaces the bytes of a file. The old ones cannot be brought back, so the page
+  asks first. A generic type from the client does not replace a known one.
+- An asset has a modified time. The page puts it in the address of a picture, as the browser
+  would otherwise keep showing the old one.
+- There is no sign-in, so anyone who can reach the app can change the rules that agents follow.

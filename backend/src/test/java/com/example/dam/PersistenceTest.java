@@ -44,6 +44,7 @@ class PersistenceTest {
 					.upload("/Kept", new MockMultipartFile("file", "big.bin", null, content));
 			app.getBean(AssetService.class)
 					.describe("/Kept/big.bin", new Metadata("Big", null, List.of("kept")));
+			app.getBean(AttachmentService.class).save("/Kept/big.bin", "rules.md", "friendly".getBytes(), false);
 		}
 
 		try (var app = start()) {
@@ -62,6 +63,8 @@ class PersistenceTest {
 			Asset kept = app.getBean(AssetService.class).list("/Kept", false, 0, 1).items().getFirst();
 			assertThat(kept.title()).isEqualTo("Big");
 			assertThat(kept.tags()).containsExactly("kept");
+			assertThat(app.getBean(AssetService.class).search("friend", 0, 1).items().getFirst().foundIn())
+					.containsExactly("rules.md");
 		}
 
 		try (var binaries = Files.walk(directory.resolve("binaries"))) {

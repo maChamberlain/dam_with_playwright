@@ -12,11 +12,19 @@ export type Asset = {
   mimeType: string
   size: number
   thumbnail: 'none' | 'pending' | 'ready' | 'failed'
+  /** When the contents last changed. */
+  modified: string
+  attachments: Attachment[]
+  /** In search results, the names of the attachments that matched. */
+  foundIn: string[]
 } & Metadata
 
+/** Text that belongs to a file. The size is in bytes. */
+export type Attachment = { name: string; type: string; size: number }
+
 /** The file itself: as a download, or to view if the server finds it is an image. */
-export function contentUrl(path: string, view = false) {
-  const query = new URLSearchParams({ path, ...(view && { view: 'true' }) })
+export function contentUrl(path: string, view = false, version?: string) {
+  const query = new URLSearchParams({ path, ...(view && { view: 'true' }), ...(version && { v: version }) })
   return `/api/assets/content?${query}`
 }
 
@@ -35,8 +43,9 @@ export async function saveMetadata(path: string, metadata: Metadata): Promise<As
   return response.json()
 }
 
-export function thumbnailUrl(path: string) {
-  return `/api/assets/thumbnail?${new URLSearchParams({ path })}`
+/** The version only makes the address a new one, so that the browser does not show an old picture. */
+export function thumbnailUrl(path: string, version?: string) {
+  return `/api/assets/thumbnail?${new URLSearchParams({ path, ...(version && { v: version }) })}`
 }
 
 export type AssetPage = { items: Asset[]; total: number; offset: number; limit: number }
@@ -59,7 +68,7 @@ export async function listAssets(
   return response.json()
 }
 
-/** Files in any folder whose name, title or tag contains the text. */
+/** Files in any folder whose name, title or tag contains the text, or with an attachment that has its words. */
 export async function searchAssets(
   text: string,
   offset: number,
@@ -85,14 +94,39 @@ export async function uploadAsset(folder: string, file: File): Promise<Asset> {
   return response.json()
 }
 
-async function send(method: 'DELETE' | 'POST', url: string, fallback: string) {
+async function send(method: 'DELETE' | 'GET' | 'POST' | 'PUT', url: string, fallback: string, init?: RequestInit) {
   // A lost connection rejects, so it gets the same message as a refusal without one.
-  const response = await fetch(url, { method }).catch(() => null)
+  const response = await fetch(url, { ...init, method }).catch(() => null)
   if (!response?.ok) {
     const problem = await response?.json().catch(() => null)
     throw new Error(problem?.detail ?? fallback)
   }
   return response
+}
+
+/** Replaces the bytes of a file. Its name, details and attachments stay. */
+export async function replaceContents(path: string, file: File): Promise<Asset> {
+  const body = new FormData()
+  body.append('file', file)
+  const url = `/api/assets/content?${new URLSearchParams({ path })}`
+  return (await send('PUT', url, 'Could not replace the contents', { body })).json()
+}
+
+export async function readAttachment(path: string, name: string): Promise<string> {
+  const url = `/api/assets/attachments/content?${new URLSearchParams({ path, name })}`
+  return (await send('GET', url, 'Could not load the attachment')).text()
+}
+
+/** Saves the text, and returns the file it belongs to. A new one is refused if its name is taken. */
+export async function saveAttachment(path: string, name: string, text: string, isNew: boolean): Promise<Asset> {
+  const url = `/api/assets/attachments?${new URLSearchParams({ path, name })}`
+  const headers = { 'Content-Type': 'text/plain;charset=UTF-8', ...(isNew && { 'If-None-Match': '*' }) }
+  return (await send('PUT', url, 'Could not save the attachment', { headers, body: text })).json()
+}
+
+export async function deleteAttachment(path: string, name: string) {
+  const url = `/api/assets/attachments?${new URLSearchParams({ path, name })}`
+  await send('DELETE', url, 'Could not delete the attachment')
 }
 
 /** Moves a file to the trash. */

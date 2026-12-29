@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState, type SubmitEvent } from 'react'
 import { contentUrl, deleteAsset, moveAsset, saveMetadata, thumbnailUrl, type Asset } from './api.ts'
+import Attachments from './Attachments.tsx'
 import DeleteButton from './DeleteButton.tsx'
 import MoveForm from './MoveForm.tsx'
+import ReplaceForm from './ReplaceForm.tsx'
 import { parentOf } from './paths.ts'
 import { readableSize } from './sizes.ts'
 
@@ -71,7 +73,7 @@ function AssetDetails({ asset, onSaved, onDeleted, onMoved, onClose }: Props) {
       </div>
       <h3>{asset.name}</h3>
       {/* The list describes the same picture, so it is only decoration here. */}
-      {asset.thumbnail === 'ready' && <img src={thumbnailUrl(asset.path)} alt="" />}
+      {asset.thumbnail === 'ready' && <img src={thumbnailUrl(asset.path, asset.modified)} alt="" />}
       <dl>
         <dt>Folder</dt>
         <dd>{parentOf(asset.path)}</dd>
@@ -88,12 +90,13 @@ function AssetDetails({ asset, onSaved, onDeleted, onMoved, onClose }: Props) {
         {asset.thumbnail === 'ready' && (
           <>
             {' '}
-            <a href={contentUrl(asset.path, true)} target="_blank" rel="noreferrer">
+            <a href={contentUrl(asset.path, true, asset.modified)} target="_blank" rel="noreferrer">
               Open full size
             </a>
           </>
         )}
       </p>
+      <Attachments asset={asset} onSaved={onSaved} />
       <form aria-label={`Details of ${asset.name}`} onSubmit={submit}>
         <p>
           <label>
@@ -126,6 +129,7 @@ function AssetDetails({ asset, onSaved, onDeleted, onMoved, onClose }: Props) {
         button="Rename or move file"
         onMove={async (destination) => onMoved(await moveAsset(asset.path, destination))}
       />
+      <ReplaceForm asset={asset} onReplaced={onSaved} />
       <DeleteButton
         label="Delete file"
         question={`Move "${asset.name}" to the trash?`}
