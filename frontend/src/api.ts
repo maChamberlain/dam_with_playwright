@@ -332,13 +332,20 @@ export type TrashItem = {
   name: string
   path: string
   deleted: string
-  /** Nothing if that was before there were accounts. */
-  deletedBy?: string | null
   may?: Permission[]
 }
 
 export async function listTrash(signal?: AbortSignal): Promise<TrashItem[]> {
   const response = await call('/api/trash', { signal })
+  if (!response.ok) throw new Error(`HTTP ${response.status}`)
+  return response.json()
+}
+
+/** Something in a deleted folder. The path is where it was. Only a file has a size. */
+export type TrashContent = { name: string; kind: 'file' | 'folder'; path: string; size: number | null }
+
+export async function listTrashContents(id: string, path: string, signal?: AbortSignal): Promise<TrashContent[]> {
+  const response = await call(`/api/trash/${id}/contents?${new URLSearchParams({ path })}`, { signal })
   if (!response.ok) throw new Error(`HTTP ${response.status}`)
   return response.json()
 }

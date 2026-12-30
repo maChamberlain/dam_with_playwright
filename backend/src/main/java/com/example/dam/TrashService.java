@@ -109,6 +109,56 @@ class TrashService {
 	}
 
 	/**
+	 * What someone may view in a deleted folder, folders first. The path is of a folder in it, by where it was, or
+	 * null for the deleted folder itself.
+	 */
+	List<TrashContent> contents(String id, String path) throws RepositoryException {
+		return content.inSession(session -> {
+			Node entry = entry(session, id);
+			String top = entry.getProperty("path").getString();
+			String wanted = path == null ? top : path;
+			Node folder = nodeIn(entry);
+			if (!wanted.equals(top)) {
+				if (!wanted.startsWith(top + "/")) {
+					throw DamException.notFound();
+				}
+				for (String name : wanted.substring(top.length() + 1).split("/", -1)) {
+					folder = viewable(folder, name);
+				}
+			}
+			if (!folder.isNodeType("nt:folder")) {
+				throw DamException.notFound();
+			}
+			List<TrashContent> contents = new ArrayList<>();
+			NodeIterator children = folder.getNodes();
+			while (children.hasNext()) {
+				Node child = children.nextNode();
+				boolean isFolder = child.isNodeType("nt:folder");
+				if ((isFolder || child.isNodeType("nt:file")) && Access.canView(child)) {
+					contents.add(new TrashContent(child.getName(), isFolder ? "folder" : "file",
+							wanted + "/" + child.getName(),
+							isFolder ? null : child.getNode("jcr:content").getProperty("jcr:data").getLength()));
+				}
+			}
+			contents.sort(Comparator.comparing(TrashContent::kind).reversed()
+					.thenComparing(TrashContent::name, String.CASE_INSENSITIVE_ORDER));
+			return contents;
+		});
+	}
+
+	private static Node viewable(Node folder, String name) throws RepositoryException {
+		// Compared with the names there are, so that no name can lead anywhere else.
+		NodeIterator children = folder.getNodes();
+		while (children.hasNext()) {
+			Node child = children.nextNode();
+			if (child.getName().equals(name) && Access.canView(child)) {
+				return child;
+			}
+		}
+		throw DamException.notFound();
+	}
+
+	/**
 	 * Puts an item back where it was. Folders on the way there that are gone are created again, but
 	 * nothing else that was in them comes back. A file whose name is taken gets a number. A
 	 * folder joins one that has taken its place, but stays in the trash if a file has.

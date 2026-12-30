@@ -1,5 +1,6 @@
-import { useEffect, useState } from 'react'
+import { Fragment, useEffect, useState } from 'react'
 import DeleteButton from './DeleteButton.tsx'
+import TrashContents from './TrashContents.tsx'
 import { can, deleteForever, emptyTrash, listTrash, restore, type TrashItem } from './api.ts'
 import { parentOf } from './paths.ts'
 
@@ -18,6 +19,8 @@ function Trash({ changes, onRestored, onClose }: Props) {
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
   const [restoring, setRestoring] = useState(false)
+  // The folders that show what is in them.
+  const [opened, setOpened] = useState<string[]>([])
 
   useEffect(() => {
     const controller = new AbortController()
@@ -93,47 +96,71 @@ function Trash({ changes, onRestored, onClose }: Props) {
                   <th scope="col">Kind</th>
                   <th scope="col">Was in</th>
                   <th scope="col">Deleted</th>
-                  <th scope="col">By</th>
                   <th scope="col">Actions</th>
                 </tr>
               </thead>
               <tbody>
                 {items.map((item) => (
-                  <tr key={item.id}>
-                    <td>{item.name}</td>
-                    <td className="kind">{item.kind === 'folder' ? 'Folder' : 'File'}</td>
-                    <td>{parentOf(item.path)}</td>
-                    <td>{new Date(item.deleted).toLocaleString()}</td>
-                    <td>{item.deletedBy ?? 'Unknown'}</td>
-                    {/* Named, so that the cell is not read out as both of its buttons. */}
-                    <td aria-label="Actions" className="actions">
-                      {can(item, 'edit') && (
-                        <button
-                          type="button"
-                          aria-label={`Restore ${item.name}`}
-                          disabled={restoring}
-                          onClick={() => putBack(item)}
-                        >
-                          Restore
-                        </button>
-                      )}{' '}
-                      {can(item, 'delete') && (
-                        <DeleteButton
-                          label="Delete forever"
-                          name={`Delete ${item.name} forever`}
-                          question={{
-                            title: `Delete "${item.name}" forever?`,
-                            more: 'This cannot be undone.',
-                            yes: 'Delete forever',
-                          }}
-                          onDelete={async () => {
-                            await deleteForever(item.id)
-                            reload()
-                          }}
-                        />
-                      )}
-                    </td>
-                  </tr>
+                  <Fragment key={item.id}>
+                    <tr>
+                      <td>
+                        {item.name}
+                        {item.kind === 'folder' && (
+                          <button
+                            type="button"
+                            className="opens"
+                            aria-label={`Contents of ${item.name}`}
+                            aria-expanded={opened.includes(item.id)}
+                            onClick={() =>
+                              setOpened(
+                                opened.includes(item.id) ? opened.filter((id) => id !== item.id) : [...opened, item.id],
+                              )
+                            }
+                          >
+                            Contents
+                          </button>
+                        )}
+                      </td>
+                      <td className="kind">{item.kind === 'folder' ? 'Folder' : 'File'}</td>
+                      <td>{parentOf(item.path)}</td>
+                      <td>{new Date(item.deleted).toLocaleString()}</td>
+                      {/* Named, so that the cell is not read out as both of its buttons. */}
+                      <td aria-label="Actions" className="actions">
+                        {can(item, 'edit') && (
+                          <button
+                            type="button"
+                            aria-label={`Restore ${item.name}`}
+                            disabled={restoring}
+                            onClick={() => putBack(item)}
+                          >
+                            Restore
+                          </button>
+                        )}{' '}
+                        {can(item, 'delete') && (
+                          <DeleteButton
+                            label="Delete"
+                            name={`Delete ${item.name} forever`}
+                            question={{
+                              title: `Delete "${item.name}" forever?`,
+                              more: 'This cannot be undone.',
+                              yes: 'Delete forever',
+                            }}
+                            onDelete={async () => {
+                              await deleteForever(item.id)
+                              reload()
+                            }}
+                          />
+                        )}
+                      </td>
+                    </tr>
+                    {opened.includes(item.id) && (
+                      <tr>
+                        <td colSpan={5}>
+                          <TrashContents id={item.id} path={item.path} name={item.name} version={`${version}:${changes}`} />
+                        </td>
+                      </tr>
+                    )}
+                  </Fragment>
                 ))}
               </tbody>
             </table>

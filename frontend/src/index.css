@@ -602,6 +602,38 @@ section[aria-label='Trash'] > * + * {
   margin-top: 1rem;
 }
 
+section[aria-label='Trash'] td > .opens {
+  display: block;
+  margin-top: 0.35rem;
+}
+
+/* What was in a deleted folder. Each folder in it goes one step further in. */
+.panel .trash-contents {
+  margin: 0;
+  padding-inline-start: 1rem;
+}
+
+.panel .trash-contents li {
+  flex-wrap: wrap;
+}
+
+.trash-contents li > :is(ul, p) {
+  flex-basis: 100%;
+  margin-block: 0.25rem;
+}
+
+.trash-contents small {
+  color: var(--muted);
+}
+
+.trash-contents svg {
+  width: 1.25em;
+  height: 1.25em;
+  margin-inline-end: 0.5rem;
+  color: var(--accent);
+  vertical-align: -0.25em;
+}
+
 /* With an outline, as it stands alone and leads somewhere. */
 .open-trash {
   display: flex;
@@ -958,6 +990,12 @@ td:last-child {
 
 /* The buttons go under each other when there is no room. */
 td.actions {
+  white-space: normal;
+}
+
+/* What is in a deleted folder, across all columns. */
+td[colspan] {
+  overflow-wrap: anywhere;
   white-space: normal;
 }
 

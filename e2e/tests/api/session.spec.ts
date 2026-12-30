@@ -25,6 +25,7 @@ test('nothing but the status can be reached without an account', async ({ reques
     ['GET', `/api/folders/protection?${one}`],
     ['GET', `/api/folders/attachments?${one}`],
     ['GET', '/api/trash'],
+    ['GET', '/api/trash/x/contents'],
     ['GET', '/api/accounts'],
     ['GET', '/api/not-there'],
     ['POST', '/api/assets'],

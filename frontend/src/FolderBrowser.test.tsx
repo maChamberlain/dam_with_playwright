@@ -1128,6 +1128,15 @@ test('shows what is in the trash and where it was, and goes back', async () => {
   expect(screen.getByRole('heading', { name: 'Trash' })).toBeInTheDocument()
   expect(screen.getByRole('cell', { name: '/Marketing' })).toBeInTheDocument()
   expect(screen.getByRole('cell', { name: 'Folder' })).toBeInTheDocument()
+  expect(screen.getAllByRole('columnheader').map((header) => header.textContent)).toEqual([
+    'Name',
+    'Kind',
+    'Was in',
+    'Deleted',
+    'Actions',
+  ])
+  // Short here, as the question before it says that it is forever.
+  expect(screen.getByRole('button', { name: 'Delete old.png forever' }).textContent).toBe('Delete')
 
   fireEvent.click(screen.getByRole('button', { name: 'Back to files' }))
   expect(await screen.findByRole('button', { name: 'Marketing' })).toBeInTheDocument()
@@ -1174,6 +1183,47 @@ test('deletes one item forever, or empties the trash, after asking', async () =>
   expect(await screen.findByText('The trash is empty')).toBeInTheDocument()
   expect(screen.queryByRole('button', { name: 'Empty trash' })).not.toBeInTheDocument()
   expect(asked).toEqual(['delete 1', 'empty'])
+})
+
+test('shows what is in a deleted folder, and in the folders in it', async () => {
+  acceptTrash()
+  const inside: Record<string, object[]> = {
+    '/Sales': [
+      { name: '2025', kind: 'folder', path: '/Sales/2025', size: null },
+      { name: 'offer.pdf', kind: 'file', path: '/Sales/offer.pdf', size: 2048 },
+    ],
+    '/Sales/2025': [],
+  }
+  server.use(
+    http.get('*/api/trash/2/contents', ({ request }) =>
+      HttpResponse.json(inside[new URL(request.url).searchParams.get('path')!]),
+    ),
+  )
+  await openTrash()
+  const button = await screen.findByRole('button', { name: 'Contents of Sales' })
+  expect(button).toHaveAttribute('aria-expanded', 'false')
+  // A file has nothing in it.
+  expect(screen.queryByRole('button', { name: 'Contents of old.png' })).not.toBeInTheDocument()
+
+  fireEvent.click(button)
+
+  const list = await screen.findByRole('list', { name: 'Contents of Sales' })
+  expect(within(list).getAllByRole('listitem').map((item) => item.textContent)).toEqual(['2025', 'offer.pdf2 KB'])
+  fireEvent.click(within(list).getByRole('button', { name: 'Contents of 2025' }))
+  expect(await screen.findByText('This folder is empty')).toBeInTheDocument()
+
+  fireEvent.click(button)
+  expect(screen.queryByText('offer.pdf')).not.toBeInTheDocument()
+})
+
+test('says when it cannot show what is in a deleted folder', async () => {
+  acceptTrash()
+  server.use(http.get('*/api/trash/2/contents', () => HttpResponse.error()))
+  await openTrash()
+
+  fireEvent.click(await screen.findByRole('button', { name: 'Contents of Sales' }))
+
+  expect(await screen.findByRole('alert')).toHaveTextContent('Cannot load what is in it')
 })
 
 test('shows when the trash cannot be loaded', async () => {

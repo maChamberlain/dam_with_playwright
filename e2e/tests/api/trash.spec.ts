@@ -358,6 +358,93 @@ test('restores a folder with everything in it', async ({ request }) => {
   expect(await stored.body()).toEqual(text)
 })
 
+const contents = (request: APIRequestContext, id: string, path?: string) =>
+  request.get(`/api/trash/${id}/contents`, { params: path === undefined ? {} : { path } })
+
+test('lists what is in a deleted folder, one folder at a time', async ({ request }) => {
+  const folder = await newFolder(request)
+  await createFolder(request, folder, 'inner')
+  await createFolder(request, folder, 'Empty')
+  await uploaded(request, folder, 'b.txt')
+  await uploaded(request, `${folder}/inner`, 'a.txt')
+  await attachToFolder(request, folder, 'rules.md', 'x')
+  const { id } = await trashed(request, 'folders', folder)
+
+  const top = await contents(request, id)
+  expect(top.status()).toBe(200)
+  expect(await top.json()).toEqual([
+    { name: 'Empty', kind: 'folder', path: `${folder}/Empty`, size: null },
+    { name: 'inner', kind: 'folder', path: `${folder}/inner`, size: null },
+    { name: 'b.txt', kind: 'file', path: `${folder}/b.txt`, size: text.length },
+  ])
+  expect(await (await contents(request, id, folder)).json()).toEqual(await top.json())
+  expect(await (await contents(request, id, `${folder}/inner`)).json()).toMatchObject([{ path: `${folder}/inner/a.txt` }])
+  expect(await (await contents(request, id, `${folder}/Empty`)).json()).toEqual([])
+})
+
+test('lists nothing but folders of the deleted folder itself', async ({ request }) => {
+  const folder = await newFolder(request)
+  await uploaded(request, folder, 'a.txt')
+  await uploaded(request, folder, 'b.txt')
+  const file = await trashed(request, 'assets', `${folder}/b.txt`)
+  const { id } = await trashed(request, 'folders', folder)
+
+  for (const path of ['', '/', `${folder}/`, `${folder}/..`, `${folder}/../..`, `${folder}x`, `${folder}/gone`, `${folder}/a.txt`]) {
+    await expectRefusal(await contents(request, id, path), 404, 'Folder not found')
+  }
+  await expectRefusal(await contents(request, file.id), 404, 'Folder not found')
+  await expectRefusal(await contents(request, 'nothing'), 404, 'That is no longer in the trash')
+})
+
+test('leaves out what someone may not view in a deleted folder', async ({ request, visitor }) => {
+  const folder = await newFolder(request)
+  const dana = await newAccount(request, 'Dana')
+  const hers = await visitor({ name: dana.name, password })
+  await createFolder(request, folder, 'secret')
+  await uploaded(request, `${folder}/secret`, 'inside.txt')
+  await uploaded(request, folder, 'hidden.txt')
+  await uploaded(request, folder, 'seen.txt')
+  await allow(request, `${folder}/secret`, dana, [])
+  await allow(request, `${folder}/hidden.txt`, dana, [])
+  const { id } = await trashed(request, 'folders', folder)
+
+  expect((await (await contents(hers, id)).json()).map(({ name }: { name: string }) => name)).toEqual(['seen.txt'])
+  await expectRefusal(await contents(hers, id, `${folder}/secret`), 404, 'Folder not found')
+  expect(await (await contents(request, id)).json()).toHaveLength(3)
+})
+
+test('see in the page what is in a deleted folder', async ({ page, request }) => {
+  const folder = await newFolder(request, 'binned')
+  const long = 'a_file_with_a_very_long_name_and_no_spaces_in_it_at_all.txt'
+  await createFolder(request, folder, 'inner')
+  await uploaded(request, folder, long)
+  await uploaded(request, `${folder}/inner`, 'deep.txt')
+  await trashed(request, 'folders', folder)
+  await page.goto('/')
+  await page.getByRole('button', { name: 'Trash', exact: true }).click()
+
+  const button = page.getByRole('button', { name: `Contents of ${folder.slice(1)}`, exact: true })
+  await button.focus()
+  await page.keyboard.press('Enter')
+  await expect(page.getByText(long)).toBeVisible()
+  await page.getByRole('button', { name: 'Contents of inner', exact: true }).click()
+  await expect(page.getByText('deep.txt')).toBeVisible()
+  for (const scheme of ['light', 'dark'] as const) {
+    await page.emulateMedia({ colorScheme: scheme })
+    for (const width of [1280, 360]) {
+      await page.setViewportSize({ width, height: 800 })
+      expect(
+        await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth),
+      ).toBe(0)
+      await button.scrollIntoViewIfNeeded()
+      await page.screenshot({ path: `../_temporary/playwright/trash-contents-${width}-${scheme}.png`, fullPage: true })
+    }
+  }
+
+  await button.click()
+  await expect(page.getByText(long)).toBeHidden()
+})
+
 test('keeps files with the same path apart, latest first', async ({ request }) => {
   const folder = await newFolder(request)
   const path = `${folder}/a.txt`

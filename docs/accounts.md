@@ -58,7 +58,7 @@ If no owner has that name, the output lists the names of the owners.
 
 ## Who did what
 
-The details of a file say who uploaded it, and who changed it last and when. The trash says who deleted something. For anything from before there were accounts, this is not known.
+The details of a file say who uploaded it, and who changed it last and when. The API says who deleted something in the trash, and the page does not. For anything from before there were accounts, this is not known.
 
 The backend also writes a line in its output for every change, such as `Olive moved to the trash /Marketing/old.png`. The app does not keep these.
 

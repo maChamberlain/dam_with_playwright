@@ -274,3 +274,7 @@ Design of the new UI, not built yet. Mockup: https://claude.ai/artifact/HV4dhi46
 - In the path, the folders on the way are buttons with an outline and the open folder is a title, as it leads nowhere.
   Pressing one gives the focus to the title, as the button itself is gone.
 - The trash tests run after all the others, as they empty the trash, also of what another test is about to undo.
+- The trash lists what is in a deleted folder one folder at a time, when asked, as a folder may hold thousands of files.
+  Paths are where things were. A folder that is only on the way to something someone may view is left out here.
+- The trash in the page does not say who deleted something, and its button says Delete (user's choices). The API still
+  has deletedBy, and the question before deleting still says that it is forever.
