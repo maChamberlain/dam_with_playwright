@@ -607,6 +607,51 @@ section[aria-label='Trash'] td > .opens {
   margin-top: 0.35rem;
 }
 
+.trash-list .label {
+  display: none;
+}
+
+/* Each item is a card when there is no room for columns. The headings of those are only for screen readers then. */
+@media (max-width: 40rem) {
+  .trash-list,
+  .trash-list :is(tbody, tr, td) {
+    display: block;
+  }
+
+  .trash-list thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .trash-list tr {
+    padding-block: 0.75rem;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .trash-list tr:has(+ tr > td[colspan]) {
+    padding-bottom: 0;
+    border-bottom: 0;
+  }
+
+  .trash-list td {
+    padding: 0.2rem 0;
+    border: 0;
+  }
+
+  .trash-list td:first-child:not([colspan]) {
+    font-weight: 600;
+  }
+
+  .trash-list .label {
+    display: inline-block;
+    min-width: 5rem;
+    color: var(--muted);
+  }
+}
+
 /* What was in a deleted folder. Each folder in it goes one step further in. */
 .panel .trash-contents {
   margin: 0;

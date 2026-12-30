@@ -1189,8 +1189,8 @@ test('shows what is in a deleted folder, and in the folders in it', async () => 
   acceptTrash()
   const inside: Record<string, object[]> = {
     '/Sales': [
-      { name: '2025', kind: 'folder', path: '/Sales/2025', size: null },
-      { name: 'offer.pdf', kind: 'file', path: '/Sales/offer.pdf', size: 2048 },
+      { name: '2025', kind: 'folder', path: '/Sales/2025', size: null, may: ['view'] },
+      { name: 'offer.pdf', kind: 'file', path: '/Sales/offer.pdf', size: 2048, may: ['view'] },
     ],
     '/Sales/2025': [],
   }
@@ -1214,6 +1214,36 @@ test('shows what is in a deleted folder, and in the folders in it', async () => 
 
   fireEvent.click(button)
   expect(screen.queryByText('offer.pdf')).not.toBeInTheDocument()
+})
+
+test('restores one file out of a deleted folder, if that is allowed', async () => {
+  acceptTrash()
+  const may = ['view', 'edit']
+  let inside = [
+    { name: 'mine.pdf', kind: 'file', path: '/Sales/mine.pdf', size: 1, may },
+    { name: 'theirs.pdf', kind: 'file', path: '/Sales/theirs.pdf', size: 1, may: ['view'] },
+  ]
+  const asked: (string | null)[] = []
+  server.use(
+    http.get('*/api/trash/2/contents', () => HttpResponse.json(inside)),
+    http.post('*/api/trash/2/restore', ({ request }) => {
+      asked.push(new URL(request.url).searchParams.get('path'))
+      inside = inside.slice(1)
+      return HttpResponse.json({ path: '/Sales/mine(1).pdf', left: [] })
+    }),
+  )
+  await openTrash()
+  fireEvent.click(await screen.findByRole('button', { name: 'Contents of Sales' }))
+
+  fireEvent.click(await screen.findByRole('button', { name: 'Restore mine.pdf' }))
+
+  expect(await screen.findByText('Restored as /Sales/mine(1).pdf, as its name was taken')).toBeInTheDocument()
+  await waitFor(() => expect(screen.queryByText('mine.pdf')).not.toBeInTheDocument())
+  expect(asked).toEqual(['/Sales/mine.pdf'])
+  expect(screen.getByText('theirs.pdf')).toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: 'Restore theirs.pdf' })).not.toBeInTheDocument()
+  // The folder itself is still in the trash.
+  expect(screen.getByRole('button', { name: 'Restore Sales' })).toBeInTheDocument()
 })
 
 test('says when it cannot show what is in a deleted folder', async () => {

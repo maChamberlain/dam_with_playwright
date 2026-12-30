@@ -36,10 +36,11 @@ class TrashController {
 		return trash.contents(id, path);
 	}
 
-	/** Puts a file or folder back where it was. */
+	/** Puts a file or folder back where it was, or only what was at this path in a deleted folder. */
 	@PostMapping("/{id}/restore")
-	Restored restore(@PathVariable String id) throws RepositoryException {
-		Restored restored = trash.restore(id);
+	Restored restore(@PathVariable String id, @RequestParam(required = false) String path)
+			throws RepositoryException {
+		Restored restored = trash.restore(id, path);
 		Who.log("restored", restored.path());
 		return restored;
 	}

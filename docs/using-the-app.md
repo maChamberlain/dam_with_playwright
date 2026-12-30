@@ -87,7 +87,7 @@ Deleting asks first, and then moves files and folders to the trash. A message sa
 
 Open **Trash** to:
 
-- **see what is in a deleted folder**: press **Contents** under its name. Folders in it open the same way
+- **see what is in a deleted folder**: press **Contents** under its name. Folders in it open the same way. **Restore** beside a file or folder there puts back only that one, and the rest stays in the trash
 - **restore** something to where it was. Missing folders on the way are made again. If its name is taken, a file gets a number, and a folder is joined with the one that is there
 - **delete it forever**, or **empty the trash**. This cannot be undone
 

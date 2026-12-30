@@ -131,7 +131,7 @@ class StoreCleanerTest {
 		try (var app = start()) {
 			requireEverythingThere(app);
 			TrashService trash = app.getBean(TrashService.class);
-			trash.restore(trash.list().getFirst().id());
+			trash.restore(trash.list().getFirst().id(), null);
 			assertThat(read(app, "/trashed.bin")).isEqualTo(trashed);
 			// The store and its index can still be written to.
 			app.getBean(AttachmentService.class).save(AttachmentService.file("/trashed.bin"), "a.md", "afterwards".getBytes(), false);

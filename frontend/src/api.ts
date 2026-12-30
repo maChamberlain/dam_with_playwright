@@ -342,7 +342,7 @@ export async function listTrash(signal?: AbortSignal): Promise<TrashItem[]> {
 }
 
 /** Something in a deleted folder. The path is where it was. Only a file has a size. */
-export type TrashContent = { name: string; kind: 'file' | 'folder'; path: string; size: number | null }
+export type TrashContent = { name: string; kind: 'file' | 'folder'; path: string; size: number | null; may?: Permission[] }
 
 export async function listTrashContents(id: string, path: string, signal?: AbortSignal): Promise<TrashContent[]> {
   const response = await call(`/api/trash/${id}/contents?${new URLSearchParams({ path })}`, { signal })
@@ -350,9 +350,11 @@ export async function listTrashContents(id: string, path: string, signal?: Abort
   return response.json()
 }
 
-/** Returns where the item is now, and the paths of folders that stayed in the trash, as files have their names. */
-export async function restore(id: string): Promise<{ path: string; left: string[] }> {
-  const response = await send('POST', `/api/trash/${id}/restore`, 'Could not restore it')
+/** Returns where the item is now, and the paths of folders that stayed in the trash, as files have their names.
+ * A part is something in a deleted folder, by where it was. Without one, all of it is restored. */
+export async function restore(id: string, part?: string): Promise<{ path: string; left: string[] }> {
+  const query = part === undefined ? '' : `?${new URLSearchParams({ path: part })}`
+  const response = await send('POST', `/api/trash/${id}/restore${query}`, 'Could not restore it')
   return response.json()
 }
 

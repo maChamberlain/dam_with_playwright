@@ -188,8 +188,8 @@ To send a file as the text, use `--data-binary @agent-rules.md`.
 | Request | What it does |
 | --- | --- |
 | `GET /api/trash` | Lists what is in the trash, latest first. Each item has an `id`, and `deletedBy` |
-| `GET /api/trash/{id}/contents?path=` | Lists what is in a deleted folder: `name`, `kind`, `path` and, for a file, `size`. `path` is that of a folder in it, by where it was. Without it, the deleted folder itself |
-| `POST /api/trash/{id}/restore` | Puts an item back. Answers with its `path` now, and in `left` any folders that had to stay |
+| `GET /api/trash/{id}/contents?path=` | Lists what is in a deleted folder: `name`, `kind`, `path` `may` and, for a file, `size`. `path` is that of a folder in it, by where it was. Without it, the deleted folder itself |
+| `POST /api/trash/{id}/restore?path=` | Puts an item back. With a `path`, only what was there, out of a deleted folder. Answers with its `path` now, and in `left` any folders that had to stay |
 | `DELETE /api/trash/{id}` | Deletes one item for good |
 | `DELETE /api/trash` | Empties the trash of what you may delete for good |
 

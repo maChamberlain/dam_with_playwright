@@ -278,3 +278,6 @@ Design of the new UI, not built yet. Mockup: https://claude.ai/artifact/HV4dhi46
   Paths are where things were. A folder that is only on the way to something someone may view is left out here.
 - The trash in the page does not say who deleted something, and its button says Delete (user's choices). The API still
   has deletedBy, and the question before deleting still says that it is forever.
+- One file or folder can be restored out of a deleted folder. The folders on the way are made again, and restoring the
+  rest later joins them. The deleted folder stays in the trash, even when nothing is left in it.
+- On a narrow window the trash is a list of cards. It is the same table, with its headings repeated in each card.

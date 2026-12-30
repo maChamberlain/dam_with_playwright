@@ -373,9 +373,9 @@ test('lists what is in a deleted folder, one folder at a time', async ({ request
   const top = await contents(request, id)
   expect(top.status()).toBe(200)
   expect(await top.json()).toEqual([
-    { name: 'Empty', kind: 'folder', path: `${folder}/Empty`, size: null },
-    { name: 'inner', kind: 'folder', path: `${folder}/inner`, size: null },
-    { name: 'b.txt', kind: 'file', path: `${folder}/b.txt`, size: text.length },
+    { name: 'Empty', kind: 'folder', path: `${folder}/Empty`, size: null, may: everything },
+    { name: 'inner', kind: 'folder', path: `${folder}/inner`, size: null, may: everything },
+    { name: 'b.txt', kind: 'file', path: `${folder}/b.txt`, size: text.length, may: everything },
   ])
   expect(await (await contents(request, id, folder)).json()).toEqual(await top.json())
   expect(await (await contents(request, id, `${folder}/inner`)).json()).toMatchObject([{ path: `${folder}/inner/a.txt` }])
@@ -413,6 +413,74 @@ test('leaves out what someone may not view in a deleted folder', async ({ reques
   expect(await (await contents(request, id)).json()).toHaveLength(3)
 })
 
+const restorePart = (request: APIRequestContext, id: string, path: string) =>
+  request.post(`/api/trash/${id}/restore`, { params: { path } })
+
+test('restores one file out of a deleted folder, and then the rest', async ({ request }) => {
+  const folder = await newFolder(request)
+  const inner = `${folder}/inner`
+  await createFolder(request, folder, 'inner')
+  await uploadImage(request, inner, 'a.png')
+  await saveMetadata(request, `${inner}/a.png`, '{"title":"Kept"}')
+  await uploaded(request, inner, 'b.txt')
+  await uploaded(request, folder, 'c.txt')
+  const { id } = await trashed(request, 'folders', folder)
+
+  const restored = await restorePart(request, id, `${inner}/a.png`)
+
+  expect(restored.status()).toBe(200)
+  expect(await restored.json()).toEqual({ path: `${inner}/a.png`, left: [] })
+  const back = await listed(request, folder, { recursive: true })
+  expect(back.items.map(({ path, title }) => [path, title])).toEqual([[`${inner}/a.png`, 'Kept']])
+  expect(await (await contents(request, id, inner)).json()).toMatchObject([{ name: 'b.txt' }])
+  await expectRefusal(await restorePart(request, id, `${inner}/a.png`), 404, 'That is no longer in the trash')
+
+  // The rest joins what is there.
+  expect(await (await restore(request, id)).json()).toEqual({ path: folder, left: [] })
+  expect((await listed(request, folder, { recursive: true })).total).toBe(3)
+  expect((await trash(request)).some((item) => item.id === id)).toBe(false)
+})
+
+test('restores a folder out of a deleted folder, joining one that is there', async ({ request }) => {
+  const folder = await newFolder(request)
+  const inner = `${folder}/inner`
+  await createFolder(request, folder, 'inner')
+  await uploaded(request, inner, 'a.txt')
+  await uploaded(request, folder, 'stays.txt')
+  const { id } = await trashed(request, 'folders', folder)
+  await createFolder(request, '/', folder.slice(1))
+  await createFolder(request, folder, 'inner')
+  await uploaded(request, inner, 'a.txt')
+
+  expect(await (await restorePart(request, id, inner)).json()).toEqual({ path: inner, left: [] })
+
+  expect((await listed(request, inner)).items.map(({ name }) => name).sort()).toEqual(['a(1).txt', 'a.txt'])
+  expect(await (await contents(request, id)).json()).toMatchObject([{ name: 'stays.txt' }])
+})
+
+test('restores part of a deleted folder only for who may, and lets nobody do more than before', async ({ request, visitor }) => {
+  const folder = await newFolder(request)
+  const dana = await newAccount(request, 'Dana')
+  const hers = await visitor({ name: dana.name, password })
+  for (const name of ['hidden', 'seen', 'edited']) await uploaded(request, folder, `${name}.txt`)
+  await allow(request, folder, dana, ['view'])
+  await allow(request, `${folder}/hidden.txt`, dana, [])
+  await allow(request, `${folder}/edited.txt`, dana, ['view', 'edit'])
+  const { id } = await trashed(request, 'folders', folder)
+
+  const may = (await (await contents(hers, id)).json()).map((item: { name: string; may: string[] }) => [item.name, item.may])
+  expect(may).toEqual([['edited.txt', ['view', 'edit']], ['seen.txt', ['view']]])
+  await expectRefusal(await restorePart(hers, id, `${folder}/hidden.txt`), 404, 'That is no longer in the trash')
+  await expectRefusal(await restorePart(hers, id, `${folder}/seen.txt`), 403, `You may not change "${folder}/seen.txt"`)
+  await expectRefusal(await restorePart(request, id, `${folder}/../x`), 404, 'That is no longer in the trash')
+
+  for (const name of ['hidden', 'seen']) {
+    expect((await restorePart(request, id, `${folder}/${name}.txt`)).status()).toBe(200)
+  }
+  // The folder was made again without its settings, but they still count for what was in it.
+  expect((await listed(hers, folder)).items.map(({ name, may }) => [name, may])).toEqual([['seen.txt', ['view']]])
+})
+
 test('see in the page what is in a deleted folder', async ({ page, request }) => {
   const folder = await newFolder(request, 'binned')
   const long = 'a_file_with_a_very_long_name_and_no_spaces_in_it_at_all.txt'
@@ -440,6 +508,21 @@ test('see in the page what is in a deleted folder', async ({ page, request }) =>
       await page.screenshot({ path: `../_temporary/playwright/trash-contents-${width}-${scheme}.png`, fullPage: true })
     }
   }
+
+  // On a narrow window the details are under each other, and no word is broken.
+  const row = page.getByRole('row').filter({ has: button })
+  const boxes = await Promise.all(
+    [button, row.getByText('Was in'), row.getByRole('button', { name: /^Restore/ })].map((part) => part.boundingBox()),
+  )
+  expect(boxes[1]!.y).toBeGreaterThan(boxes[0]!.y)
+  expect(boxes[2]!.y).toBeGreaterThan(boxes[1]!.y)
+  for (const index of [0, 2]) expect(boxes[index]!.height).toBeLessThan(40)
+
+  await page.getByRole('button', { name: 'Restore deep.txt', exact: true }).click()
+  await expect(page.getByText(`Restored ${folder}/inner/deep.txt`)).toBeVisible()
+  await expect(page.getByText('This folder is empty')).toBeVisible()
+  await expect(page.getByText(long)).toBeVisible()
+  expect((await listed(request, `${folder}/inner`)).total).toBe(1)
 
   await button.click()
   await expect(page.getByText(long)).toBeHidden()

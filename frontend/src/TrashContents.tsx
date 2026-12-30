@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { listTrashContents, type TrashContent } from './api.ts'
+import { can, listTrashContents, type TrashContent } from './api.ts'
 import { readableSize } from './sizes.ts'
 
 type Props = {
@@ -10,10 +10,13 @@ type Props = {
   name: string
   /** A change loads it again, as part of it may have been restored. */
   version: string
+  restoring: boolean
+  onRestore: (part: TrashContent) => void
 }
 
 /** What is in a deleted folder. A folder in it shows its own when asked. */
-function TrashContents({ id, path, name, version }: Props) {
+function TrashContents({ path, name, ...rest }: Props) {
+  const { id, version, restoring, onRestore } = rest
   const [found, setFound] = useState<TrashContent[]>()
   const [failed, setFailed] = useState(false)
   const [opened, setOpened] = useState<string[]>([])
@@ -61,7 +64,17 @@ function TrashContents({ id, path, name, version }: Props) {
                 <small>{readableSize(content.size ?? 0)}</small>
               </>
             )}
-            {open && <TrashContents id={id} path={content.path} name={content.name} version={version} />}
+            {can(content, 'edit') && (
+              <button
+                type="button"
+                aria-label={`Restore ${content.name}`}
+                disabled={restoring}
+                onClick={() => onRestore(content)}
+              >
+                Restore
+              </button>
+            )}
+            {open && <TrashContents {...rest} path={content.path} name={content.name} />}
           </li>
         )
       })}

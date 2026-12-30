@@ -1,7 +1,7 @@
 import { Fragment, useEffect, useState } from 'react'
 import DeleteButton from './DeleteButton.tsx'
 import TrashContents from './TrashContents.tsx'
-import { can, deleteForever, emptyTrash, listTrash, restore, type TrashItem } from './api.ts'
+import { can, deleteForever, emptyTrash, listTrash, restore, type TrashContent, type TrashItem } from './api.ts'
 import { parentOf } from './paths.ts'
 
 type Props = {
@@ -10,6 +10,13 @@ type Props = {
   onRestored: () => void
   onClose: () => void
 }
+
+/** The heading of a column again, for a narrow window that shows no columns. Screen readers have the real one. */
+const Label = ({ children }: { children: string }) => (
+  <span className="label" aria-hidden="true">
+    {children}
+  </span>
+)
 
 /** What was deleted, to put back or to delete for good. */
 function Trash({ changes, onRestored, onClose }: Props) {
@@ -37,20 +44,25 @@ function Trash({ changes, onRestored, onClose }: Props) {
 
   const reload = () => setVersion((current) => current + 1)
 
-  async function putBack(item: TrashItem) {
+  /** Puts back an item, or only a part of a deleted folder. */
+  async function putBack(item: TrashItem, part?: TrashContent) {
+    const { name, path: before } = part ?? item
     setRestoring(true)
     setError('')
     setNotice('')
     try {
-      const { path, left } = await restore(item.id)
+      const { path, left } = await restore(item.id, part?.path)
       onRestored()
       if (left.length > 0) {
-        setNotice(`${item.name} was restored, except for these, whose names are taken: ${left.join(', ')}`)
-      } else if (path !== item.path) {
+        setNotice(`${name} was restored, except for these, whose names are taken: ${left.join(', ')}`)
+      } else if (path !== before) {
         setNotice(`Restored as ${path}, as its name was taken`)
+      } else if (part) {
+        // The deleted folder is still here, so it would not be clear that anything happened.
+        setNotice(`Restored ${path}`)
       }
     } catch (failure) {
-      setError(`${item.name}: ${(failure as Error).message}`)
+      setError(`${name}: ${(failure as Error).message}`)
     } finally {
       setRestoring(false)
       reload()
@@ -88,7 +100,7 @@ function Trash({ changes, onRestored, onClose }: Props) {
                 }}
               />
             )}
-            <table>
+            <table className="trash-list">
               <caption>Trash</caption>
               <thead>
                 <tr>
@@ -121,9 +133,18 @@ function Trash({ changes, onRestored, onClose }: Props) {
                           </button>
                         )}
                       </td>
-                      <td className="kind">{item.kind === 'folder' ? 'Folder' : 'File'}</td>
-                      <td>{parentOf(item.path)}</td>
-                      <td>{new Date(item.deleted).toLocaleString()}</td>
+                      <td className="kind">
+                        <Label>Kind</Label>
+                        {item.kind === 'folder' ? 'Folder' : 'File'}
+                      </td>
+                      <td>
+                        <Label>Was in</Label>
+                        {parentOf(item.path)}
+                      </td>
+                      <td>
+                        <Label>Deleted</Label>
+                        {new Date(item.deleted).toLocaleString()}
+                      </td>
                       {/* Named, so that the cell is not read out as both of its buttons. */}
                       <td aria-label="Actions" className="actions">
                         {can(item, 'edit') && (
@@ -156,7 +177,14 @@ function Trash({ changes, onRestored, onClose }: Props) {
                     {opened.includes(item.id) && (
                       <tr>
                         <td colSpan={5}>
-                          <TrashContents id={item.id} path={item.path} name={item.name} version={`${version}:${changes}`} />
+                          <TrashContents
+                            id={item.id}
+                            path={item.path}
+                            name={item.name}
+                            version={`${version}:${changes}`}
+                            restoring={restoring}
+                            onRestore={(part) => putBack(item, part)}
+                          />
                         </td>
                       </tr>
                     )}

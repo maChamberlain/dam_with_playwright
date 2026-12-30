@@ -115,18 +115,9 @@ class TrashService {
 	List<TrashContent> contents(String id, String path) throws RepositoryException {
 		return content.inSession(session -> {
 			Node entry = entry(session, id);
-			String top = entry.getProperty("path").getString();
-			String wanted = path == null ? top : path;
-			Node folder = nodeIn(entry);
-			if (!wanted.equals(top)) {
-				if (!wanted.startsWith(top + "/")) {
-					throw DamException.notFound();
-				}
-				for (String name : wanted.substring(top.length() + 1).split("/", -1)) {
-					folder = viewable(folder, name);
-				}
-			}
-			if (!folder.isNodeType("nt:folder")) {
+			String wanted = path == null ? entry.getProperty("path").getString() : path;
+			Node folder = inside(entry, wanted);
+			if (folder == null || !folder.isNodeType("nt:folder")) {
 				throw DamException.notFound();
 			}
 			List<TrashContent> contents = new ArrayList<>();
@@ -137,7 +128,8 @@ class TrashService {
 				if ((isFolder || child.isNodeType("nt:file")) && Access.canView(child)) {
 					contents.add(new TrashContent(child.getName(), isFolder ? "folder" : "file",
 							wanted + "/" + child.getName(),
-							isFolder ? null : child.getNode("jcr:content").getProperty("jcr:data").getLength()));
+							isFolder ? null : child.getNode("jcr:content").getProperty("jcr:data").getLength(),
+							Access.allowed(child)));
 				}
 			}
 			contents.sort(Comparator.comparing(TrashContent::kind).reversed()
@@ -146,42 +138,73 @@ class TrashService {
 		});
 	}
 
+	/** What was at this path, if it is in the entry and may be viewed. Otherwise null. */
+	private static Node inside(Node entry, String path) throws RepositoryException {
+		String top = entry.getProperty("path").getString();
+		Node node = nodeIn(entry);
+		if (path.equals(top)) {
+			return node;
+		}
+		if (!path.startsWith(top + "/")) {
+			return null;
+		}
+		for (String name : path.substring(top.length() + 1).split("/", -1)) {
+			node = viewable(node, name);
+			if (node == null) {
+				return null;
+			}
+		}
+		return node;
+	}
+
 	private static Node viewable(Node folder, String name) throws RepositoryException {
+		if (!folder.isNodeType("nt:folder")) {
+			return null;
+		}
 		// Compared with the names there are, so that no name can lead anywhere else.
 		NodeIterator children = folder.getNodes();
 		while (children.hasNext()) {
 			Node child = children.nextNode();
-			if (child.getName().equals(name) && Access.canView(child)) {
+			if (child.getName().equals(name) && !AttachmentService.isContainer(child) && Access.canView(child)) {
 				return child;
 			}
 		}
-		throw DamException.notFound();
+		return null;
 	}
 
 	/**
 	 * Puts an item back where it was. Folders on the way there that are gone are created again, but
 	 * nothing else that was in them comes back. A file whose name is taken gets a number. A
-	 * folder joins one that has taken its place, but stays in the trash if a file has.
+	 * folder joins one that has taken its place, but stays in the trash if a file has. With a path, only what
+	 * was there is put back, out of a deleted folder. The rest of that stays in the trash.
 	 */
-	Restored restore(String id) throws RepositoryException {
+	Restored restore(String id, String wanted) throws RepositoryException {
 		return content.inSession(session -> content.change(session, current -> {
 			Node entry = entry(current, id);
-			String path = entry.getProperty("path").getString();
+			String top = entry.getProperty("path").getString();
+			String path = wanted == null ? top : wanted;
 			String parent = parentOf(path);
-			Node node = nodeIn(entry);
+			Node node = inside(entry, path);
+			if (node == null) {
+				throw gone();
+			}
 			Access.require(node, Permission.EDIT, path);
 			Access.requireInside(node, Permission.EDIT, path);
 			DamContent.createMissingFolders(current, parent);
 			Node folder = DamContent.folder(current, parent, Permission.EDIT);
 			List<String> left = new ArrayList<>();
 			if (canMerge(node, folder)) {
-				merge(node, folder.getNode(node.getName()), left);
-				node = folder.getNode(node.getName());
+				Node joined = folder.getNode(node.getName());
+				merge(node, joined, left);
+				if (left.isEmpty()) {
+					node.remove();
+				}
+				node = joined;
 			}
 			else {
 				node = moveBack(node, new Destination(parent, node.getName()));
 			}
-			if (left.isEmpty()) {
+			if (left.isEmpty() && path.equals(top)) {
 				entry.remove();
 			}
 			return new Restored(DamContent.relativePath(node), left);
@@ -288,7 +311,11 @@ class TrashService {
 				return entry;
 			}
 		}
-		throw DamException.notFound("That is no longer in the trash");
+		throw gone();
+	}
+
+	private static DamException gone() {
+		return DamException.notFound("That is no longer in the trash");
 	}
 
 	private static Node nodeIn(Node entry) throws RepositoryException {

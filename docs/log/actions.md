@@ -87,3 +87,5 @@
 - 2026-12-29: The user could not see what was in a deleted folder. Wrote plan 016 and did slice 39 on branch trash-contents: a Contents button in the trash. All backend, 168 UI and 263 Playwright tests, build and lint pass; screenshots checked. Not committed.
 - 2026-12-29: As the user asked, took the By column out of the trash and shortened Delete forever to Delete there. The question is the same. 168 UI and 263 Playwright tests, build and lint pass. Not committed.
 - 2026-12-29: Committed slice 39 and the changes to the trash, fast-forwarded main and pushed it. Plan 016 is complete.
+- 2026-12-29: The user asked for both follow-ups. Wrote plan 017 and did slices 40 and 41 on branch trash-restore-part: restoring one file or folder out of a deleted folder, and cards in the trash on a narrow window. All backend, 169 UI and 266 Playwright tests, build and lint pass; screenshots checked. Not committed.
+- 2026-12-29: Committed slices 40 and 41, fast-forwarded main and pushed it. Plan 017 is complete.
