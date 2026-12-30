@@ -37,6 +37,8 @@ test('see files from every folder under All assets, then select and delete files
 
   await page.getByRole('button', { name: 'Delete selected' }).click()
   const asked = await answer(page, 'Move to trash')
+  // It stays while the mouse is on it.
+  await page.getByRole('group', { name: 'Message' }).hover()
 
   await expect(inTree(page, 'inner')).toBeHidden()
   await expect(page.getByRole('cell', { name: 'two.txt' })).toBeHidden()

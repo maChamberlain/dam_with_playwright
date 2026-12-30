@@ -16,7 +16,7 @@ export type Message = {
 
 const nameOf = ({ path }: Trashed) => path.slice(path.lastIndexOf('/') + 1)
 
-/** The last message about the trash. It stays until it is dismissed or there is another one, as some need more time. */
+/** The last message about the trash. MessageBar says when it closes. */
 export function useUndo(onRestored: () => void) {
   const [message, setMessage] = useState<Message>()
 

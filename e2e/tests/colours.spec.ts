@@ -92,7 +92,8 @@ for (const theme of themes) {
     await details.getByRole('button', { name: 'Delete file' }).click()
     expect((await faintText(page)).faint).toEqual([])
     await answer(page, 'Move to trash')
-    await expect(page.getByRole('group', { name: 'Message' })).toBeVisible()
+    // It stays while the mouse is on it.
+    await page.getByRole('group', { name: 'Message' }).hover()
     expect((await faintText(page)).faint).toEqual([])
     await page.getByRole('button', { name: 'Undo', exact: true }).click()
     await page.getByRole('button', { name: 'photo.png' }).click()

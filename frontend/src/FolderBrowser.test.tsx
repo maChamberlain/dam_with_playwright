@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { http, HttpResponse } from 'msw'
 import { setupServer } from 'msw/node'
 import { afterAll, afterEach, beforeAll, beforeEach, expect, test, vi } from 'vitest'
@@ -72,6 +72,7 @@ beforeEach(() => {
   }
 })
 afterEach(() => {
+  vi.useRealTimers()
   server.resetHandlers()
   vi.restoreAllMocks()
 })
@@ -1917,6 +1918,72 @@ test('says what went to the trash, and puts it back', async () => {
   expect(screen.queryByRole('button', { name: 'Undo' })).not.toBeInTheDocument()
   expect(asked).toEqual(['/a.png'])
   fireEvent.click(screen.getByRole('button', { name: 'Dismiss message' }))
+  expect(message()).not.toBeInTheDocument()
+})
+
+const wait = (milliseconds: number) => act(() => vi.advanceTimersByTime(milliseconds))
+
+/** Deletes a file with a clock that the test moves on. It also runs by itself, as waiting for the page needs that. */
+async function deleteWithClock() {
+  vi.useFakeTimers({ shouldAdvanceTime: true })
+  files = { '/': ['a.png', 'b.png'] }
+  acceptDeletes()
+  render(<FolderBrowser />)
+  await deleteFile('a.png')
+  expect(message()).toBeInTheDocument()
+}
+
+test('closes the message after five seconds', async () => {
+  await deleteWithClock()
+
+  wait(4000)
+  expect(message()).toBeInTheDocument()
+  wait(1000)
+  expect(message()).not.toBeInTheDocument()
+})
+
+test('keeps the message while the mouse or the keyboard is on it', async () => {
+  await deleteWithClock()
+
+  fireEvent.pointerEnter(message()!)
+  wait(20_000)
+  expect(message()).toBeInTheDocument()
+  fireEvent.pointerLeave(message()!)
+  const button = screen.getByRole('button', { name: 'Undo' })
+  act(() => button.focus())
+  wait(20_000)
+  expect(message()).toBeInTheDocument()
+
+  act(() => button.blur())
+  wait(4000)
+  expect(message()).toBeInTheDocument()
+  wait(1000)
+  expect(message()).not.toBeInTheDocument()
+})
+
+test('closes the message on a click anywhere, which still does what it does', async () => {
+  await deleteWithClock()
+
+  fireEvent.click(screen.getByRole('button', { name: 'b.png' }))
+
+  expect(message()).not.toBeInTheDocument()
+  expect(await screen.findByRole('complementary', { name: 'File details' })).toBeInTheDocument()
+})
+
+test('keeps what went wrong with an undo until a click', async () => {
+  await deleteWithClock()
+  acceptUndo({ '/a.png': { refusal: 'The folder is protected' } })
+  undo()
+  // Not closed halfway either.
+  expect(message()).toBeInTheDocument()
+  await screen.findByText('Nothing was restored')
+  // Its clock and its ear for clicks start just after it is shown.
+  await act(async () => new Promise((go) => setTimeout(go, 50)))
+
+  wait(20_000)
+  expect(message()).toHaveTextContent('/a.png: The folder is protected')
+
+  fireEvent.click(document.body)
   expect(message()).not.toBeInTheDocument()
 })
 

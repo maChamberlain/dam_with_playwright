@@ -83,7 +83,7 @@ Search does not look at descriptions, inside the files themselves, or at the nam
 
 ## Trash
 
-Deleting asks first, and then moves files and folders to the trash. A message says so. Press **Undo** in it to put them back at once. It stays until you dismiss it or delete something else.
+Deleting asks first, and then moves files and folders to the trash. A message says so. Press **Undo** in it to put them back at once. The message closes after 5 seconds, or when you click anywhere. It waits while the mouse or the keyboard is on it, and when something could not be put back as it was. After that, restore from the trash.
 
 Open **Trash** to:
 

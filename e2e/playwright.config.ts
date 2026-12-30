@@ -17,7 +17,19 @@ export default defineConfig({
   use: { baseURL: `http://127.0.0.1:${frontendPort}`, trace: 'retain-on-failure' },
   projects: [
     { name: 'setup', testMatch: 'owner.setup.ts', metadata: { state }, use: { ...devices['Desktop Chrome'] } },
-    { name: 'chromium', use: { ...devices['Desktop Chrome'], storageState: state }, dependencies: ['setup'] },
+    {
+      name: 'chromium',
+      testIgnore: 'api/trash.spec.ts',
+      use: { ...devices['Desktop Chrome'], storageState: state },
+      dependencies: ['setup'],
+    },
+    // It empties the trash, also of what other tests are about to put back. So it waits for them.
+    {
+      name: 'trash',
+      testMatch: 'api/trash.spec.ts',
+      use: { ...devices['Desktop Chrome'], storageState: state },
+      dependencies: ['chromium'],
+    },
   ],
   webServer: [
     {

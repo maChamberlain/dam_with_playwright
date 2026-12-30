@@ -82,3 +82,5 @@
 - 2026-12-29: Committed slice 38 and the buttons in the path, fast-forwarded main and pushed it. Plan 015 is complete.
 - 2026-12-29: The user asked for a Trash button that looks like one. It has an icon and an outline now. 162 UI and 259 Playwright tests, build and lint pass; screenshots checked. Not committed.
 - 2026-12-29: Committed the Trash button, fast-forwarded main and pushed it.
+- 2026-12-29: The user asked for the message after a delete to close after 5 seconds or on a click anywhere. Done. 166 UI and 259 Playwright tests, build and lint pass. An undo test failed once, as the trash tests emptied the trash halfway. Those now run last. Not committed.
+- 2026-12-29: Committed the closing of the message, fast-forwarded main and pushed it.

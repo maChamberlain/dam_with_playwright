@@ -25,8 +25,8 @@ import {
   everything,
 } from './client.ts'
 
-// Emptying the trash affects every test that uses it, so they are all in this file, including the
-// journey through the page. Tests in one file run one after another.
+// Emptying the trash affects every test that uses it. So this file runs after all others (see
+// playwright.config.ts), as some of those undo a delete. Tests in one file run one after another.
 
 type TrashItem = { id: string; kind: 'file' | 'folder'; name: string; path: string; deleted: string; deletedBy: string | null; may: string[] }
 

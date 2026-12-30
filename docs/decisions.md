@@ -251,8 +251,11 @@ Design of the new UI, not built yet. Mockup: https://claude.ai/artifact/HV4dhi46
 - Questions are a hook, useQuestion, that is used like window.confirm: ask, wait, go on. Nothing in the app uses the
   browser's own questions any more, but for leaving during an upload.
 - Where a button does what Cancel sounds like, such as cancelling a key, the other one says what it keeps.
-- The message with Undo is our own small component, as the toast of React Aria is still marked unstable. It has no time
-  limit, as some people need longer to read it or to reach the button. There is one at a time, for the last delete.
+- The message with Undo is our own small component, as the toast of React Aria is still marked unstable. There is
+  one at a time, for the last delete.
+- It closes after 5 seconds or on a click anywhere (user's choice, where it had no time limit). The time stops while
+  the mouse or the keyboard is on it, as some people need longer to reach Undo. When an undo did not go as asked, only
+  a click closes it. What was deleted is still in the trash.
 - If what had the focus is gone after a delete, the message gets it, so that Undo is one press of Tab away.
 - Undo restores one item after another, as the page deletes them. What fails is named, and Undo then tries only that.
 - Deleting answers 200 with the id in the trash, where it answered 204 with nothing.
@@ -270,3 +273,4 @@ Design of the new UI, not built yet. Mockup: https://claude.ai/artifact/HV4dhi46
 - Deleting the open folder, or one it is in, by its tick opens the folder above what was deleted.
 - In the path, the folders on the way are buttons with an outline and the open folder is a title, as it leads nowhere.
   Pressing one gives the focus to the title, as the button itself is gone.
+- The trash tests run after all the others, as they empty the trash, also of what another test is about to undo.

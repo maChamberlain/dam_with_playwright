@@ -69,6 +69,9 @@ test('delete a file and undo it with the keyboard alone', async ({ page, request
 
   const message = page.getByRole('group', { name: 'Message' })
   await expect(message).toContainText(`Moved "${name}" to the trash`)
+  // The keyboard goes on at the message, which waits for as long as it is there.
+  await page.keyboard.press('Tab')
+  await expect(message.getByRole('button', { name: 'Undo' })).toBeFocused()
   for (const scheme of ['dark', 'light'] as const) {
     await page.emulateMedia({ colorScheme: scheme })
     for (const width of [320, 1280]) {
@@ -78,9 +81,9 @@ test('delete a file and undo it with the keyboard alone', async ({ page, request
       await page.screenshot({ path: `../_temporary/playwright/message-${width}-${scheme}.png` })
     }
   }
-  // The keyboard goes on at the message.
-  await page.keyboard.press('Tab')
-  await expect(message.getByRole('button', { name: 'Undo' })).toBeFocused()
   await page.keyboard.press('Enter')
   await expect(page.getByRole('cell', { name })).toBeVisible()
+  // Nothing went wrong, so it goes by itself.
+  await expect(message).toContainText('Restored')
+  await expect(message).toBeHidden({ timeout: 8000 })
 })
