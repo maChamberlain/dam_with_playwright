@@ -89,3 +89,5 @@
 - 2026-12-29: Committed slice 39 and the changes to the trash, fast-forwarded main and pushed it. Plan 016 is complete.
 - 2026-12-29: The user asked for both follow-ups. Wrote plan 017 and did slices 40 and 41 on branch trash-restore-part: restoring one file or folder out of a deleted folder, and cards in the trash on a narrow window. All backend, 169 UI and 266 Playwright tests, build and lint pass; screenshots checked. Not committed.
 - 2026-12-29: Committed slices 40 and 41, fast-forwarded main and pushed it. Plan 017 is complete.
+- 2026-12-29: The user asked for moving by dragging. Wrote plan 018 and did slice 42 on branch plan-018-drag-to-move. 175 UI and 267 Playwright tests, build and lint pass; screenshots checked. Not committed.
+- 2026-12-29: Committed slice 42, fast-forwarded main and pushed it. Plan 018 is complete.

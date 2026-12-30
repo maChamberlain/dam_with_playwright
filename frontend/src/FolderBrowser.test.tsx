@@ -5,7 +5,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, expect, test, vi } from 'vi
 import FolderBrowser from './FolderBrowser.tsx'
 import { answer, openMove, openNewFolder, openReplace, openSettings, openTab, question } from './test-steps.ts'
 
-type Folder = { name: string; path: string }
+type Folder = { name: string; path: string; protectedBy?: string; may?: string[] }
 let folders: Record<string, Folder[]>
 let uploadedTo: string[]
 let files: Record<string, string[]>
@@ -2137,4 +2137,156 @@ test('a question goes away when the session ends, and nothing is deleted', async
 
   await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument())
   expect(deleted).toEqual([])
+})
+
+/** What a drag carries, as the browser would keep it from start to drop. */
+function newDrag() {
+  const data: Record<string, string> = {}
+  const dataTransfer = {
+    get types() {
+      return Object.keys(data)
+    },
+    setData: (type: string, value: string) => (data[type] = value),
+    setDragImage: () => {},
+    files: [],
+  }
+  return { dataTransfer }
+}
+
+/** Drags one thing over another and lets go. Returns whether it could be dropped there. */
+function dragOnto(from: Element, to: Element) {
+  const drag = newDrag()
+  fireEvent.dragStart(from, drag)
+  const accepted = !fireEvent.dragOver(to, drag)
+  if (accepted) fireEvent.drop(to, drag)
+  fireEvent.dragEnd(from, drag)
+  return accepted
+}
+
+/** Moves in the mock, and says what was asked for. A path in refuse is refused. */
+function acceptDrags(refuse: string[] = []) {
+  const asked: string[] = []
+  const answer = (kind: string) => async ({ request }: { request: Request }) => {
+    const path = new URL(request.url).searchParams.get('path')!
+    const { folder, name } = (await request.json()) as { folder: string; name: string }
+    asked.push(`${kind} ${path} to ${folder} as ${name}`)
+    if (refuse.includes(path)) return HttpResponse.json({ detail: 'It is protected' }, { status: 423 })
+    const parent = path.slice(0, path.lastIndexOf('/')) || '/'
+    const before = path.slice(path.lastIndexOf('/') + 1)
+    const to = `${folder === '/' ? '' : folder}/${name}`
+    if (kind === 'file') {
+      files[parent] = files[parent].filter((each) => each !== before)
+      files[folder] = [...(files[folder] ?? []), name]
+    } else {
+      folders[parent] = folders[parent].filter((each) => each.path !== path)
+      folders[folder] = [...(folders[folder] ?? []), { name, path: to }]
+      folders[to] = (folders[path] ?? []).map((each) => ({ ...each, path: `${to}/${each.name}` }))
+    }
+    return HttpResponse.json({ name, path: to, attachments: [], foundIn: [], tags: [] })
+  }
+  server.use(http.post('*/api/assets/move', answer('file')), http.post('*/api/folders/move', answer('folder')))
+  return asked
+}
+const row = (name: string) => screen.getByRole('button', { name }).closest('tr, li')!
+const inList = (name: string) => list().findByRole('button', { name })
+
+test('moves a file that is dragged onto a folder, and moves it back', async () => {
+  files = { '/': ['a.png', 'b.png'] }
+  const asked = acceptDrags()
+  render(<FolderBrowser />)
+  await screen.findByRole('button', { name: 'a.png' })
+
+  expect(dragOnto(row('a.png'), await inList('Marketing'))).toBe(true)
+
+  expect(await screen.findByText('Moved "a.png" to /Marketing')).toBeInTheDocument()
+  expect(files['/Marketing']).toEqual(['a.png'])
+  undo()
+  expect(await screen.findByText('Moved back /a.png')).toBeInTheDocument()
+  expect(asked).toEqual(['file /a.png to /Marketing as a.png', 'file /Marketing/a.png to / as a.png'])
+})
+
+test('moves everything that is ticked when one of those is dragged, and says what failed', async () => {
+  files = { '/': ['a.png', 'b.png', 'c.png'] }
+  folders['/'].push({ name: 'Sales', path: '/Sales' })
+  const asked = acceptDrags(['/b.png'])
+  render(<FolderBrowser />)
+  for (const name of ['Select a.png', 'Select b.png', 'Select folder Marketing']) await tick(name)
+
+  dragOnto(row('a.png'), await inList('Sales'))
+
+  expect(await screen.findByText('Moved 2 items to /Sales')).toBeInTheDocument()
+  expect(within(message()!).getByRole('alert')).toHaveTextContent('/b.png: It is protected')
+  expect(asked).toEqual([
+    'folder /Marketing to /Sales as Marketing',
+    'file /a.png to /Sales as a.png',
+    'file /b.png to /Sales as b.png',
+  ])
+  // What failed is still ticked, to try again.
+  expect(screen.getByText('1 selected')).toBeInTheDocument()
+})
+
+test('takes only the one that is dragged when it is not ticked', async () => {
+  files = { '/': ['a.png', 'b.png'] }
+  const asked = acceptDrags()
+  render(<FolderBrowser />)
+  await tick('Select a.png')
+
+  dragOnto(row('b.png'), await inList('Marketing'))
+
+  expect(await screen.findByText('Moved "b.png" to /Marketing')).toBeInTheDocument()
+  expect(asked).toHaveLength(1)
+  expect(checkbox('Select a.png')).toBeChecked()
+})
+
+test('keeps the open folder open when it is moved, also through the path to All assets', async () => {
+  folders['/Marketing/2026'] = [{ name: 'Spring', path: '/Marketing/2026/Spring' }]
+  const asked = acceptDrags()
+  render(<FolderBrowser />)
+  for (const name of ['Marketing', '2026', 'Spring']) fireEvent.click(await inList(name))
+  await list().findByRole('button', { name: 'Spring', current: 'page' })
+  const path = within(screen.getByRole('navigation', { name: 'Breadcrumb' }))
+
+  expect(dragOnto(await inList('2026'), path.getByRole('button', { name: 'All assets' }))).toBe(true)
+
+  expect(await screen.findByText('Moved "2026" to All assets')).toBeInTheDocument()
+  expect(asked).toEqual(['folder /Marketing/2026 to / as 2026'])
+  expect(path.queryByRole('button', { name: 'Marketing' })).not.toBeInTheDocument()
+  expect(path.getByText('Spring')).toHaveAttribute('aria-current', 'page')
+  expect(await list().findByRole('button', { name: 'Spring', current: 'page' })).toBeInTheDocument()
+})
+
+test('offers no place that cannot take what is dragged', async () => {
+  files = { '/Marketing': ['a.png'] }
+  folders['/'].push({ name: 'Locked', path: '/Locked', protectedBy: '/Locked' })
+  folders['/'].push({ name: 'Readable', path: '/Readable', may: ['view'] })
+  const asked = acceptDrags()
+  render(<FolderBrowser />)
+  fireEvent.click(await inList('Marketing'))
+  await screen.findByRole('button', { name: 'a.png' })
+  await inList('2026')
+
+  // Where it is already, itself, and inside itself.
+  expect(dragOnto(row('a.png'), await inList('Marketing'))).toBe(false)
+  expect(dragOnto(await inList('Marketing'), await inList('Marketing'))).toBe(false)
+  expect(dragOnto(await inList('Marketing'), await inList('2026'))).toBe(false)
+  for (const name of ['Locked', 'Readable']) {
+    expect(dragOnto(row('a.png'), await inList(name)), name).toBe(false)
+    // It cannot be dragged itself either.
+    expect((await inList(name)).closest('[draggable]'), name).toHaveAttribute('draggable', 'false')
+  }
+  // Nor does anything else that is dragged over it, such as text.
+  expect(fireEvent.dragOver(await inList('2026'), newDrag())).toBe(true)
+  expect(asked).toEqual([])
+})
+
+test('shows what is in a folder when something is held over it', async () => {
+  files = { '/': ['a.png'] }
+  render(<FolderBrowser />)
+  await screen.findByRole('button', { name: 'a.png' })
+  const drag = newDrag()
+
+  fireEvent.dragStart(row('a.png'), drag)
+  fireEvent.dragOver(await inList('Marketing'), drag)
+
+  expect(await list().findByRole('button', { name: '2026' })).toBeInTheDocument()
 })

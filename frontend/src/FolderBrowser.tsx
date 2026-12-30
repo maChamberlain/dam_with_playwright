@@ -23,7 +23,8 @@ import {
   protectFolder,
   type FolderState,
 } from './api.ts'
-import { isInside, parentOf } from './paths.ts'
+import { useDragging, useMoves } from './moving.ts'
+import { isInside, nameOf, parentOf } from './paths.ts'
 import { useSelection } from './selection.ts'
 import { useUndo } from './undo.ts'
 import { useFileDrop, useUploads } from './uploads.ts'
@@ -106,7 +107,7 @@ function FolderBrowser({ active = true, visit = 0, owner = false }: Props) {
   const uploads = useUploads(reload)
   const place = inTrash ? 'trash' : search === undefined ? `folder:${path}` : `search:${search}`
   // Held here so that it can still be undone after a look at another folder.
-  const { message, moved: trashed, undo, dismiss } = useUndo(reload)
+  const { message, show, trashed, undo, dismiss } = useUndo(reload)
   const selection = useSelection(place, (items) => {
     trashed(items)
     // The open folder may have gone too, as the tree also has the folders it is in.
@@ -115,6 +116,22 @@ function FolderBrowser({ active = true, visit = 0, owner = false }: Props) {
       return gone ? parentOf(gone.path) : current
     })
     reload()
+  })
+  const moveTo = useMoves({
+    show,
+    onMoved: (from, to) => {
+      const now = (each: string) => (each === from || isInside(each, from) ? to + each.slice(from.length) : each)
+      selection.drop(from)
+      // The open folder stays open where it is now, and the tree as it was.
+      setPath(now)
+      setExpanded((current) => ({ ...current, folders: new Set([...current.folders].map(now)) }))
+    },
+    onDone: reload,
+  })
+  const dragging = useDragging({
+    selected: selection.items,
+    onDrop: moveTo,
+    onLinger: (folder) => expand(folder, true),
   })
   // Held here so that it stays the same from folder to folder.
   const [view, setView] = useView()
@@ -211,6 +228,7 @@ function FolderBrowser({ active = true, visit = 0, owner = false }: Props) {
             expanded={expanded.folders}
             onExpand={expand}
             onOpen={openFolder}
+            dragging={dragging}
             // Ticks belong to the open folder, which is not what is shown during a search or in the trash.
             selection={browsing ? selection : undefined}
             // Opening a folder also shows what others have changed.
@@ -264,6 +282,7 @@ function FolderBrowser({ active = true, visit = 0, owner = false }: Props) {
               selection={selection}
               view={view}
               onView={setView}
+              dragging={dragging}
               owner={owner}
               onTrashed={trashed}
               onOpenFolder={openAttachments}
@@ -276,11 +295,18 @@ function FolderBrowser({ active = true, visit = 0, owner = false }: Props) {
             <nav aria-label="Breadcrumb">
               <h2 className="unseen">Location</h2>
               {['/', ...wayTo(path)].map((step) => {
-                const name = step === '/' ? 'All assets' : step.slice(step.lastIndexOf('/') + 1)
+                const name = step === '/' ? 'All assets' : nameOf(step)
                 // The open folder is a title, as it leads nowhere.
                 if (step === path) {
                   return (
-                    <span key={step} ref={title} className="open-folder" aria-current="page" tabIndex={-1}>
+                    <span
+                      key={step}
+                      ref={title}
+                      className="open-folder"
+                      aria-current="page"
+                      tabIndex={-1}
+                      {...dragging.target(step, editable)}
+                    >
                       {name}
                     </span>
                   )
@@ -289,6 +315,8 @@ function FolderBrowser({ active = true, visit = 0, owner = false }: Props) {
                   <Fragment key={step}>
                     <button
                       type="button"
+                      // What may be done there is not known here, so the server has the last word.
+                      {...dragging.target(step, true)}
                       onClick={() => {
                         // This button becomes the title, and would take the focus with it.
                         flushSync(() => openFolder(step))
@@ -332,6 +360,7 @@ function FolderBrowser({ active = true, visit = 0, owner = false }: Props) {
               selection={selection}
               view={view}
               onView={setView}
+              dragging={dragging}
               owner={owner}
               onTrashed={trashed}
               onOpenFolder={openAttachments}

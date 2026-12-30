@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import AssetDetails from './AssetDetails.tsx'
-import { listAssets, searchAssets, thumbnailUrl, type Asset, type AssetPage, type FoundFolder } from './api.ts'
+import { can, listAssets, searchAssets, thumbnailUrl, type Asset, type AssetPage, type FoundFolder } from './api.ts'
+import type { Dragging } from './moving.ts'
 import { parentOf } from './paths.ts'
 import SelectBox from './SelectBox.tsx'
 import type { Item, Selection } from './selection.ts'
@@ -18,6 +19,7 @@ type Props = ({ folder: string; search?: never } | { search: string; folder?: ne
   selection: Selection
   view: View
   onView: (view: View) => void
+  dragging: Dragging
   owner: boolean
   onTrashed: (trashed: Trashed[]) => void
   /** Opens a folder at its attachments. */
@@ -28,7 +30,7 @@ const asItem = ({ name, path }: Asset): Item => ({ kind: 'file', name, path })
 
 /** The files of one folder (of every folder, for the top one), or those a search finds, with the details of the
  * one that is open in a panel beside them. A change of version loads them again. */
-function AssetList({ folder, search, version, selection, view, onView, owner, onTrashed, onOpenFolder }: Props) {
+function AssetList({ folder, search, version, selection, view, onView, dragging, owner, onTrashed, onOpenFolder }: Props) {
   // Files from several folders are listed, so each one says where it is.
   const everywhere = search !== undefined || folder === '/'
   const [offset, setOffset] = useState(0)
@@ -141,6 +143,8 @@ function AssetList({ folder, search, version, selection, view, onView, owner, on
     <SelectBox label="Select all files on this page" items={items.map(asItem)} selection={selection} />
   )
 
+  const source = (asset: Asset) => dragging.source(asItem(asset), can(asset, 'edit') && !asset.protectedBy)
+
   const table = (items: Asset[]) => (
     <table>
       <caption>{title}</caption>
@@ -160,7 +164,7 @@ function AssetList({ folder, search, version, selection, view, onView, owner, on
       <tbody>
         {items.map((asset) => (
           // The row is a larger target for the mouse. The name is the button for everyone.
-          <tr key={asset.path} className="file" onClick={() => show(asset)}>
+          <tr key={asset.path} className="file" onClick={() => show(asset)} {...source(asset)}>
             <td aria-label="Select" onClick={(event) => event.stopPropagation()}>
               <SelectBox label={`Select ${asset.name}`} items={[asItem(asset)]} selection={selection} />
             </td>
@@ -183,7 +187,7 @@ function AssetList({ folder, search, version, selection, view, onView, owner, on
       <ul className="grid" aria-label={title}>
         {items.map((asset) => (
           // As with a row, all of it opens the file but the checkbox.
-          <li key={asset.path} className="file" onClick={() => show(asset)}>
+          <li key={asset.path} className="file" onClick={() => show(asset)} {...source(asset)}>
             <span className="tick" onClick={(event) => event.stopPropagation()}>
               <SelectBox label={`Select ${asset.name}`} items={[asItem(asset)]} selection={selection} />
             </span>
@@ -308,7 +312,8 @@ function Preview({ asset }: { asset: Asset }) {
   if (asset.thumbnail === 'pending') return 'Making thumbnail…'
   if (asset.thumbnail === 'failed') return 'No preview'
   if (asset.thumbnail === 'ready') {
-    return <img src={thumbnailUrl(asset.path, asset.modified)} alt={`Thumbnail of ${asset.name}`} />
+    // Not dragged by itself, but with the file.
+    return <img draggable={false} src={thumbnailUrl(asset.path, asset.modified)} alt={`Thumbnail of ${asset.name}`} />
   }
   return null
 }

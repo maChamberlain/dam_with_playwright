@@ -281,3 +281,9 @@ Design of the new UI, not built yet. Mockup: https://claude.ai/artifact/HV4dhi46
 - One file or folder can be restored out of a deleted folder. The folders on the way are made again, and restoring the
   rest later joins them. The deleted folder stays in the trash, even when nothing is left in it.
 - On a narrow window the trash is a list of cards. It is the same table, with its headings repeated in each card.
+- Files and folders are dragged with the drag and drop of the browser, and moved with the requests that the form uses, one
+  by one. It does not work on most touch screens or with the keyboard. The form does.
+- A move by dragging offers Undo in the same message as a delete, as it is easy to let go in the wrong place. Undo moves
+  each one back, so it is refused where a move would be.
+- Places that cannot take what is dragged do not light up. For a step in the path the page does not know what may be done
+  there, so the server may still refuse, and the message says so.

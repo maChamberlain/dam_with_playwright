@@ -29,6 +29,7 @@ Hidden files that Windows and macOS put in folders, such as `Thumbs.db` and `.DS
 
 - **New folder:** press **New folder** under the folders, type a name and press **Create folder**. It goes into the open folder, which the form names. The form stays open for the next one.
 - **Rename or move:** change the name, the folder, or both. Type the folder as a path, such as `/Marketing/2026`. For a file, press **Rename or move file** in its details. For a folder, open it and press **Folder settings**.
+- **Move by dragging:** drag a file or folder onto a folder on the left, or onto a step in the path. **All assets** in the path is the top folder. If it is ticked, everything ticked goes along. Hold it over a folder for a moment to see the folders inside. A message says what was moved, and **Undo** in it moves it back.
 - **Delete several at once:** tick files and folders, then press **Delete selected**. Ticks are kept while you turn pages, but not when you open another folder. Ticking a folder takes everything in it along, and **Select all** above the folders ticks every folder there is.
 
 Names cannot contain `/ : [ ] | *`, or start or end with a space.

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { ensureFolder, uploadAsset } from './api.ts'
 import { readDrop, type Dropped } from './drops.ts'
+import { DRAG_TYPE } from './moving.ts'
 import { parentOf } from './paths.ts'
 
 export type UploadResult = {
@@ -133,6 +134,8 @@ export function useFileDrop(onDrop?: (reading: Promise<Dropped>) => void) {
   useEffect(() => {
     function handle(event: DragEvent) {
       if (!event.dataTransfer?.types.includes('Files')) return
+      // A browser adds this to a drag of a picture on the page, too.
+      if (event.dataTransfer.types.includes(DRAG_TYPE)) return
       // An open dialog covers the page, so only its own box takes a file.
       const covered = document.querySelector('.overlay') !== null
       if (covered && event.target instanceof HTMLInputElement && event.target.type === 'file') return

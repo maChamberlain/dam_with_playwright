@@ -985,6 +985,25 @@ button.main:disabled {
   color: var(--accent);
 }
 
+/* What is dragged can be let go here. */
+[data-over] {
+  background: var(--chosen);
+  outline: 2px dashed var(--accent);
+  outline-offset: 1px;
+  border-radius: 0.5rem;
+}
+
+/* Beside the mouse, when several are dragged. It is only on the page for the browser to take its picture. */
+.dragged {
+  position: fixed;
+  top: -10rem;
+  padding: 0.35rem 0.85rem;
+  background: var(--accent);
+  color: var(--on-accent);
+  border-radius: 0.5rem;
+  font-weight: 600;
+}
+
 /* The line sets it apart from the folders, as it is not one of them. */
 .folders .select-all {
   display: flex;

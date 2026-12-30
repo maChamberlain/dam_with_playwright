@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
-import { listFolders, type Folder } from './api.ts'
+import { can, listFolders, type Folder } from './api.ts'
+import type { Dragging } from './moving.ts'
 import { asItem } from './selection.ts'
 import type { Selection } from './selection.ts'
 import SelectBox from './SelectBox.tsx'
@@ -11,6 +12,7 @@ type Props = {
   expanded: Set<string>
   onExpand: (path: string, expand: boolean) => void
   onOpen: (path: string) => void
+  dragging: Dragging
   /** Without it there is nothing to tick. */
   selection?: Selection
   /** A change loads everything again. */
@@ -40,7 +42,7 @@ type BranchProps = Props & {
 }
 
 function Branch({ parent, ticked, ...tree }: BranchProps) {
-  const { open, expanded, onExpand, onOpen, selection, version } = tree
+  const { open, expanded, onExpand, onOpen, dragging, selection, version } = tree
   const [folders, setFolders] = useState<Folder[]>()
   const [failed, setFailed] = useState(false)
   const top = parent === '/'
@@ -68,10 +70,15 @@ function Branch({ parent, ticked, ...tree }: BranchProps) {
     <ul>
       {folders.map((folder) => {
         const { path, name } = folder
+        const changeable = can(folder, 'edit') && !folder.protectedBy
         const inside = ticked || !!selection?.has(path)
         return (
           <li key={path}>
-            <div className="folder">
+            <div
+              className="folder"
+              {...dragging.source(asItem(folder), changeable)}
+              {...dragging.target(path, changeable)}
+            >
               {selection && (
                 <SelectBox
                   label={`Select folder ${name}`}
