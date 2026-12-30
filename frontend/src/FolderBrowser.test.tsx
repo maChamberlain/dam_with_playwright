@@ -16,7 +16,8 @@ const server = setupServer(
   http.get('*/api/assets/attachments/applying', () => HttpResponse.json([])),
   http.get('*/api/folders', ({ request }) => {
     const parent = new URL(request.url).searchParams.get('parent')!
-    return HttpResponse.json(folders[parent] ?? [])
+    const found = folders[parent] ?? []
+    return HttpResponse.json(found.map((folder) => ({ ...folder, hasFolders: !!folders[folder.path]?.length })))
   }),
   http.post('*/api/folders', async ({ request }) => {
     const { parent, name } = (await request.json()) as { parent: string; name: string }
@@ -99,6 +100,25 @@ test('opens a folder and goes back through the breadcrumb', async () => {
   expect(await screen.findByRole('button', { name: 'Marketing' })).toBeInTheDocument()
 })
 
+test('has a button for each folder on the way, and a title for the open one', async () => {
+  render(<FolderBrowser />)
+  const path = within(screen.getByRole('navigation', { name: 'Breadcrumb' }))
+  const buttons = () => path.queryAllByRole('button').map((button) => button.textContent)
+  // Nowhere to go from the top.
+  expect(buttons()).toEqual([])
+  expect(path.getByText('All assets')).toHaveAttribute('aria-current', 'page')
+
+  fireEvent.click(await screen.findByRole('button', { name: 'Marketing' }))
+  fireEvent.click(await screen.findByRole('button', { name: '2026' }))
+
+  expect(buttons()).toEqual(['All assets', 'Marketing'])
+  expect(path.getByText('2026')).toHaveAttribute('aria-current', 'page')
+
+  // The button that was pressed is gone, so what took its place gets the focus.
+  fireEvent.click(path.getByRole('button', { name: 'Marketing' }))
+  expect(path.getByText('Marketing')).toHaveFocus()
+})
+
 test('says when a folder is empty, then creates a folder in it', async () => {
   folders = { '/': [] }
   render(<FolderBrowser />)
@@ -125,6 +145,108 @@ test('shows when folders cannot be loaded', async () => {
   render(<FolderBrowser />)
 
   expect(await screen.findByRole('alert')).toHaveTextContent('Cannot load folders')
+})
+
+const list = () => within(screen.getByRole('region', { name: 'Folder list' }))
+const arrow = (name: string) => list().findByRole('button', { name: `Folders in ${name}` })
+const shown = () =>
+  [...screen.getByRole('region', { name: 'Folder list' }).querySelectorAll('.folder-name')].map((name) => name.textContent)
+
+test('shows the folders in a folder without opening it, and hides them again', async () => {
+  folders['/Marketing/2026'] = [{ name: 'Spring', path: '/Marketing/2026/Spring' }]
+  render(<FolderBrowser />)
+  expect(await arrow('Marketing')).toHaveAttribute('aria-expanded', 'false')
+
+  fireEvent.click(await arrow('Marketing'))
+  fireEvent.click(await arrow('2026'))
+
+  expect(await list().findByRole('button', { name: 'Spring' })).toBeInTheDocument()
+  expect(shown()).toEqual(['Marketing', '2026', 'Spring'])
+  expect(await arrow('Marketing')).toHaveAttribute('aria-expanded', 'true')
+  // Nothing in it, so nothing to show.
+  expect(list().queryByRole('button', { name: 'Folders in Spring' })).not.toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: 'Marketing', current: 'page' })).not.toBeInTheDocument()
+
+  fireEvent.click(await arrow('Marketing'))
+  expect(shown()).toEqual(['Marketing'])
+  // As it was left.
+  fireEvent.click(await arrow('Marketing'))
+  expect(await list().findByRole('button', { name: 'Spring' })).toBeInTheDocument()
+})
+
+test('keeps the whole tree when a folder is opened, and marks that one', async () => {
+  folders['/'].push({ name: 'Sales', path: '/Sales' })
+  render(<FolderBrowser />)
+
+  fireEvent.click(await list().findByRole('button', { name: 'Marketing' }))
+  fireEvent.click(await list().findByRole('button', { name: '2026' }))
+
+  expect(await list().findByRole('button', { current: 'page' })).toHaveTextContent('2026')
+  expect(shown()).toEqual(['Marketing', '2026', 'Sales'])
+})
+
+test('says which folder a new one goes into', async () => {
+  render(<FolderBrowser />)
+  openNewFolder()
+  expect(screen.getByText('It goes into All assets')).toBeInTheDocument()
+
+  fireEvent.click(await list().findByRole('button', { name: 'Marketing' }))
+  createFolder('2027')
+
+  expect(screen.getByText('It goes into /Marketing')).toBeInTheDocument()
+  expect(await list().findByRole('button', { name: '2027' })).toBeInTheDocument()
+})
+
+test('shows a new folder also when the folder it goes into was folded', async () => {
+  render(<FolderBrowser />)
+  fireEvent.click(await list().findByRole('button', { name: 'Marketing' }))
+  await list().findByRole('button', { name: '2026' })
+  fireEvent.click(await arrow('Marketing'))
+  expect(shown()).toEqual(['Marketing'])
+
+  createFolder('2027')
+
+  expect(await list().findByRole('button', { name: '2027' })).toBeInTheDocument()
+})
+
+test('ticks the folders in a ticked folder too, and half ticks one with something ticked in it', async () => {
+  render(<FolderBrowser />)
+  fireEvent.click(await arrow('Marketing'))
+
+  await tick('Select folder 2026')
+  expect(checkbox('Select folder Marketing')).toBePartiallyChecked()
+  expect(checkbox('Select all folders')).toBePartiallyChecked()
+
+  await tick('Select folder Marketing')
+  expect(checkbox('Select folder 2026')).toBeChecked()
+  expect(checkbox('Select folder 2026')).toBeDisabled()
+  // One, as the other goes with it.
+  expect(screen.getByText('1 selected')).toBeInTheDocument()
+
+  await tick('Select folder Marketing')
+  expect(checkbox('Select folder 2026')).not.toBeChecked()
+  expect(checkbox('Select folder 2026')).toBeEnabled()
+})
+
+test('opens the folder above when the open one is deleted by its tick', async () => {
+  folders['/Marketing/2026'] = [{ name: 'Spring', path: '/Marketing/2026/Spring' }]
+  server.use(
+    http.delete('*/api/folders', () => {
+      folders['/Marketing'] = []
+      return HttpResponse.json({ id: '1' })
+    }),
+  )
+  render(<FolderBrowser />)
+  fireEvent.click(await list().findByRole('button', { name: 'Marketing' }))
+  fireEvent.click(await list().findByRole('button', { name: '2026' }))
+  fireEvent.click(await list().findByRole('button', { name: 'Spring' }))
+  await tick('Select folder 2026')
+
+  deleteSelected()
+  answer('Move to trash')
+
+  expect(await list().findByRole('button', { name: 'Marketing', current: 'page' })).toBeInTheDocument()
+  await waitFor(() => expect(shown()).toEqual(['Marketing']))
 })
 
 function chooseFile() {
@@ -1469,24 +1591,22 @@ test('ignores a slow answer for a folder that is no longer open', async () => {
   let answered = 0
   const slow = async ({ request }: { request: Request }) => {
     const params = new URL(request.url).searchParams
-    if ((params.get('parent') ?? params.get('folder')) !== '/Marketing') return undefined
+    if (params.get('folder') !== '/Marketing') return undefined
     asked += 1
     await new Promise((go) => setTimeout(go, 200))
     answered += 1
     return undefined
   }
-  server.use(http.get('*/api/folders', slow), http.get('*/api/assets', slow))
+  server.use(http.get('*/api/assets', slow))
   render(<FolderBrowser />)
   fireEvent.click(await screen.findByRole('button', { name: 'Marketing' }))
-  await waitFor(() => expect(asked).toBe(2))
+  await waitFor(() => expect(asked).toBe(1))
 
   fireEvent.click(screen.getByRole('button', { name: 'All assets' }))
-  await waitFor(() => expect(answered).toBe(2))
+  await waitFor(() => expect(answered).toBe(1))
   // Time for a late answer to reach the page, if anything were still waiting for it.
   await new Promise((go) => setTimeout(go, 50))
 
-  expect(screen.getByRole('checkbox', { name: 'Select folder Marketing' })).toBeInTheDocument()
-  expect(screen.queryByRole('button', { name: '2026' })).not.toBeInTheDocument()
   // Only the list of every folder says where each file is.
   expect(screen.getByRole('columnheader', { name: 'Folder' })).toBeInTheDocument()
 })

@@ -43,6 +43,7 @@ function NewFolderForm({ parent, onCreated }: { parent: string; onCreated: () =>
       <button type="submit" className="main" disabled={saving}>
         Create folder
       </button>
+      <small>It goes into {parent === '/' ? 'All assets' : parent}</small>
       {error && <p role="alert">{error}</p>}
     </form>
   )

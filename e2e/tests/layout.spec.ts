@@ -1,4 +1,4 @@
-import { expect, test, type Page } from './test.ts'
+import { expect, inTree, test, type Page } from './test.ts'
 import { createFolder, newFolder, uploadImage } from './api/client.ts'
 
 /** How far the page scrolls sideways. */
@@ -37,13 +37,13 @@ test('the page has clear areas, fits a narrow window and follows light or dark',
   await page.setViewportSize({ width: 360, height: 800 })
   await page.emulateMedia({ colorScheme: 'light' })
   await page.goto('/')
-  await page.getByRole('button', { name: folder }).click()
+  await inTree(page, folder).click()
   await page.getByRole('button', { name: file }).click()
   await expect(page.getByRole('heading', { name: file })).toBeVisible()
 
   await expect(page.getByRole('banner').getByRole('heading', { name: 'Digital Assets' })).toBeVisible()
   const folders = page.getByRole('region', { name: 'Folder list' })
-  await expect(folders.getByRole('button', { name: inner })).toBeVisible()
+  await expect(inTree(page, inner)).toBeVisible()
   const files = page.getByRole('region', { name: 'File list' })
   await expect(files.getByRole('table', { name: 'Files' })).toBeVisible()
 

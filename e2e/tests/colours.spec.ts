@@ -94,7 +94,7 @@ for (const theme of themes) {
     await answer(page, 'Move to trash')
     await expect(page.getByRole('group', { name: 'Message' })).toBeVisible()
     expect((await faintText(page)).faint).toEqual([])
-    await page.getByRole('button', { name: 'Undo' }).click()
+    await page.getByRole('button', { name: 'Undo', exact: true }).click()
     await page.getByRole('button', { name: 'photo.png' }).click()
 
     await page.getByRole('button', { name: 'Grid', exact: true }).click()

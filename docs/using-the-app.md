@@ -2,9 +2,11 @@
 
 [Back to the README](../README.md)
 
-Search and upload are at the top. The folders in the open folder and the **Trash** are on the left, also during a search. The path of the open folder is above its files, and leads back to the folders it is in. Once you click a file, its details are on the right. On a narrow window these go under each other.
+Search and upload are at the top. The folder tree and the **Trash** are on the left, also during a search. The path of the open folder is above its files. Its buttons lead back to the folders it is in. Once you click a file, its details are on the right. On a narrow window these go under each other.
 
 **Folder settings**, beside the path, has what belongs to the open folder itself: protection, permissions, attachments, its name and place, and deleting it.
+
+**The folder tree** has every folder, from the top, and marks the open one. An arrow shows or hides the folders inside a folder without opening it. Click a name to open the folder.
 
 **All assets** is the top folder. It lists the files of every folder, and says where each one is.
 
@@ -25,9 +27,9 @@ Hidden files that Windows and macOS put in folders, such as `Thumbs.db` and `.DS
 
 ## Organise
 
-- **New folder:** press **New folder** under the folders, type a name and press **Create folder**. The form stays open for the next one.
+- **New folder:** press **New folder** under the folders, type a name and press **Create folder**. It goes into the open folder, which the form names. The form stays open for the next one.
 - **Rename or move:** change the name, the folder, or both. Type the folder as a path, such as `/Marketing/2026`. For a file, press **Rename or move file** in its details. For a folder, open it and press **Folder settings**.
-- **Delete several at once:** tick files and folders, then press **Delete selected**. Ticks are kept while you turn pages, but not when you open another folder.
+- **Delete several at once:** tick files and folders, then press **Delete selected**. Ticks are kept while you turn pages, but not when you open another folder. Ticking a folder takes everything in it along, and **Select all** above the folders ticks every folder there is.
 
 Names cannot contain `/ : [ ] | *`, or start or end with a space.
 

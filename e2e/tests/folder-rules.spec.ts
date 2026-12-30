@@ -1,4 +1,4 @@
-import { createHere, expect, test } from './test.ts'
+import { createHere, expect, inTree, test } from './test.ts'
 
 // No delete API yet. Each run starts with an empty store, so unique names are enough.
 const unique = (label: string) => `${label}-${Date.now()}-${Math.floor(Math.random() * 1e6)}`
@@ -8,18 +8,20 @@ test('the breadcrumb goes back to a parent folder and to the top', async ({ page
   const breadcrumb = page.getByRole('navigation', { name: 'Breadcrumb' })
   await page.goto('/')
   await createHere(page, top)
-  await page.getByRole('button', { name: top }).click()
+  await inTree(page, top).click()
   await createHere(page, 'Middle')
-  await page.getByRole('button', { name: 'Middle' }).click()
+  await inTree(page, 'Middle').click()
   await createHere(page, 'Leaf')
-  await expect(page.getByRole('button', { name: 'Leaf' })).toBeVisible()
+  await expect(inTree(page, 'Leaf')).toBeVisible()
 
   await breadcrumb.getByRole('button', { name: top }).click()
-  await expect(page.getByRole('button', { name: 'Middle' })).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Leaf' })).toBeHidden()
+  await expect(inTree(page, 'Middle')).toBeVisible()
+  await expect(breadcrumb.getByRole('button', { name: 'Middle' })).toBeHidden()
+  await expect(inTree(page, top)).toHaveAttribute('aria-current', 'page')
 
   await breadcrumb.getByRole('button', { name: 'All assets' }).click()
-  await expect(page.getByRole('button', { name: top })).toBeVisible()
+  await expect(breadcrumb.getByRole('button', { name: top })).toBeHidden()
+  await expect(inTree(page, top)).toBeVisible()
 })
 
 test('an invalid name shows why and keeps what was typed', async ({ page }) => {

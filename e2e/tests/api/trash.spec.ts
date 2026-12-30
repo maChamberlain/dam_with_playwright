@@ -443,7 +443,7 @@ test('recreates only the missing folders when restoring a file', async ({ reques
   const files = await listed(request, top, { recursive: true })
   expect(files.items.map((item) => item.path)).toEqual([`${inner}/wanted.txt`])
   const folders = await request.get('/api/folders', { params: { parent: middle } })
-  expect(await folders.json()).toEqual([{ name: 'inner', path: inner, protectedBy: null, may: everything }])
+  expect(await folders.json()).toEqual([{ name: 'inner', path: inner, protectedBy: null, may: everything, hasFolders: false }])
 
   // The rest is still in the trash, and joins the recreated folders when restored.
   expect((await trash(request)).some((item) => item.id === folder.id)).toBe(true)

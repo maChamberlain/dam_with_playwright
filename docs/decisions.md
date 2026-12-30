@@ -258,3 +258,15 @@ Design of the new UI, not built yet. Mockup: https://claude.ai/artifact/HV4dhi46
 - Deleting answers 200 with the id in the trash, where it answered 204 with nothing.
 - In the list of folders a line divides Select all from the folders, and each folder has an icon. The icon is hidden from
   screen readers, as the name says enough.
+
+- The folders at the side are a tree from the top, where they were only those in the open folder. See plans/015-folder-tree.md.
+- hasFolders on a folder says whether to draw an arrow. It asks for the same permissions as the list, so it never gives
+  away a hidden folder. It looks through the children of each folder until it finds one, so a folder with thousands of
+  files and no folders takes longest.
+- Every part of the tree that is shown is loaded again when a folder is opened or something changes, with one request each.
+- The tree is nested lists of buttons, not the Tree of React Aria. That one is a grid of rows, where a folder is no button.
+- A ticked folder covers the folders in it, so only the top one is sent to be deleted. Select all now means every top
+  folder, also when another folder is open. The question before deleting names them.
+- Deleting the open folder, or one it is in, by its tick opens the folder above what was deleted.
+- In the path, the folders on the way are buttons with an outline and the open folder is a title, as it leads nowhere.
+  Pressing one gives the focus to the title, as the button itself is gone.

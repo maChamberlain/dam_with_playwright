@@ -131,7 +131,7 @@ dam "http://localhost:8080/api/assets/search?q=brochure"
 | `POST /api/folders/move?path=` | Renames or moves a folder. The body has `folder` and `name`, both needed |
 | `DELETE /api/folders?path=` | Moves a folder to the trash. One that is not empty needs `recursive=true`. Answers with its `id` there |
 
-A folder looks like this: `{ "name": "Marketing", "path": "/Marketing", "protectedBy": null, "may": ["view", "edit"] }`. If `may` is empty, the folder is only on the way to something you may view.
+A folder looks like this: `{ "name": "Marketing", "path": "/Marketing", "protectedBy": null, "may": ["view", "edit"], "hasFolders": true }`. `hasFolders` says whether there are folders in it that you would see. If `may` is empty, the folder is only on the way to something you may view.
 
 ## Protection
 

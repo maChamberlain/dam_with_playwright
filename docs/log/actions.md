@@ -77,3 +77,6 @@
 - 2026-12-29: The user asked for uploading behind one button. Upload now opens the file picker and uploads at once, and failed files can be tried again from the report. Also made a delete test wait for its result, as it failed now and then. 154 UI and 254 Playwright tests, build and lint pass; screenshots checked. Not committed.
 - 2026-12-29: The user asked for a line between Select all and the folders, and a folder icon beside each name. Done. 155 UI and 255 Playwright tests, build and lint pass; screenshots checked. Not committed.
 - 2026-12-29: Committed slice 37, the Upload button and the folder icons, and fast-forwarded main. Plan 014 is complete.
+- 2026-12-29: Pushed main. The user asked for a folder tree. Wrote plan 015 and did slice 38 on branch plan-015-folder-tree. All backend, 161 UI and 259 Playwright tests, build and lint pass; screenshots checked. A new folder is now shown also when the folder it goes into was folded. Not committed.
+- 2026-12-29: The user asked for a path whose buttons look like buttons. Done. 162 UI and 259 Playwright tests, build and lint pass; screenshots checked. Not committed.
+- 2026-12-29: Committed slice 38 and the buttons in the path, fast-forwarded main and pushed it. Plan 015 is complete.

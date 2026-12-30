@@ -95,6 +95,8 @@ export type Folder = {
   /** What has to be freed before this can change: its own path, or that of a folder it is in. */
   protectedBy?: string | null
   may?: Permission[]
+  /** There are folders in it to show. */
+  hasFolders?: boolean
 }
 
 export async function listFolders(parent: string, signal?: AbortSignal): Promise<Folder[]> {

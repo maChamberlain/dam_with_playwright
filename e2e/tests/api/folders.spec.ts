@@ -1,21 +1,34 @@
 import { expect, test } from '../test.ts'
-import { createFolder, expectRefusal, newFolder, unique, everything } from './client.ts'
+import { attachToFolder, createFolder, expectRefusal, newFolder, unique, uploaded, everything } from './client.ts'
 
 test('creates a folder and lists it', async ({ request }) => {
   const name = unique('folder')
 
   const created = await createFolder(request, '/', name)
   expect(created.status()).toBe(201)
-  expect(await created.json()).toEqual({ name, path: `/${name}`, protectedBy: null, may: everything })
+  expect(await created.json()).toEqual({ name, path: `/${name}`, protectedBy: null, may: everything, hasFolders: false })
   const child = await createFolder(request, `/${name}`, 'child')
   expect(child.status()).toBe(201)
   expect((await child.json()).path).toBe(`/${name}/child`)
 
   const top = await request.get('/api/folders', { params: { parent: '/' } })
   expect(top.status()).toBe(200)
-  expect(await top.json()).toContainEqual({ name, path: `/${name}`, protectedBy: null, may: everything })
+  expect(await top.json()).toContainEqual({ name, path: `/${name}`, protectedBy: null, may: everything, hasFolders: true })
   const inside = await request.get('/api/folders', { params: { parent: `/${name}` } })
-  expect(await inside.json()).toEqual([{ name: 'child', path: `/${name}/child`, protectedBy: null, may: everything }])
+  expect(await inside.json()).toEqual([
+    { name: 'child', path: `/${name}/child`, protectedBy: null, may: everything, hasFolders: false },
+  ])
+})
+
+test('says that a folder has folders in it, but not for files', async ({ request }) => {
+  const folder = await newFolder(request)
+  await createFolder(request, folder, 'child')
+  await uploaded(request, `${folder}/child`, 'notes.txt')
+  await attachToFolder(request, `${folder}/child`, 'rules.md', 'x')
+
+  const [child] = await (await request.get('/api/folders', { params: { parent: folder } })).json()
+
+  expect(child.hasFolders).toBe(false)
 })
 
 test('rejects a duplicate name', async ({ request }) => {

@@ -1,4 +1,4 @@
-import { answer, expect, test } from './test.ts'
+import { answer, expect, inTree, test } from './test.ts'
 
 test('see files from every folder under All assets, then select and delete files and a folder', async ({
   page,
@@ -21,14 +21,14 @@ test('see files from every folder under All assets, then select and delete files
   await upload(`/${folder}/inner`, 'inside.txt')
 
   await page.goto('/')
-  await page.getByRole('button', { name: folder }).click()
-  await expect(page.getByRole('button', { name: 'inner' })).toBeVisible()
+  await inTree(page, folder).click()
+  await expect(inTree(page, 'inner')).toBeVisible()
   await page.getByRole('button', { name: 'All assets' }).click()
   const row = page.getByRole('row', { name: `!one-${unique}.txt` })
   await expect(row).toBeVisible()
   await expect(row.getByRole('cell', { name: `/${folder}` })).toBeVisible()
 
-  await page.getByRole('button', { name: folder }).click()
+  await inTree(page, folder).click()
   await page.getByRole('checkbox', { name: 'Select folder inner' }).check()
   await page.getByRole('checkbox', { name: 'Select all files on this page' }).check()
   await page.getByRole('checkbox', { name: 'Select keep.txt' }).uncheck()
@@ -38,15 +38,15 @@ test('see files from every folder under All assets, then select and delete files
   await page.getByRole('button', { name: 'Delete selected' }).click()
   const asked = await answer(page, 'Move to trash')
 
-  await expect(page.getByText('No folders yet')).toBeVisible()
+  await expect(inTree(page, 'inner')).toBeHidden()
   await expect(page.getByRole('cell', { name: 'two.txt' })).toBeHidden()
   await expect(page.getByRole('cell', { name: 'keep.txt' })).toBeVisible()
   expect(asked).toContain('Move 1 folder with everything in it and 2 files to the trash?')
   const left = await request.get(`/api/assets?folder=/${folder}&recursive=true`)
   expect((await left.json()).total).toBe(1)
 
-  await page.getByRole('button', { name: 'Undo' }).click()
+  await page.getByRole('button', { name: 'Undo', exact: true }).click()
   await expect(page.getByText('Restored 3 items')).toBeVisible()
   await expect(page.getByRole('cell', { name: 'two.txt' })).toBeVisible()
-  await expect(page.getByRole('button', { name: 'inner', exact: true })).toBeVisible()
+  await expect(inTree(page, 'inner')).toBeVisible()
 })

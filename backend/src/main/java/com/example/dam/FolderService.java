@@ -7,6 +7,7 @@ import java.util.List;
 import javax.jcr.Node;
 import javax.jcr.NodeIterator;
 import javax.jcr.RepositoryException;
+import javax.jcr.Session;
 
 import org.springframework.stereotype.Service;
 
@@ -59,20 +60,11 @@ class FolderService {
 		return content.inSession(session -> {
 			List<Folder> folders = new ArrayList<>();
 			NodeIterator children = DamContent.folderToPass(session, parent).getNodes();
-			List<String> openings = null;
+			Shown shown = new Shown(session);
 			while (children.hasNext()) {
 				Node child = children.nextNode();
-				if (!child.isNodeType("nt:folder")) {
-					continue;
-				}
-				boolean shown = Access.canView(child);
-				if (!shown) {
-					// Only looked up when it is needed, and once.
-					openings = openings == null ? Access.openings(session) : openings;
-					shown = Access.leadsTo(child, openings);
-				}
-				if (shown) {
-					folders.add(toFolder(child));
+				if (shown.includes(child)) {
+					folders.add(toFolder(child, shown));
 				}
 			}
 			folders.sort(Comparator.comparing(Folder::name, String.CASE_INSENSITIVE_ORDER));
@@ -81,7 +73,45 @@ class FolderService {
 	}
 
 	static Folder toFolder(Node node) throws RepositoryException {
+		return toFolder(node, new Shown(node.getSession()));
+	}
+
+	private static Folder toFolder(Node node, Shown shown) throws RepositoryException {
 		return new Folder(node.getName(), DamContent.relativePath(node), DamContent.protectedBy(node),
-				Access.allowed(node));
+				Access.allowed(node), shown.anyIn(node));
+	}
+
+	/** Which folders are there for whoever sent the request. */
+	private static final class Shown {
+
+		private final Session session;
+
+		private List<String> openings;
+
+		Shown(Session session) {
+			this.session = session;
+		}
+
+		boolean includes(Node node) throws RepositoryException {
+			if (!node.isNodeType("nt:folder")) {
+				return false;
+			}
+			if (Access.canView(node)) {
+				return true;
+			}
+			// Only looked up when it is needed, and once.
+			openings = openings == null ? Access.openings(session) : openings;
+			return Access.leadsTo(node, openings);
+		}
+
+		boolean anyIn(Node folder) throws RepositoryException {
+			NodeIterator children = folder.getNodes();
+			while (children.hasNext()) {
+				if (includes(children.nextNode())) {
+					return true;
+				}
+			}
+			return false;
+		}
 	}
 }

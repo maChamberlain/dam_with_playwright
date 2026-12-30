@@ -1,4 +1,4 @@
-import { expect, openFolderSettings, openTab, test } from './test.ts'
+import { arrowOf, expect, inTree, openFolderSettings, openTab, test } from './test.ts'
 import { createFolder, newAccount, newFolder, password, uploaded } from './api/client.ts'
 
 const sideways = () => document.documentElement.scrollWidth - document.documentElement.clientWidth
@@ -47,7 +47,8 @@ test('an owner limits someone, who then sees and can do less', async ({ page, re
   await hers.getByLabel('Password').fill(password)
   await hers.getByRole('button', { name: 'Sign in' }).click()
   await hers.getByRole('button', { name: folder.slice(1), exact: true }).click()
-  await expect(hers.getByText('No folders yet')).toBeVisible()
+  await expect(inTree(hers, folder.slice(1))).toHaveAttribute('aria-current', 'page')
+  await expect(arrowOf(hers, folder.slice(1))).toBeHidden()
   await expect(hers.getByRole('button', { name: 'contract.txt' })).toBeHidden()
   await hers.getByRole('button', { name: 'open.txt' }).click()
   await expect(hers.getByRole('link', { name: 'Download' })).toBeVisible()

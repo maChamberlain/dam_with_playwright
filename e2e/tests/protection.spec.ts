@@ -43,7 +43,7 @@ test('protect a file, then its folder, and free them again', async ({ page, requ
   await expect(files.getByRole('row', { name: 'notes.txt' })).toContainText('Protected')
   await expect(details.getByText(`Protected by the folder ${folder}.`)).toBeVisible()
   await expect(page.getByRole('button', { name: 'New folder' })).toBeHidden()
-  await expect(page.getByRole('button', { name: 'Upload' })).toBeHidden()
+  await expect(page.getByRole('button', { name: 'Upload', exact: true })).toBeHidden()
   await page.screenshot({ path: '../_temporary/playwright/protection-folder.png' })
   await page.setViewportSize({ width: 360, height: 800 })
   expect(await page.evaluate(sideways)).toBe(0)

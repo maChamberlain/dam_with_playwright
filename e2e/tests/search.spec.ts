@@ -1,4 +1,4 @@
-import { expect, test } from './test.ts'
+import { expect, inTree, test } from './test.ts'
 
 test('search every folder by name and tag, then open a result', async ({ page, request }) => {
   const unique = `${Date.now()}`
@@ -32,5 +32,5 @@ test('search every folder by name and tag, then open a result', async ({ page, r
   await expect(page.getByLabel('Tags')).toHaveValue(`Brand-${unique}`)
 
   await page.getByRole('button', { name: 'Clear search' }).click()
-  await expect(page.getByRole('button', { name: folder })).toBeVisible()
+  await expect(inTree(page, folder)).toBeVisible()
 })

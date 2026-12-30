@@ -1,6 +1,6 @@
 import { mkdir, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import { expect, test } from './test.ts'
+import { expect, inTree, test } from './test.ts'
 import { listed, newFolder } from './api/client.ts'
 
 test('drop a folder from the computer and find everything in it uploaded', async ({ page, request }, testInfo) => {
@@ -15,7 +15,7 @@ test('drop a folder from the computer and find everything in it uploaded', async
   await Promise.all(names.map((name) => writeFile(join(photos, name), name)))
   await page.goto('/')
   await page.getByRole('button', { name: folder.slice(1), exact: true }).click()
-  await expect(page.getByText('No folders yet')).toBeVisible()
+  await expect(inTree(page, folder.slice(1))).toHaveAttribute('aria-current', 'page')
 
   // Playwright's own drop takes files only. This is how the browser itself is told of a drag.
   const browser = await page.context().newCDPSession(page)
@@ -27,7 +27,7 @@ test('drop a folder from the computer and find everything in it uploaded', async
   await expect(page.getByRole('progressbar', { name: 'Upload progress' })).toBeVisible()
   await expect(page.getByText('Uploaded folder Photos with 106 files')).toBeVisible({ timeout: 20_000 })
   await expect(page.getByRole('progressbar', { name: 'Upload progress' })).toBeHidden()
-  await expect(page.getByRole('button', { name: 'Photos' })).toBeVisible()
+  await expect(inTree(page, 'Photos')).toBeVisible()
   await page.screenshot({ path: '../_temporary/playwright/drop-folder.png' })
   const all = await listed(request, folder, { recursive: true, limit: 100 })
   expect(all.total).toBe(106)

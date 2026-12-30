@@ -176,7 +176,7 @@ test('signs in, says when that fails, and signs out', async () => {
 test('a session that ended asks to sign in again, and then goes on where you were', async () => {
   render(<App />)
   fireEvent.click(await screen.findByRole('button', { name: 'Marketing' }))
-  await screen.findByText('No folders yet')
+  await screen.findByRole('button', { name: 'Marketing', current: 'page' })
   openNewFolder()
   fill('New folder name', 'half typed')
 
@@ -195,7 +195,7 @@ test('a session that ended asks to sign in again, and then goes on where you wer
 test('someone else who signs in after that starts afresh', async () => {
   render(<App />)
   fireEvent.click(await screen.findByRole('button', { name: 'Marketing' }))
-  await screen.findByText('No folders yet')
+  await screen.findByRole('button', { name: 'Marketing', current: 'page' })
   openNewFolder()
   fill('New folder name', 'half typed')
   account = null

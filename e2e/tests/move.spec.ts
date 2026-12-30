@@ -1,4 +1,4 @@
-import { expect, moveFile, openFolderSettings, test } from './test.ts'
+import { expect, inTree, moveFile, openFolderSettings, test } from './test.ts'
 
 test('rename a file, move it to another folder, then rename that folder', async ({ page, request }) => {
   const folder = `move-${Date.now()}`
@@ -13,7 +13,7 @@ test('rename a file, move it to another folder, then rename that folder', async 
   })
   expect(upload.status()).toBe(201)
   await page.goto('/')
-  await page.getByRole('button', { name: folder }).click()
+  await inTree(page, folder).click()
   await page.getByRole('button', { name: 'draft.txt' }).click()
 
   await moveFile(page, 'File name', 'final.txt')
@@ -23,14 +23,14 @@ test('rename a file, move it to another folder, then rename that folder', async 
   await expect(page.getByText(`Moved to /${folder}/archive/final.txt`)).toBeVisible()
   await expect(page.getByRole('cell', { name: 'final.txt' })).toBeHidden()
 
-  await page.getByRole('button', { name: 'archive' }).click()
+  await inTree(page, 'archive').click()
   await openFolderSettings(page)
   await page.getByLabel('Folder name', { exact: true }).fill('old')
   await page.getByRole('button', { name: 'Rename or move folder' }).click()
-  await expect(page.getByRole('button', { name: 'old', exact: true })).toBeVisible()
+  await expect(inTree(page, 'old')).toBeVisible()
 
   await page.reload()
-  await page.getByRole('button', { name: folder }).click()
-  await page.getByRole('button', { name: 'old', exact: true }).click()
+  await inTree(page, folder).click()
+  await inTree(page, 'old').click()
   await expect(page.getByRole('cell', { name: 'final.txt' })).toBeVisible()
 })

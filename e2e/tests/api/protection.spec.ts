@@ -89,9 +89,9 @@ test('a protected folder protects everything inside it, and takes nothing new', 
   const response = await protect(request, 'folder', folder)
 
   expect(response.status()).toBe(200)
-  expect(await response.json()).toEqual({ name: folder.slice(1), path: folder, protectedBy: folder, may: everything })
+  expect(await response.json()).toEqual({ name: folder.slice(1), path: folder, protectedBy: folder, may: everything, hasFolders: true })
   const folders = await (await request.get('/api/folders', { params: { parent: folder } })).json()
-  expect(folders).toEqual([{ name: 'inner', path: inner, protectedBy: folder, may: everything }])
+  expect(folders).toEqual([{ name: 'inner', path: inner, protectedBy: folder, may: everything, hasFolders: false }])
   expect((await listed(request, inner)).items[0].protectedBy).toBe(folder)
   const refused = {
     ...changes(request, path),

@@ -26,10 +26,10 @@ test('delete a file, then the folder it was in', async ({ page, request }) => {
   await openFolderSettings(page)
   await page.getByRole('button', { name: 'Delete folder' }).click()
   await answer(page, 'Move to trash')
-  await expect(page.getByRole('button', { name: folder })).toBeHidden()
+  await expect(page.getByRole('button', { name: folder })).toHaveCount(0)
   await page.reload()
-  await expect(page.getByRole('button', { name: 'All assets' })).toBeVisible()
-  await expect(page.getByRole('button', { name: folder })).toBeHidden()
+  await expect(page.getByRole('navigation', { name: 'Breadcrumb' })).toContainText('All assets')
+  await expect(page.getByRole('button', { name: folder })).toHaveCount(0)
 })
 
 test('delete a file and undo it with the keyboard alone', async ({ page, request }) => {

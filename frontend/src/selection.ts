@@ -1,15 +1,18 @@
 import { useState } from 'react'
-import { deleteAsset, deleteFolder } from './api.ts'
+import { deleteAsset, deleteFolder, type Folder } from './api.ts'
+import { isInside } from './paths.ts'
 import type { Trashed } from './undo.ts'
 
 export type Item = { kind: 'folder' | 'file'; path: string; name: string }
+
+export const asItem = ({ name, path }: Folder): Item => ({ kind: 'folder', name, path })
 
 export type Failure = { path: string; reason: string }
 
 export type Selection = {
   items: Item[]
   has: (path: string) => boolean
-  /** Selects or unselects these items, leaving the others as they are. */
+  /** Selects or unselects these items, leaving the others as they are. A folder takes the folders in it along. */
   set: (items: Item[], selected: boolean) => void
   /** Drops an item that is no longer at this path. */
   drop: (path: string) => void
@@ -64,7 +67,13 @@ export function useSelection(place: string, onDeleted: (trashed: Trashed[]) => v
     has: (path) => items.some((item) => item.path === path),
     set: (changed, selected) =>
       change((current) => {
-        const others = current.filter((item) => !changed.some(({ path }) => path === item.path))
+        const others = current.filter(
+          (item) =>
+            !changed.some(
+              ({ kind, path }) =>
+                path === item.path || (kind === 'folder' && item.kind === 'folder' && isInside(item.path, path)),
+            ),
+        )
         return selected ? [...others, ...changed] : others
       }),
     drop,

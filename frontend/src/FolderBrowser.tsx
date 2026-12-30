@@ -1,15 +1,16 @@
-import { useCallback, useEffect, useState } from 'react'
+import { Fragment, useCallback, useEffect, useRef, useState } from 'react'
+import { flushSync } from 'react-dom'
 import AssetList from './AssetList.tsx'
 import DeleteButton from './DeleteButton.tsx'
 import FolderAttachments from './FolderAttachments.tsx'
 import FolderSettings from './FolderSettings.tsx'
+import FolderTree from './FolderTree.tsx'
 import MessageBar from './MessageBar.tsx'
 import MoveForm from './MoveForm.tsx'
 import NewFolder from './NewFolder.tsx'
 import Permissions from './Permissions.tsx'
 import Protection from './Protection.tsx'
 import SearchForm from './SearchForm.tsx'
-import SelectBox from './SelectBox.tsx'
 import SelectionBar from './SelectionBar.tsx'
 import Trash from './Trash.tsx'
 import UploadButton from './UploadButton.tsx'
@@ -18,21 +19,19 @@ import {
   can,
   deleteFolder,
   getFolderState,
-  listFolders,
   moveFolder,
   protectFolder,
-  type Folder,
   type FolderState,
 } from './api.ts'
-import { parentOf } from './paths.ts'
-import { useSelection, type Item } from './selection.ts'
+import { isInside, parentOf } from './paths.ts'
+import { useSelection } from './selection.ts'
 import { useUndo } from './undo.ts'
 import { useFileDrop, useUploads } from './uploads.ts'
 import { useView } from './view.ts'
 
-type Listing = { path: string; folders?: Folder[]; failed?: boolean }
-
-const asItem = ({ name, path }: Folder): Item => ({ kind: 'folder', name, path })
+/** A folder and those it is in, but not All assets. */
+const wayTo = (path: string) =>
+  path.split('/').flatMap((name, index, names) => (name ? [names.slice(0, index + 1).join('/')] : []))
 
 type Props = {
   /** Files can be dropped on it. Not while something else is shown. */
@@ -45,7 +44,6 @@ type Props = {
 
 function FolderBrowser({ active = true, visit = 0, owner = false }: Props) {
   const [path, setPath] = useState('/')
-  const [listing, setListing] = useState<Listing>({ path: '/' })
   const [known, setKnown] = useState<{ path: string } & FolderState>()
   const [changes, setChanges] = useState(0)
   const version = changes + visit
@@ -55,14 +53,22 @@ function FolderBrowser({ active = true, visit = 0, owner = false }: Props) {
   // The folder that was opened for its attachments. The count makes opening the same one again work.
   const [opened, setOpened] = useState({ path: '', count: 0 })
 
+  // The folders that show what is in them. Opening one shows it too, however it was opened.
+  const [expanded, setExpanded] = useState({ path, folders: new Set<string>() })
+  if (expanded.path !== path) setExpanded({ path, folders: new Set([...expanded.folders, ...wayTo(path)]) })
+
+  function expand(folder: string, on: boolean) {
+    setExpanded((current) => {
+      const folders = new Set(current.folders)
+      if (on) folders.add(folder)
+      else folders.delete(folder)
+      return { ...current, folders }
+    })
+  }
+
   useEffect(() => {
     // Aborting stops a slow response for a previous folder from replacing this one.
     const controller = new AbortController()
-    listFolders(path, controller.signal)
-      .then((folders) => setListing({ path, folders }))
-      .catch(() => {
-        if (!controller.signal.aborted) setListing({ path, failed: true })
-      })
     getFolderState(path, controller.signal)
       .then((state) => setKnown({ path, ...state }))
       // Without an answer everything is offered, and the server refuses what is not possible.
@@ -77,6 +83,8 @@ function FolderBrowser({ active = true, visit = 0, owner = false }: Props) {
     setSearch(undefined)
     setInTrash(false)
     setPath(folder)
+    // Also if it was open already.
+    for (const each of wayTo(folder)) expand(each, true)
     // Its settings are open only when that was asked for.
     if (folder !== path) setOpened(({ count }) => ({ path: '', count }))
   }
@@ -86,13 +94,13 @@ function FolderBrowser({ active = true, visit = 0, owner = false }: Props) {
     setOpened(({ count }) => ({ path: folder, count: count + 1 }))
   }
 
-  const current = listing.path === path ? listing : { path }
   const state = known?.path === path ? known : undefined
   const free = !state?.protectedBy
   const editable = free && can(state, 'edit')
   // Otherwise the search results or the trash are in its place.
   const browsing = search === undefined && !inTrash
   const inFolder = path !== '/'
+  const title = useRef<HTMLSpanElement>(null)
   const segments = path.split('/').filter(Boolean)
   // Held here so that the report of an upload outlasts a look at another folder or a search.
   const uploads = useUploads(reload)
@@ -101,6 +109,11 @@ function FolderBrowser({ active = true, visit = 0, owner = false }: Props) {
   const { message, moved: trashed, undo, dismiss } = useUndo(reload)
   const selection = useSelection(place, (items) => {
     trashed(items)
+    // The open folder may have gone too, as the tree also has the folders it is in.
+    setPath((current) => {
+      const gone = items.find((item) => item.path === current || isInside(current, item.path))
+      return gone ? parentOf(gone.path) : current
+    })
     reload()
   })
   // Held here so that it stays the same from folder to folder.
@@ -193,50 +206,29 @@ function FolderBrowser({ active = true, visit = 0, owner = false }: Props) {
       <div className="side">
         <section aria-label="Folder list" className="panel folders">
           <h2>Folders</h2>
-          {current.failed ? (
-            <p role="alert">Cannot load folders</p>
-          ) : !current.folders ? (
-            <p>Loading folders…</p>
-          ) : current.folders.length === 0 ? (
-            <p>No folders yet</p>
-          ) : (
-            <>
-              {/* Ticks belong to what is shown, which is not this folder during a search or in the trash. */}
-              {browsing && (
-                <label className="select-all">
-                  <SelectBox
-                    label="Select all folders"
-                    items={current.folders.map(asItem)}
-                    selection={selection}
-                  />
-                  Select all
-                </label>
-              )}
-              <ul>
-                {current.folders.map((folder) => (
-                  <li key={folder.path}>
-                    {browsing && (
-                      <SelectBox
-                        label={`Select folder ${folder.name}`}
-                        items={[asItem(folder)]}
-                        selection={selection}
-                      />
-                    )}
-                    <button type="button" onClick={() => openFolder(folder.path)}>
-                      <svg aria-hidden="true" viewBox="0 0 18 18" fill="none" stroke="currentColor" strokeWidth="1.6">
-                        <path d="M2 14V4h5l2 2h7v8z" strokeLinejoin="round" />
-                      </svg>
-                      {folder.name}
-                    </button>
-                    {folder.protectedBy && <small className="protected">Protected</small>}
-                  </li>
-                ))}
-              </ul>
-            </>
-          )}
+          <FolderTree
+            open={browsing ? path : undefined}
+            expanded={expanded.folders}
+            onExpand={expand}
+            onOpen={openFolder}
+            // Ticks belong to the open folder, which is not what is shown during a search or in the trash.
+            selection={browsing ? selection : undefined}
+            // Opening a folder also shows what others have changed.
+            version={`${version}:${path}`}
+          />
 
           {/* Keyed by path so a typed name or error does not follow you to another folder. */}
-          {browsing && editable && <NewFolder key={path} parent={path} onCreated={reload} />}
+          {browsing && editable && (
+            <NewFolder
+              key={path}
+              parent={path}
+              onCreated={() => {
+                // It may have been folded, and the new one would then be out of sight.
+                for (const each of wayTo(path)) expand(each, true)
+                reload()
+              }}
+            />
+          )}
         </section>
 
         <button
@@ -276,18 +268,34 @@ function FolderBrowser({ active = true, visit = 0, owner = false }: Props) {
           <div className="place">
             <nav aria-label="Breadcrumb">
               <h2 className="unseen">Location</h2>
-              <button type="button" onClick={() => openFolder('/')}>
-                All assets
-              </button>
-              {segments.map((segment, index) => (
-                <button
-                  type="button"
-                  key={index}
-                  onClick={() => openFolder(`/${segments.slice(0, index + 1).join('/')}`)}
-                >
-                  {segment}
-                </button>
-              ))}
+              {['/', ...wayTo(path)].map((step) => {
+                const name = step === '/' ? 'All assets' : step.slice(step.lastIndexOf('/') + 1)
+                // The open folder is a title, as it leads nowhere.
+                if (step === path) {
+                  return (
+                    <span key={step} ref={title} className="open-folder" aria-current="page" tabIndex={-1}>
+                      {name}
+                    </span>
+                  )
+                }
+                return (
+                  <Fragment key={step}>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        // This button becomes the title, and would take the focus with it.
+                        flushSync(() => openFolder(step))
+                        title.current?.focus()
+                      }}
+                    >
+                      {name}
+                    </button>
+                    <svg aria-hidden="true" viewBox="0 0 18 18" fill="none" stroke="currentColor" strokeWidth="2">
+                      <path d="M7 4l5 5-5 5" strokeLinecap="round" strokeLinejoin="round" />
+                    </svg>
+                  </Fragment>
+                )
+              })}
             </nav>
             {state?.protectedBy && <small className="protected">Protected</small>}
             {/* Someone who may not view it has nothing to set, and nothing to see. */}

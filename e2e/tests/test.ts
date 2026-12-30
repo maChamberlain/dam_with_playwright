@@ -12,6 +12,13 @@ export async function chooseFromAccount(page: Page, item: 'Accounts' | 'My passw
   await page.getByRole('menuitem', { name: item }).click()
 }
 
+/** A folder in the tree at the side. The path above the files may have a button with the same name. */
+export const inTree = (page: Page, name: string) =>
+  page.getByRole('region', { name: 'Folder list' }).getByRole('button', { name, exact: true })
+
+/** The arrow of a folder, which shows and hides the folders in it. */
+export const arrowOf = (page: Page, name: string) => inTree(page, `Folders in ${name}`)
+
 /** Creates a folder in the open one, with the form at the side. */
 export async function createHere(page: Page, name: string) {
   const button = page.getByRole('button', { name: 'New folder', exact: true })

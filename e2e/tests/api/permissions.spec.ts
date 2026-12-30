@@ -118,6 +118,21 @@ for (const given of [[], ['view'], ['view', 'edit'], ['view', 'attach'], ['view'
   })
 }
 
+test('says that a folder has folders in it only if they may be seen, or lead to something', async ({ request }) => {
+  await createFolder(request, folder, 'outer')
+  await createFolder(request, `${folder}/outer`, 'hidden')
+  await createFolder(request, `${folder}/outer/hidden`, 'open')
+  const outer = async (who: APIRequestContext) =>
+    (await (await who.get('/api/folders', { params: { parent: folder } })).json())[0].hasFolders
+
+  await allow(request, `${folder}/outer/hidden`, dana, [])
+  expect(await outer(hers)).toBe(false)
+  expect(await outer(request)).toBe(true)
+
+  await allow(request, `${folder}/outer/hidden/open`, dana, ['view'])
+  expect(await outer(hers)).toBe(true)
+})
+
 test('says what is not allowed', async ({ request }) => {
   await fill(request)
   await allow(request, folder, dana, ['view'])
@@ -176,7 +191,7 @@ test('folders on the way to something allowed show only their name', async ({ re
   await allow(request, folder, dana, [])
   await allow(request, deep, dana, ['view'])
 
-  expect(await foldersIn(hers, folder)).toEqual([{ name: 'middle', path: middle, protectedBy: null, may: [] }])
+  expect(await foldersIn(hers, folder)).toEqual([{ name: 'middle', path: middle, protectedBy: null, may: [], hasFolders: true }])
   expect((await foldersIn(hers, middle)).map(({ name }) => name)).toEqual(['deep'])
   expect((await listed(hers, middle)).total).toBe(0)
   expect((await listed(hers, deep)).total).toBe(1)
