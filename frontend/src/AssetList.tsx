@@ -5,6 +5,7 @@ import { parentOf } from './paths.ts'
 import SelectBox from './SelectBox.tsx'
 import type { Item, Selection } from './selection.ts'
 import { readableSize } from './sizes.ts'
+import type { Trashed } from './undo.ts'
 import type { View } from './view.ts'
 
 const PAGE_SIZE = 20
@@ -18,6 +19,7 @@ type Props = ({ folder: string; search?: never } | { search: string; folder?: ne
   view: View
   onView: (view: View) => void
   owner: boolean
+  onTrashed: (trashed: Trashed[]) => void
   /** Opens a folder at its attachments. */
   onOpenFolder: (path: string) => void
 }
@@ -26,7 +28,7 @@ const asItem = ({ name, path }: Asset): Item => ({ kind: 'file', name, path })
 
 /** The files of one folder (of every folder, for the top one), or those a search finds, with the details of the
  * one that is open in a panel beside them. A change of version loads them again. */
-function AssetList({ folder, search, version, selection, view, onView, owner, onOpenFolder }: Props) {
+function AssetList({ folder, search, version, selection, view, onView, owner, onTrashed, onOpenFolder }: Props) {
   // Files from several folders are listed, so each one says where it is.
   const everywhere = search !== undefined || folder === '/'
   const [offset, setOffset] = useState(0)
@@ -265,7 +267,8 @@ function AssetList({ folder, search, version, selection, view, onView, owner, on
           owner={owner}
           onOpenFolder={onOpenFolder}
           onSaved={showSaved}
-          onDeleted={() => {
+          onDeleted={(trashed) => {
+            onTrashed([trashed])
             selection.drop(open.path)
             setSelected(undefined)
             setCheck((current) => current + 1)

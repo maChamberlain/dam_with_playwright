@@ -1,4 +1,4 @@
-import { chooseFromAccount, expect, owner, test } from './test.ts'
+import { answer, chooseFromAccount, expect, owner, test } from './test.ts'
 import { newFolder, password, unique } from './api/client.ts'
 
 const sideways = () => document.documentElement.scrollWidth - document.documentElement.clientWidth
@@ -6,7 +6,6 @@ const sideways = () => document.documentElement.scrollWidth - document.documentE
 test('an owner adds someone, who signs in, uploads a file, and is then removed', async ({ page, request, browser }) => {
   const folder = await newFolder(request, 'shared')
   const name = unique('Dana')
-  page.on('dialog', (dialog) => dialog.accept())
   await page.goto('/')
   await chooseFromAccount(page, 'Accounts')
   const form = page.getByRole('form', { name: 'New account' })
@@ -37,7 +36,6 @@ test('an owner adds someone, who signs in, uploads a file, and is then removed',
   await theirs
     .getByLabel('File', { exact: true })
     .setInputFiles({ name: 'brief.txt', mimeType: 'text/plain', buffer: Buffer.from('hello') })
-  await theirs.getByRole('button', { name: 'Upload' }).click()
   await theirs.getByRole('button', { name: 'brief.txt' }).click()
   await expect(theirs.getByRole('complementary', { name: 'File details' })).toContainText(`Uploaded by${name}`)
   await theirs.screenshot({ path: '../_temporary/playwright/uploaded-by.png' })
@@ -46,6 +44,7 @@ test('an owner adds someone, who signs in, uploads a file, and is then removed',
   await theirs.reload()
   await expect(theirs.getByRole('search')).toBeVisible()
   await row.getByRole('button', { name: `Remove ${name}` }).click()
+  await answer(page, 'Remove')
   await expect(row).toBeHidden()
   await theirs.getByRole('button', { name: folder.slice(1), exact: true }).click()
   await expect(theirs.getByText('Your session has ended')).toBeVisible()

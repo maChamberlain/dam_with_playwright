@@ -118,8 +118,10 @@ The newest are at the end. A later one replaces an earlier one that says somethi
   puts it on another page, the list says "Moved to" and its path, as it does for another folder.
 - When a refresh fails, the files already shown stay, with a message, and so do open details. While
   a thumbnail is pending the page keeps trying.
-- Files picked during an upload replace the choice, so failed files of that upload are not kept
-  chosen. The report still names them.
+- One Upload button opens the file picker, and what is picked is uploaded at once. The browser's own
+  file box is hidden, as it does not say what it is for. Files picked during an upload wait their turn.
+- "Try failed files again" is in the report of the folder, once nothing is being uploaded. Files from a
+  dropped folder are not tried again, as they would lose their place in it.
 - Closing the details of a file gives the focus back to its name in the list.
 - Attachments are named texts under the file's own node (dam:attachments), not files beside it, so
   they go wherever it goes and never show up in lists. Limits: 20 for each file, 256 KB each.
@@ -246,3 +248,13 @@ Design of the new UI, not built yet. Mockup: https://claude.ai/artifact/HV4dhi46
 - FormDialog is the only dialog for forms. It stays open while it is sending, so that a failure is seen. It closes when
   the session ends, as it would cover the form to sign in. What was typed in it is then gone.
 - While a dialog is open, files dropped on the page are not uploaded. Only the box for a file in the dialog takes one.
+- Questions are a hook, useQuestion, that is used like window.confirm: ask, wait, go on. Nothing in the app uses the
+  browser's own questions any more, but for leaving during an upload.
+- Where a button does what Cancel sounds like, such as cancelling a key, the other one says what it keeps.
+- The message with Undo is our own small component, as the toast of React Aria is still marked unstable. It has no time
+  limit, as some people need longer to read it or to reach the button. There is one at a time, for the last delete.
+- If what had the focus is gone after a delete, the message gets it, so that Undo is one press of Tab away.
+- Undo restores one item after another, as the page deletes them. What fails is named, and Undo then tries only that.
+- Deleting answers 200 with the id in the trash, where it answered 204 with nothing.
+- In the list of folders a line divides Select all from the folders, and each folder has an icon. The icon is hidden from
+  screen readers, as the name says enough.

@@ -4,10 +4,12 @@ type Props = {
   results: UploadResult[]
   /** Set while files are being uploaded. */
   progress?: { done: number; total: number }
+  onRetry: (files: File[]) => void
 }
 
 /** How far the uploads are, and what became of each. */
-function UploadReport({ results, progress }: Props) {
+function UploadReport({ results, progress, onRetry }: Props) {
+  const failed = results.flatMap(({ file }) => file ?? [])
   return (
     <div className="upload-report">
       {progress && progress.total > 0 && (
@@ -26,6 +28,12 @@ function UploadReport({ results, progress }: Props) {
               {result.name}: {result.error}
             </p>
           ),
+      )}
+      {/* Not while others are going up, as the report would then name them twice. */}
+      {failed.length > 0 && !progress && (
+        <button type="button" onClick={() => onRetry(failed)}>
+          Try failed files again
+        </button>
       )}
     </div>
   )

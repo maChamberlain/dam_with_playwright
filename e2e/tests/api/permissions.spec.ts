@@ -231,7 +231,7 @@ test('a folder is only moved or deleted by someone who may change everything in 
   await allow(request, `${inner}/a.txt`, dana, [])
   await expectRefusal(await removeFolder(hers, `${folder}/outer`), 403, detail)
   await allow(request, `${inner}/a.txt`, dana, ['view', 'edit'])
-  expect((await removeFolder(hers, `${folder}/outer`)).status()).toBe(204)
+  expect((await removeFolder(hers, `${folder}/outer`)).status()).toBe(200)
 })
 
 test('an owner sees and changes the settings, and others cannot', async ({ request }) => {

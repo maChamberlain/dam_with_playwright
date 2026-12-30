@@ -9,6 +9,8 @@ export type UploadResult = {
   folder: string
   name: string
   error?: string
+  /** The file, if it failed and can be tried again. */
+  file?: File
   /** For a folder, how many files were uploaded into it. */
   files?: number
 }
@@ -57,25 +59,20 @@ export function useUploads(onUploaded: () => void) {
     setResults((earlier) => [...earlier, { ...result, id }])
   }
 
-  /** Returns the files that could not be uploaded. */
   function upload(folder: string, files: File[]) {
-    const result = enqueue(async () => {
-      const failed: File[] = []
+    void enqueue(async () => {
       for (const file of files) {
         try {
           const { name } = await uploadAsset(folder, file)
           onUploaded()
           report({ folder, name })
         } catch (failure) {
-          report({ folder, name: file.name, error: (failure as Error).message })
-          failed.push(file)
+          report({ folder, name: file.name, error: (failure as Error).message, file })
         }
         count(1, 0)
       }
-      return failed
     })
     count(0, files.length)
-    return result
   }
 
   /** Creates the dropped folders in the open one, and uploads every file to its place. */
@@ -116,7 +113,8 @@ export function useUploads(onUploaded: () => void) {
         else report({ folder: open, name })
       } catch (failure) {
         const name = folder ? `${folder}/${file.name}` : file.name
-        report({ folder: open, name, error: (failure as Error).message })
+        // One from a dropped folder is dropped again with it, as it would lose its place.
+        report({ folder: open, name, error: (failure as Error).message, file: folder ? undefined : file })
       }
       count(1, 0)
     }

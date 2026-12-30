@@ -12,7 +12,6 @@ test('upload, preview, rename and download a file with special characters in its
   await page.getByRole('button', { name: folder.slice(1), exact: true }).click()
 
   await page.getByLabel('File', { exact: true }).setInputFiles({ name, mimeType: 'image/png', buffer: picture })
-  await page.getByRole('button', { name: 'Upload', exact: true }).click()
   await expect(page.getByText(`Uploaded ${name}`)).toBeVisible()
   await expect(page.getByRole('img', { name: `Thumbnail of ${name}` })).toHaveJSProperty('naturalWidth', 480)
 

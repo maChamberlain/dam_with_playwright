@@ -1,6 +1,7 @@
 import { useState, type SubmitEvent } from 'react'
 import { replaceContents, type Asset } from './api.ts'
 import type { InDialog } from './FormDialog.tsx'
+import { useQuestion } from './question.tsx'
 
 type Props = { asset: Asset; onReplaced: (updated: Asset) => void; dialog: InDialog }
 
@@ -9,12 +10,18 @@ function ReplaceForm({ asset, onReplaced, dialog }: Props) {
   const [chosen, setChosen] = useState<File>()
   const [error, setError] = useState('')
   const [sending, setSending] = useState(false)
+  const [ask, asked] = useQuestion()
 
   async function submit(event: SubmitEvent) {
     event.preventDefault()
     if (!chosen) return
-    const question = `Replace the contents of "${asset.name}" with "${chosen.name}"? The old contents cannot be brought back.`
-    if (!window.confirm(question)) return
+    const sure = await ask({
+      title: `Replace the contents of "${asset.name}" with "${chosen.name}"?`,
+      more: 'The old contents cannot be brought back.',
+      yes: 'Replace',
+      danger: true,
+    })
+    if (!sure) return
     setSending(true)
     dialog.onBusy(true)
     setError('')
@@ -44,6 +51,7 @@ function ReplaceForm({ asset, onReplaced, dialog }: Props) {
         {sending ? 'Replacing…' : 'Replace contents'}
       </button>{' '}
       {dialog.cancel}
+      {asked}
       {error && <p role="alert">{error}</p>}
     </form>
   )

@@ -3,7 +3,7 @@ import { http, HttpResponse } from 'msw'
 import { setupServer } from 'msw/node'
 import { afterAll, afterEach, beforeAll, beforeEach, expect, test, vi } from 'vitest'
 import FolderBrowser from './FolderBrowser.tsx'
-import { openReplace, openSettings, openTab } from './test-steps.ts'
+import { answer, openReplace, openSettings, openTab, question } from './test-steps.ts'
 
 const PATH = '/brochure.docx'
 let texts: Record<string, string>
@@ -173,18 +173,19 @@ test('says when an attachment cannot be loaded or saved', async () => {
 })
 
 test('deletes an attachment after asking', async () => {
-  const confirm = vi.spyOn(window, 'confirm').mockReturnValueOnce(false).mockReturnValue(true)
   await openDetails()
   click('rules.md')
   await screen.findByLabelText('Text')
 
   click('Delete attachment')
+  expect(question()).toEqual(['Delete the attachment "rules.md" forever?', 'This cannot be undone.'])
+  answer('Cancel')
   expect(asked).toEqual([])
   click('Delete attachment')
+  answer('Delete forever')
 
   expect(await screen.findByText('Nothing attached yet')).toBeInTheDocument()
   expect(asked).toEqual(['delete rules.md'])
-  expect(confirm).toHaveBeenCalledWith('Delete the attachment "rules.md" forever? This cannot be undone.')
 })
 
 test('fills in the name and text from a text file, and refuses other files', async () => {
@@ -213,7 +214,6 @@ test('says in the search results which attachments matched', async () => {
 })
 
 test('replaces the contents of a file after asking, and shows the new picture', async () => {
-  const confirm = vi.spyOn(window, 'confirm').mockReturnValueOnce(false).mockReturnValue(true)
   await openDetails()
   const picture = () => screen.getByRole('img', { name: 'Thumbnail of brochure.docx' }).getAttribute('src')
   const before = picture()
@@ -222,13 +222,17 @@ test('replaces the contents of a file after asking, and shows the new picture', 
 
   pick('New contents', ['new'], 'v2.docx')
   click('Replace contents')
+  expect(question()).toEqual([
+    'Replace the contents of "brochure.docx" with "v2.docx"?',
+    'The old contents cannot be brought back.',
+  ])
+  answer('Cancel')
+  // Back to the dialog, with the file still chosen.
   expect(asked).toEqual([])
   click('Replace contents')
+  answer('Replace')
 
   expect(await screen.findByText('Contents replaced')).toBeInTheDocument()
-  expect(confirm).toHaveBeenCalledWith(
-    'Replace the contents of "brochure.docx" with "v2.docx"? The old contents cannot be brought back.',
-  )
   // The same address would show the old picture, as the browser keeps it.
   await waitFor(() => expect(picture()).not.toBe(before))
   expect(screen.getByRole('button', { name: 'rules.md' })).toBeInTheDocument()
@@ -237,13 +241,13 @@ test('replaces the contents of a file after asking, and shows the new picture', 
 })
 
 test('says why the contents could not be replaced', async () => {
-  vi.spyOn(window, 'confirm').mockReturnValue(true)
   server.use(http.put('*/api/assets/content', () => HttpResponse.json({ detail: 'Too large' }, { status: 413 })))
   await openDetails()
   openReplace()
 
   pick('New contents', ['new'], 'v2.docx')
   click('Replace contents')
+  answer('Replace')
 
   expect(await screen.findByRole('alert')).toHaveTextContent('Too large')
   expect(screen.getByRole('button', { name: 'Replace contents' })).toBeEnabled()
@@ -263,7 +267,6 @@ function haveFolders() {
 
 test('adds an attachment to a folder, and changes and deletes it', async () => {
   haveFolders()
-  vi.spyOn(window, 'confirm').mockReturnValue(true)
   render(<FolderBrowser />)
   fireEvent.click(await screen.findByRole('button', { name: 'Marketing' }))
 
@@ -287,6 +290,7 @@ test('adds an attachment to a folder, and changes and deletes it', async () => {
   click('rules.md')
   expect(await screen.findByLabelText('Text')).toHaveValue('British spelling')
   click('Delete attachment')
+  answer('Delete forever')
   expect(await screen.findByRole('button', { name: 'Folder attachments (0)' })).toBeInTheDocument()
   expect(folderTexts).toEqual({ '/Marketing': {} })
 })

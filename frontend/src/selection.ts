@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { deleteAsset, deleteFolder } from './api.ts'
+import type { Trashed } from './undo.ts'
 
 export type Item = { kind: 'folder' | 'file'; path: string; name: string }
 
@@ -21,7 +22,7 @@ export type Selection = {
 }
 
 /** What is selected in one place: an open folder or a search. Another place starts with nothing. */
-export function useSelection(place: string, onDeleted: () => void): Selection {
+export function useSelection(place: string, onDeleted: (trashed: Trashed[]) => void): Selection {
   const [state, setState] = useState<{ place: string; items: Item[] }>({ place, items: [] })
   const [deleting, setDeleting] = useState(false)
   const [failures, setFailures] = useState<Failure[]>([])
@@ -37,16 +38,17 @@ export function useSelection(place: string, onDeleted: () => void): Selection {
     setDeleting(true)
     setFailures([])
     const gone: string[] = []
+    const trashed: Trashed[] = []
     // Folders first, as a selected file may be inside a selected folder and go with it.
     const folders = items.filter((item) => item.kind === 'folder')
     const files = items.filter((item) => item.kind === 'file')
     for (const { kind, path } of [...folders, ...files]) {
       try {
         if (kind === 'folder') {
-          await deleteFolder(path)
+          trashed.push({ path, ...(await deleteFolder(path)) })
           gone.push(path)
         } else if (!gone.some((folder) => path.startsWith(`${folder}/`))) {
-          await deleteAsset(path)
+          trashed.push({ path, ...(await deleteAsset(path)) })
         }
         drop(path)
       } catch (failure) {
@@ -54,7 +56,7 @@ export function useSelection(place: string, onDeleted: () => void): Selection {
       }
     }
     setDeleting(false)
-    onDeleted()
+    onDeleted(trashed)
   }
 
   return {

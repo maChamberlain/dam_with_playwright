@@ -16,7 +16,11 @@ test('deletes a file, which takes its thumbnail with it', async ({ request }) =>
   const folder = await newFolder(request)
   await uploadImage(request, folder, 'a.png')
 
-  expect((await deleteFile(request, `${folder}/a.png`)).status()).toBe(204)
+  const response = await deleteFile(request, `${folder}/a.png`)
+  expect(response.status()).toBe(200)
+  // What it is called in the trash, to put it back with.
+  const { id } = await response.json()
+  expect((await (await request.get('/api/trash')).json()).find((item: { id: string }) => item.id === id).path).toBe(`${folder}/a.png`)
 
   expect((await listed(request, folder)).total).toBe(0)
   expect(await thumbnail(request, `${folder}/a.png`)).toBe(404)
@@ -27,7 +31,7 @@ test('deletes a file, which takes its thumbnail with it', async ({ request }) =>
 test('deletes an empty folder', async ({ request }) => {
   const folder = await newFolder(request)
 
-  expect((await deleteFolder(request, folder)).status()).toBe(204)
+  expect((await deleteFolder(request, folder)).status()).toBe(200)
 
   expect((await list(request, folder)).status()).toBe(404)
 })
@@ -40,7 +44,7 @@ test('deletes a folder with contents only when asked to', async ({ request }) =>
   await expectRefusal(await deleteFolder(request, folder), 409, 'The folder is not empty')
   expect(await thumbnail(request, `${folder}/inner/a.png`)).toBe(200)
 
-  expect((await deleteFolder(request, folder, true)).status()).toBe(204)
+  expect((await deleteFolder(request, folder, true)).status()).toBe(200)
   expect((await deleteFolder(request, folder)).status()).toBe(404)
   expect(await thumbnail(request, `${folder}/inner/a.png`)).toBe(404)
 })

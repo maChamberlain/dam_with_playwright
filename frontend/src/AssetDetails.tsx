@@ -11,6 +11,7 @@ import Protection from './Protection.tsx'
 import ReplaceForm from './ReplaceForm.tsx'
 import { parentOf } from './paths.ts'
 import { readableSize } from './sizes.ts'
+import type { Trashed } from './undo.ts'
 
 type Props = {
   asset: Asset
@@ -20,7 +21,7 @@ type Props = {
   owner: boolean
   onOpenFolder: (path: string) => void
   onSaved: (updated: Asset) => void
-  onDeleted: () => void
+  onDeleted: (trashed: Trashed) => void
   onMoved: (moved: Asset) => void
   onClose: () => void
 }
@@ -132,10 +133,10 @@ function AssetDetails({ asset, version, owner, onOpenFolder, onSaved, onDeleted,
             </FormDialog>
             <DeleteButton
               label="Delete file"
-              question={`Move "${asset.name}" to the trash?`}
+              question={{ title: `Move "${asset.name}" to the trash?`, yes: 'Move to trash' }}
               onDelete={async () => {
-                await deleteAsset(asset.path)
-                onDeleted()
+                const { id } = await deleteAsset(asset.path)
+                onDeleted({ id, path: asset.path })
               }}
             />
           </>

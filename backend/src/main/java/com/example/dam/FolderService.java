@@ -23,18 +23,17 @@ class FolderService {
 	}
 
 	/** Moves a folder to the trash. Anything in it goes too, but only if that was asked for. */
-	void delete(String path, boolean recursive) throws RepositoryException {
+	String delete(String path, boolean recursive) throws RepositoryException {
 		if ("/".equals(path)) {
 			throw DamException.invalid("The top folder cannot be deleted");
 		}
-		content.inSession(session -> content.change(session, current -> {
+		return content.inSession(session -> content.change(session, current -> {
 			Node folder = DamContent.folder(current, path, Permission.EDIT);
 			Access.requireInside(folder, Permission.EDIT, path);
 			if (!recursive && folder.getNodes().hasNext()) {
 				throw DamException.notEmpty();
 			}
-			trash.add(folder);
-			return null;
+			return trash.add(folder);
 		}));
 	}
 

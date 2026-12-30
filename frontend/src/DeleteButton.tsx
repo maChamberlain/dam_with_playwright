@@ -1,10 +1,11 @@
 import { useState } from 'react'
+import { useQuestion, type Question } from './question.tsx'
 
 type Props = {
   label: string
   /** For screen readers, when the label alone does not say what is deleted. */
   name?: string
-  question: string
+  question: Omit<Question, 'danger'>
   onDelete: () => Promise<void>
 }
 
@@ -12,9 +13,10 @@ type Props = {
 function DeleteButton({ label, name, question, onDelete }: Props) {
   const [deleting, setDeleting] = useState(false)
   const [error, setError] = useState('')
+  const [ask, asked] = useQuestion()
 
   async function click() {
-    if (!window.confirm(question)) return
+    if (!(await ask({ ...question, danger: true }))) return
     setDeleting(true)
     setError('')
     try {
@@ -31,6 +33,7 @@ function DeleteButton({ label, name, question, onDelete }: Props) {
       <button type="button" className="danger" aria-label={name} disabled={deleting} onClick={click}>
         {label}
       </button>
+      {asked}
       {error && <p role="alert">{error}</p>}
     </>
   )

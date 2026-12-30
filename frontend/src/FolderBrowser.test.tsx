@@ -3,7 +3,7 @@ import { http, HttpResponse } from 'msw'
 import { setupServer } from 'msw/node'
 import { afterAll, afterEach, beforeAll, beforeEach, expect, test, vi } from 'vitest'
 import FolderBrowser from './FolderBrowser.tsx'
-import { openMove, openNewFolder, openReplace, openSettings, openTab } from './test-steps.ts'
+import { answer, openMove, openNewFolder, openReplace, openSettings, openTab, question } from './test-steps.ts'
 
 type Folder = { name: string; path: string }
 let folders: Record<string, Folder[]>
@@ -137,14 +137,24 @@ const uploadButton = () => screen.getByRole('button', { name: 'Upload' })
 test('uploads the chosen file into the open folder', async () => {
   render(<FolderBrowser />)
   fireEvent.click(await screen.findByRole('button', { name: 'Marketing' }))
-  expect(uploadButton()).toBeDisabled()
 
   chooseFile()
-  fireEvent.click(uploadButton())
 
   expect(await screen.findByText('Uploaded logo.png')).toBeInTheDocument()
   expect(uploadedTo).toEqual(['/Marketing'])
-  expect(uploadButton()).toBeDisabled()
+})
+
+test('has one button for uploading, which opens the file picker', async () => {
+  render(<FolderBrowser />)
+  const box = screen.getByLabelText('File')
+  const opened = vi.fn()
+  box.addEventListener('click', opened)
+  // The box of the browser says nothing about uploading, so it is not shown.
+  expect(box).not.toBeVisible()
+
+  fireEvent.click(uploadButton())
+
+  expect(opened).toHaveBeenCalledOnce()
 })
 
 test('shows that an upload is in progress', async () => {
@@ -152,9 +162,9 @@ test('shows that an upload is in progress', async () => {
   render(<FolderBrowser />)
 
   chooseFile()
-  fireEvent.click(uploadButton())
 
-  expect(await screen.findByRole('button', { name: 'Uploading…' })).toBeDisabled()
+  expect(await screen.findByRole('progressbar', { name: 'Upload progress' })).toBeInTheDocument()
+  expect(screen.getByText('0 of 1 file done')).toBeInTheDocument()
 })
 
 test('shows why a file could not be uploaded', async () => {
@@ -166,7 +176,6 @@ test('shows why a file could not be uploaded', async () => {
   render(<FolderBrowser />)
 
   chooseFile()
-  fireEvent.click(uploadButton())
 
   expect(await screen.findByRole('alert')).toHaveTextContent('A file with that name already exists')
   expect(uploadButton()).toBeEnabled()
@@ -205,7 +214,6 @@ test('shows a file in the list once it is uploaded', async () => {
   await screen.findByText('No files yet')
 
   chooseFile()
-  fireEvent.click(uploadButton())
 
   expect(await screen.findByRole('cell', { name: 'logo.png' })).toBeInTheDocument()
 })
@@ -335,9 +343,6 @@ test('shows why details could not be saved and keeps what was typed', async () =
   expect(screen.getByLabelText('Title')).toHaveValue('Too long')
 })
 
-/** Answers the confirmation dialog, and returns it to check what was asked. */
-const answerConfirm = (answer: boolean) => vi.spyOn(window, 'confirm').mockReturnValue(answer)
-
 function removeFile(path: string) {
   for (const [folder, names] of Object.entries(files)) {
     files[folder] = names.filter((name) => `${folder === '/' ? '' : folder}/${name}` !== path)
@@ -351,7 +356,7 @@ function acceptDeletes() {
       const path = new URL(request.url).searchParams.get('path')!
       deleted.push(path)
       removeFile(path)
-      return new HttpResponse(null, { status: 204 })
+      return HttpResponse.json({ id: path.replaceAll('/', '~') })
     }),
     http.delete('*/api/folders', ({ request }) => {
       const params = new URL(request.url).searchParams
@@ -360,7 +365,7 @@ function acceptDeletes() {
       for (const folder of Object.keys(files)) {
         if (folder === params.get('path')) delete files[folder]
       }
-      return new HttpResponse(null, { status: 204 })
+      return HttpResponse.json({ id: params.get('path')!.replaceAll('/', '~') })
     }),
   )
   return deleted
@@ -369,33 +374,35 @@ function acceptDeletes() {
 test('deletes a file after asking', async () => {
   files = { '/': ['old.png'] }
   const deleted = acceptDeletes()
-  const confirm = answerConfirm(true)
   render(<FolderBrowser />)
   fireEvent.click(await screen.findByRole('button', { name: 'old.png' }))
 
   fireEvent.click(screen.getByRole('button', { name: 'Delete file' }))
+  expect(question()).toEqual(['Move "old.png" to the trash?'])
+  // A press of Enter too many does no harm.
+  expect(screen.getByRole('button', { name: 'Cancel' })).toHaveFocus()
+  expect(deleted).toEqual([])
+  answer('Move to trash')
 
   expect(await screen.findByText('No files yet')).toBeInTheDocument()
-  expect(confirm).toHaveBeenCalledWith('Move "old.png" to the trash?')
   expect(deleted).toEqual(['/old.png'])
 })
 
 test('goes back a page after deleting the only file on the last one', async () => {
   files = { '/': numbered(21) }
   acceptDeletes()
-  answerConfirm(true)
   render(<FolderBrowser />)
   fireEvent.click(await screen.findByRole('button', { name: 'Next page' }))
   fireEvent.click(await screen.findByRole('button', { name: 'photo-21.png' }))
 
   fireEvent.click(screen.getByRole('button', { name: 'Delete file' }))
+  answer('Move to trash')
 
   expect(await screen.findByRole('button', { name: 'photo-20.png' })).toBeInTheDocument()
 })
 
 test('deletes the open folder after asking, and goes to its parent', async () => {
   const deleted = acceptDeletes()
-  const confirm = answerConfirm(true)
   render(<FolderBrowser />)
   await screen.findByRole('button', { name: 'Marketing' })
   expect(screen.queryByRole('button', { name: 'Delete folder', hidden: true })).not.toBeInTheDocument()
@@ -403,36 +410,36 @@ test('deletes the open folder after asking, and goes to its parent', async () =>
 
   await openSettings()
   fireEvent.click(await screen.findByRole('button', { name: 'Delete folder' }))
+  expect(question()).toEqual(['Move the folder "Marketing" and everything in it to the trash?'])
+  answer('Move to trash')
 
   expect(await screen.findByText('No folders yet')).toBeInTheDocument()
-  expect(confirm).toHaveBeenCalledWith(
-    'Move the folder "Marketing" and everything in it to the trash?',
-  )
   expect(deleted).toEqual(['/Marketing recursive=true'])
 })
 
 test('deletes nothing when the answer is no', async () => {
   files = { '/': ['keep.png'] }
   const deleted = acceptDeletes()
-  answerConfirm(false)
   render(<FolderBrowser />)
   fireEvent.click(await screen.findByRole('button', { name: 'keep.png' }))
   fireEvent.click(screen.getByRole('button', { name: 'Delete file' }))
+  answer('Cancel')
   fireEvent.click(screen.getByRole('button', { name: 'Marketing' }))
   await openSettings()
   fireEvent.click(await screen.findByRole('button', { name: 'Delete folder' }))
+  answer('Cancel')
 
   expect(deleted).toEqual([])
 })
 
 test('shows when something could not be deleted', async () => {
   server.use(http.delete('*/api/folders', () => HttpResponse.error()))
-  answerConfirm(true)
   render(<FolderBrowser />)
   fireEvent.click(await screen.findByRole('button', { name: 'Marketing' }))
 
   await openSettings()
   fireEvent.click(await screen.findByRole('button', { name: 'Delete folder' }))
+  answer('Move to trash')
 
   expect(await screen.findByRole('alert')).toHaveTextContent('Could not delete the folder')
 })
@@ -683,7 +690,6 @@ test('uploads every chosen file, and says which ones failed and why', async () =
   expect(screen.getByLabelText('File')).toHaveAttribute('multiple')
 
   fireEvent.change(screen.getByLabelText('File'), { target: { files: pictures('a.png', 'b.png', 'c.png') } })
-  fireEvent.click(uploadButton())
 
   expect(await screen.findByText('Uploaded c.png')).toBeInTheDocument()
   expect(screen.getByText('Uploaded a.png')).toBeInTheDocument()
@@ -695,16 +701,20 @@ test('uploads only the failed files when trying again', async () => {
   acceptNamedUploads('b.png')
   render(<FolderBrowser />)
   fireEvent.change(screen.getByLabelText('File'), { target: { files: pictures('a.png', 'b.png') } })
-  fireEvent.click(uploadButton())
   await screen.findByRole('alert')
   acceptNamedUploads()
   uploadedTo = []
 
-  fireEvent.click(await screen.findByRole('button', { name: 'Upload' }))
+  // Also after a look at another folder.
+  fireEvent.click(screen.getByRole('button', { name: 'Marketing' }))
+  expect(screen.queryByRole('button', { name: 'Try failed files again' })).not.toBeInTheDocument()
+  fireEvent.click(screen.getByRole('button', { name: 'All assets' }))
+  fireEvent.click(await screen.findByRole('button', { name: 'Try failed files again' }))
 
   expect(await screen.findByText('Uploaded b.png')).toBeInTheDocument()
   expect(uploadedTo).toEqual(['/'])
   expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: 'Try failed files again' })).not.toBeInTheDocument()
 })
 
 const dragged = (...names: string[]) => ({ dataTransfer: { types: ['Files'], files: pictures(...names) } })
@@ -803,6 +813,17 @@ test('selects every file on the page, and keeps them selected on another page', 
   expect(screen.getByText('1 selected')).toBeInTheDocument()
 })
 
+test('shows a folder icon beside the name of each folder', async () => {
+  folders['/'].push({ name: 'Sales', path: '/Sales' })
+  render(<FolderBrowser />)
+
+  for (const name of ['Marketing', 'Sales']) {
+    // Found by its name alone, so the icon adds nothing for screen readers.
+    const folder = await screen.findByRole('button', { name })
+    expect(folder.querySelector('svg')).toHaveAttribute('aria-hidden', 'true')
+  }
+})
+
 test('selects every folder', async () => {
   folders['/'].push({ name: 'Sales', path: '/Sales' })
   render(<FolderBrowser />)
@@ -829,13 +850,13 @@ test('drops the selection on opening another folder, and does not bring it back'
 test('drops a file from the selection once it is deleted on its own', async () => {
   files = { '/': ['a.png', 'b.png'] }
   acceptDeletes()
-  answerConfirm(true)
   render(<FolderBrowser />)
   await tick('Select a.png')
   await tick('Select b.png')
   fireEvent.click(screen.getByRole('button', { name: 'a.png' }))
 
   fireEvent.click(screen.getByRole('button', { name: 'Delete file' }))
+  answer('Move to trash')
 
   expect(await screen.findByText('1 selected')).toBeInTheDocument()
 })
@@ -859,32 +880,30 @@ const deleteSelected = () => fireEvent.click(screen.getByRole('button', { name: 
 test('deletes the selected files and folders after asking once', async () => {
   files = { '/': ['a.png', 'b.png', 'keep.png'] }
   const deleted = acceptDeletes()
-  const confirm = answerConfirm(true)
   render(<FolderBrowser />)
   await tick('Select a.png')
   await tick('Select b.png')
   await tick('Select folder Marketing')
 
   deleteSelected()
+  expect(question()).toEqual(['Move 1 folder with everything in it and 2 files to the trash?', '/Marketing', '/a.png', '/b.png'])
+  answer('Move to trash')
 
   expect(await screen.findByText('No folders yet')).toBeInTheDocument()
   expect(screen.getByRole('button', { name: 'keep.png' })).toBeInTheDocument()
   expect(screen.queryByRole('button', { name: 'a.png' })).not.toBeInTheDocument()
   expect(screen.queryByText(/selected/)).not.toBeInTheDocument()
   expect(deleted).toEqual(['/Marketing recursive=true', '/a.png', '/b.png'])
-  expect(confirm).toHaveBeenCalledExactlyOnceWith(
-    'Move 1 folder with everything in it and 2 files to the trash?\n\n/Marketing\n/a.png\n/b.png',
-  )
 })
 
 test('keeps the selection when the answer is no', async () => {
   files = { '/': ['a.png'] }
   const deleted = acceptDeletes()
-  answerConfirm(false)
   render(<FolderBrowser />)
   await tick('Select a.png')
 
   deleteSelected()
+  answer('Cancel')
 
   expect(deleted).toEqual([])
   expect(screen.getByText('1 selected')).toBeInTheDocument()
@@ -893,12 +912,12 @@ test('keeps the selection when the answer is no', async () => {
 test('does not ask the server for a file that went with its folder', async () => {
   files = { '/Marketing': ['inside.png'] }
   const deleted = acceptDeletes()
-  answerConfirm(true)
   render(<FolderBrowser />)
   await tick('Select inside.png')
   await tick('Select folder Marketing')
 
   deleteSelected()
+  answer('Move to trash')
 
   expect(await screen.findByText('No files yet')).toBeInTheDocument()
   expect(deleted).toEqual(['/Marketing recursive=true'])
@@ -914,15 +933,16 @@ test('says which items could not be deleted, keeps them selected and deletes the
       return HttpResponse.json({ detail: 'The file is locked' }, { status: 409 })
     }),
   )
-  answerConfirm(true)
   render(<FolderBrowser />)
   await tick('Select a.png')
   await tick('Select b.png')
 
   deleteSelected()
+  answer('Move to trash')
 
   expect(await screen.findByRole('alert')).toHaveTextContent('/a.png: The file is locked')
-  expect(screen.getByText('1 selected')).toBeInTheDocument()
+  // The other file is still being deleted when the message appears.
+  expect(await screen.findByText('1 selected')).toBeInTheDocument()
   await waitFor(() => expect(screen.queryByRole('button', { name: 'b.png' })).not.toBeInTheDocument())
   expect(checkbox('Select a.png')).toBeChecked()
 
@@ -992,14 +1012,13 @@ test('shows what is in the trash and where it was, and goes back', async () => {
 
 test('restores from the trash without asking', async () => {
   const asked = acceptTrash()
-  const confirm = answerConfirm(true)
   await openTrash()
 
   fireEvent.click(await screen.findByRole('button', { name: 'Restore old.png' }))
 
   await waitFor(() => expect(screen.queryByRole('cell', { name: 'old.png' })).not.toBeInTheDocument())
   expect(asked).toEqual(['restore 1'])
-  expect(confirm).not.toHaveBeenCalled()
+  expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
 })
 
 test('says why something could not be restored', async () => {
@@ -1019,20 +1038,19 @@ test('says why something could not be restored', async () => {
 
 test('deletes one item forever, or empties the trash, after asking', async () => {
   const asked = acceptTrash()
-  const confirm = answerConfirm(true)
   await openTrash()
 
   fireEvent.click(await screen.findByRole('button', { name: 'Delete old.png forever' }))
+  expect(question()).toEqual(['Delete "old.png" forever?', 'This cannot be undone.'])
+  answer('Delete forever')
   await waitFor(() => expect(screen.queryByRole('cell', { name: 'old.png' })).not.toBeInTheDocument())
   fireEvent.click(screen.getByRole('button', { name: 'Empty trash' }))
+  expect(question()).toEqual(['Delete everything in the trash forever?', 'This cannot be undone.'])
+  answer('Empty trash')
 
   expect(await screen.findByText('The trash is empty')).toBeInTheDocument()
   expect(screen.queryByRole('button', { name: 'Empty trash' })).not.toBeInTheDocument()
   expect(asked).toEqual(['delete 1', 'empty'])
-  expect(confirm.mock.calls).toEqual([
-    ['Delete "old.png" forever? This cannot be undone.'],
-    ['Delete everything in the trash forever? This cannot be undone.'],
-  ])
 })
 
 test('shows when the trash cannot be loaded', async () => {
@@ -1226,7 +1244,6 @@ test('queues drops, says how far it is, and finishes one before the next', async
   drop(folderEntry('Two', fileEntry('c.png')))
 
   expect(await screen.findByText('0 of 3 files done')).toBeInTheDocument()
-  expect(screen.getByRole('button', { name: 'Uploading…' })).toBeDisabled()
   await waitFor(() => expect(started).toEqual(['a.png']))
   waiting.shift()!()
   expect(await screen.findByText('1 of 3 files done')).toBeInTheDocument()
@@ -1300,22 +1317,19 @@ function holdUploads() {
   }
 }
 
-test('keeps files that are picked while others are being uploaded', async () => {
+test('uploads files that are picked while others are being uploaded after those', async () => {
   acceptNamedUploads()
   const release = holdUploads()
   render(<FolderBrowser />)
   const pick = (name: string) =>
     fireEvent.change(screen.getByLabelText('File'), { target: { files: pictures(name) } })
   pick('a.png')
-  fireEvent.click(uploadButton())
   expect(await screen.findByText('0 of 1 file done')).toBeInTheDocument()
 
   pick('b.png')
   await release()
 
   expect(await screen.findByText('Uploaded a.png')).toBeInTheDocument()
-  await waitFor(() => expect(uploadButton()).toBeEnabled())
-  fireEvent.click(uploadButton())
   await release()
   expect(await screen.findByText('Uploaded b.png')).toBeInTheDocument()
   expect(files).toEqual({ '/': ['a.png', 'b.png'] })
@@ -1519,7 +1533,6 @@ test('pages through search results, and starts another search at the first page'
 test('names ten items in the question before a large delete, and counts the rest', async () => {
   folders['/'].push({ name: 'Sales', path: '/Sales' })
   files = { '/': numbered(10) }
-  const confirm = answerConfirm(false)
   render(<FolderBrowser />)
   await tick('Select all files on this page')
   await tick('Select all folders')
@@ -1527,10 +1540,11 @@ test('names ten items in the question before a large delete, and counts the rest
   deleteSelected()
 
   const named = ['/Marketing', '/Sales', ...numbered(8).map((name) => `/${name}`)]
-  expect(confirm).toHaveBeenCalledExactlyOnceWith(
-    'Move 2 folders with everything in them and 10 files to the trash?\n\n' +
-      `${named.join('\n')}\nand 2 more`,
-  )
+  expect(question()).toEqual([
+    'Move 2 folders with everything in them and 10 files to the trash?',
+    ...named,
+    'and 2 more',
+  ])
 })
 
 test('the form for a new folder is closed until it is asked for, and then ready to type in', async () => {
@@ -1737,4 +1751,123 @@ test('a dialog closes when the session ends, as it would cover the form to sign 
 
   await waitFor(() => expect(dialog()).not.toBeInTheDocument())
   expect(screen.getByLabelText('Title')).toHaveValue('Half a ti')
+})
+
+/** Answers a restore as the server does, and says what was asked for. */
+function acceptUndo(answers: Record<string, { path?: string; left?: string[]; refusal?: string }> = {}) {
+  const asked: string[] = []
+  server.use(
+    http.post('*/api/trash/:id/restore', ({ params }) => {
+      const path = decodeURIComponent(String(params.id)).replaceAll('~', '/')
+      asked.push(path)
+      const { refusal, path: now = path, left = [] } = answers[path] ?? {}
+      if (refusal) return HttpResponse.json({ detail: refusal }, { status: 409 })
+      const folder = now.slice(0, now.lastIndexOf('/')) || '/'
+      files[folder] = [...(files[folder] ?? []), now.slice(now.lastIndexOf('/') + 1)]
+      return HttpResponse.json({ path: now, left })
+    }),
+  )
+  return asked
+}
+const message = () => screen.queryByRole('group', { name: 'Message' })
+const undo = () => fireEvent.click(screen.getByRole('button', { name: 'Undo' }))
+
+async function deleteFile(name: string) {
+  fireEvent.click(await screen.findByRole('button', { name }))
+  fireEvent.click(screen.getByRole('button', { name: 'Delete file' }))
+  answer('Move to trash')
+  await waitFor(() => expect(screen.queryByRole('button', { name })).not.toBeInTheDocument())
+}
+
+test('says what went to the trash, and puts it back', async () => {
+  files = { '/': ['a.png'] }
+  acceptDeletes()
+  const asked = acceptUndo()
+  render(<FolderBrowser />)
+  expect(message()).not.toBeInTheDocument()
+  await deleteFile('a.png')
+  expect(message()).toHaveTextContent('Moved "a.png" to the trash')
+  // The button that had the focus is gone, so this is where the keyboard goes on.
+  expect(message()).toHaveFocus()
+
+  undo()
+
+  expect(await screen.findByRole('button', { name: 'a.png' })).toBeInTheDocument()
+  expect(message()).toHaveTextContent('Restored /a.png')
+  expect(screen.queryByRole('button', { name: 'Undo' })).not.toBeInTheDocument()
+  expect(asked).toEqual(['/a.png'])
+  fireEvent.click(screen.getByRole('button', { name: 'Dismiss message' }))
+  expect(message()).not.toBeInTheDocument()
+})
+
+test('undoes deleting a folder', async () => {
+  acceptDeletes()
+  const asked = acceptUndo()
+  render(<FolderBrowser />)
+  fireEvent.click(await screen.findByRole('button', { name: 'Marketing' }))
+  await openSettings()
+  fireEvent.click(await screen.findByRole('button', { name: 'Delete folder' }))
+  answer('Move to trash')
+
+  expect(await screen.findByText('Moved "Marketing" to the trash')).toBeInTheDocument()
+  undo()
+  expect(await screen.findByText('Restored /Marketing')).toBeInTheDocument()
+  expect(asked).toEqual(['/Marketing'])
+})
+
+test('undoes a delete of several, says what changed, and tries again what failed', async () => {
+  files = { '/': ['a.png', 'b.png', 'c.png', 'd.png'] }
+  acceptDeletes()
+  const answers: Parameters<typeof acceptUndo>[0] = {
+    '/a.png': { path: '/a(1).png' },
+    '/b.png': { refusal: 'The folder is protected' },
+  }
+  const asked = acceptUndo(answers)
+  render(<FolderBrowser />)
+  await tick('Select a.png')
+  await tick('Select b.png')
+  await tick('Select c.png')
+  deleteSelected()
+  answer('Move to trash')
+  expect(await screen.findByText('Moved 3 items to the trash')).toBeInTheDocument()
+
+  undo()
+
+  expect(await screen.findByText('Restored 2 items')).toBeInTheDocument()
+  expect(message()).toHaveTextContent('/a.png is now /a(1).png, as its name was taken')
+  expect(within(message()!).getByRole('alert')).toHaveTextContent('/b.png: The folder is protected')
+
+  delete answers['/b.png']
+  undo()
+  expect(await screen.findByText('Restored /b.png')).toBeInTheDocument()
+  expect(asked).toEqual(['/a.png', '/b.png', '/c.png', '/b.png'])
+  expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+})
+
+test('says which folders stayed in the trash when a delete is undone', async () => {
+  acceptDeletes()
+  acceptUndo({ '/Marketing': { left: ['/Marketing/2026'] } })
+  render(<FolderBrowser />)
+  await tick('Select folder Marketing')
+  deleteSelected()
+  answer('Move to trash')
+  await screen.findByText('Moved "Marketing" to the trash')
+
+  undo()
+
+  await waitFor(() =>
+    expect(message()).toHaveTextContent('These stayed in the trash, as their names are taken: /Marketing/2026'),
+  )
+})
+
+test('a question goes away when the session ends, and nothing is deleted', async () => {
+  files = { '/': ['a.png'] }
+  const deleted = acceptDeletes()
+  await openFile('a.png')
+  fireEvent.click(screen.getByRole('button', { name: 'Delete file' }))
+
+  fireEvent(window, new Event('dam:session-ended'))
+
+  await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument())
+  expect(deleted).toEqual([])
 })

@@ -71,10 +71,10 @@ class AssetController {
 	}
 
 	@DeleteMapping
-	@ResponseStatus(HttpStatus.NO_CONTENT)
-	void delete(@RequestParam String path) throws RepositoryException {
-		assets.delete(path);
+	Trashed delete(@RequestParam String path) throws RepositoryException {
+		String id = assets.delete(path);
 		Who.log("moved to the trash", path);
+		return new Trashed(id);
 	}
 
 	/** Renames a file, moves it, or both. */

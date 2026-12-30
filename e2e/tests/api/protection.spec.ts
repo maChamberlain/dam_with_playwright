@@ -72,7 +72,7 @@ test('a protected file cannot change in any way, until it is freed', async ({ re
 
   expect(await (await protect(request, 'file', path, false)).json()).toMatchObject({ protectedBy: null })
   expect((await replace(request, path)).status()).toBe(200)
-  expect((await request.delete('/api/assets', { params: { path } })).status()).toBe(204)
+  expect((await request.delete('/api/assets', { params: { path } })).status()).toBe(200)
 })
 
 test('a protected folder protects everything inside it, and takes nothing new', async ({ request }) => {
@@ -148,7 +148,7 @@ test('a folder with something protected in it stays where it is', async ({ reque
 
   // Everything else in it is as free as before.
   expect((await upload(request, `${folder}/inner`, 'new.txt')).status()).toBe(201)
-  expect((await request.delete('/api/assets', { params: { path: `${folder}/free.txt` } })).status()).toBe(204)
+  expect((await request.delete('/api/assets', { params: { path: `${folder}/free.txt` } })).status()).toBe(200)
 })
 
 test('protected content can be seen, found, downloaded and has its rules', async ({ request }) => {

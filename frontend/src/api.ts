@@ -312,15 +312,15 @@ export async function listApplying(path: string, signal?: AbortSignal): Promise<
   return response.json()
 }
 
-/** Moves a file to the trash. */
-export async function deleteAsset(path: string) {
-  await send('DELETE', `/api/assets?${new URLSearchParams({ path })}`, 'Could not delete the file')
+/** Moves a file to the trash. Returns what it is called there, to restore it with. */
+export async function deleteAsset(path: string): Promise<{ id: string }> {
+  return (await send('DELETE', `/api/assets?${new URLSearchParams({ path })}`, 'Could not delete the file')).json()
 }
 
-/** Moves a folder and everything in it to the trash. */
-export async function deleteFolder(path: string) {
+/** Moves a folder and everything in it to the trash. Returns the same as for a file. */
+export async function deleteFolder(path: string): Promise<{ id: string }> {
   const query = new URLSearchParams({ path, recursive: 'true' })
-  await send('DELETE', `/api/folders?${query}`, 'Could not delete the folder')
+  return (await send('DELETE', `/api/folders?${query}`, 'Could not delete the folder')).json()
 }
 
 /** Something in the trash. The path is where it was. */

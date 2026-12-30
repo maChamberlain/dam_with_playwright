@@ -12,12 +12,12 @@ Search and upload are at the top. The folders in the open folder and the **Trash
 
 ## Upload
 
-- **Files:** choose one or more and press **Upload**, or drop them anywhere on the page.
+- **Files:** press **Upload** and pick one or more, or drop them anywhere on the page. They are uploaded at once.
 - **Folders:** drop them on the page. Everything in them is uploaded, with the same folders inside.
 
 They go into the open folder, or into the top folder when you are at All assets. You can open other folders while an upload runs. The browser asks before you leave the page during an upload, as leaving stops it.
 
-A file can be up to 100 MB. If one fails, the page says why and the rest go on.
+A file can be up to 100 MB. If one fails, the page says why and the rest go on. **Try failed files again** uploads only those that failed. Files from a dropped folder are not among them: drop the folder again.
 
 An upload never overwrites. If the name is taken, the new file gets a number, as in `logo(1).png`. Dropping a folder that is already there adds to it.
 
@@ -81,7 +81,9 @@ Search does not look at descriptions, inside the files themselves, or at the nam
 
 ## Trash
 
-Deleting moves files and folders to the trash. Open **Trash** to:
+Deleting asks first, and then moves files and folders to the trash. A message says so. Press **Undo** in it to put them back at once. It stays until you dismiss it or delete something else.
+
+Open **Trash** to:
 
 - **restore** something to where it was. Missing folders on the way are made again. If its name is taken, a file gets a number, and a folder is joined with the one that is there
 - **delete it forever**, or **empty the trash**. This cannot be undone

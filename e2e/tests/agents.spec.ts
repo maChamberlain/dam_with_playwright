@@ -1,4 +1,4 @@
-import { openFolderSettings, chooseFromAccount, expect, openTab, test } from './test.ts'
+import { answer, chooseFromAccount, openFolderSettings, expect, openTab, test } from './test.ts'
 import { attachToFolder, newFolder, unique, uploaded } from './api/client.ts'
 
 const sideways = () => document.documentElement.scrollWidth - document.documentElement.clientWidth
@@ -13,7 +13,6 @@ test('an owner adds an agent, which edits a file with its key until the file is 
   await uploaded(request, folder, 'brochure.txt')
   await attachToFolder(request, folder, 'agent-rules.md', 'Use British spelling')
   const name = unique('Editor')
-  page.on('dialog', (dialog) => dialog.accept())
   await page.goto('/')
 
   await chooseFromAccount(page, 'Accounts')
@@ -69,6 +68,7 @@ test('an owner adds an agent, which edits a file with its key until the file is 
   await chooseFromAccount(page, 'Accounts')
   await page.setViewportSize({ width: 360, height: 800 })
   await page.getByRole('button', { name: `New key for ${name}` }).click()
+  await answer(page, 'Make new key')
   await expect(field).toBeVisible()
   expect((await load()).status()).toBe(401)
   expect(await page.evaluate(sideways)).toBe(0)

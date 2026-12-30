@@ -42,11 +42,11 @@ class FolderController {
 	}
 
 	@DeleteMapping
-	@ResponseStatus(HttpStatus.NO_CONTENT)
-	void delete(@RequestParam String path, @RequestParam(defaultValue = "false") boolean recursive)
+	Trashed delete(@RequestParam String path, @RequestParam(defaultValue = "false") boolean recursive)
 			throws RepositoryException {
-		folders.delete(path, recursive);
+		String id = folders.delete(path, recursive);
 		Who.log("moved to the trash", path);
+		return new Trashed(id);
 	}
 
 	@GetMapping("/protection")

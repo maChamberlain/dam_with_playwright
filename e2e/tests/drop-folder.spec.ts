@@ -49,7 +49,6 @@ test('ask before leaving the page while a file is being uploaded', async ({ page
   await page
     .getByLabel('File', { exact: true })
     .setInputFiles({ name: 'slow.txt', mimeType: 'text/plain', buffer: Buffer.from('slow') })
-  await page.getByRole('button', { name: 'Upload', exact: true }).click()
   await expect(page.getByRole('progressbar', { name: 'Upload progress' })).toBeVisible()
 
   const asked = page.waitForEvent('dialog')

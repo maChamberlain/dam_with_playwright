@@ -1,4 +1,4 @@
-import { expect, test } from './test.ts'
+import { answer, expect, test } from './test.ts'
 
 test('see files from every folder under All assets, then select and delete files and a folder', async ({
   page,
@@ -35,12 +35,8 @@ test('see files from every folder under All assets, then select and delete files
   await expect(page.getByText('3 selected')).toBeVisible()
   await page.screenshot({ path: '../_temporary/playwright/select-wide.png' })
 
-  let asked = ''
-  page.on('dialog', (dialog) => {
-    asked = dialog.message()
-    return dialog.accept()
-  })
   await page.getByRole('button', { name: 'Delete selected' }).click()
+  const asked = await answer(page, 'Move to trash')
 
   await expect(page.getByText('No folders yet')).toBeVisible()
   await expect(page.getByRole('cell', { name: 'two.txt' })).toBeHidden()
@@ -48,4 +44,9 @@ test('see files from every folder under All assets, then select and delete files
   expect(asked).toContain('Move 1 folder with everything in it and 2 files to the trash?')
   const left = await request.get(`/api/assets?folder=/${folder}&recursive=true`)
   expect((await left.json()).total).toBe(1)
+
+  await page.getByRole('button', { name: 'Undo' }).click()
+  await expect(page.getByText('Restored 3 items')).toBeVisible()
+  await expect(page.getByRole('cell', { name: 'two.txt' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'inner', exact: true })).toBeVisible()
 })

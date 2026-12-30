@@ -44,9 +44,9 @@ class TrashService {
 	/**
 	 * Moves a file or folder here. If others from the same place have its name, it is shown with a
 	 * number while it is here. The node keeps its own name, to be restored under. The caller saves,
-	 * through {@link DamContent#change}.
+	 * through {@link DamContent#change}. Returns the id of the item.
 	 */
-	void add(Node node) throws RepositoryException {
+	String add(Node node) throws RepositoryException {
 		DamContent.requireAllFree(node);
 		Session session = node.getSession();
 		String path = DamContent.relativePath(node);
@@ -60,6 +60,7 @@ class TrashService {
 		entry.setProperty("deleted", Instant.now().toString());
 		entry.setProperty("deletedBy", Who.name());
 		session.move(node.getPath(), entry.getPath() + "/" + node.getName());
+		return entry.getName();
 	}
 
 	/** The names in the trash of what was in this folder. */

@@ -194,7 +194,11 @@ function Editor({ owner, draft, readOnly, onSaved, onDeleted, onCancel }: Editor
       {!isNew && !readOnly && (
         <DeleteButton
           label="Delete attachment"
-          question={`Delete the attachment "${name}" forever? This cannot be undone.`}
+          question={{
+            title: `Delete the attachment "${name}" forever?`,
+            more: 'This cannot be undone.',
+            yes: 'Delete forever',
+          }}
           onDelete={async () => {
             await deleteAttachment(owner, name)
             onDeleted()

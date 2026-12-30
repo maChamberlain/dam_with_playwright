@@ -1,6 +1,6 @@
 # Plan 014: a new look
 
-Status: approved 2026-12-29.
+Status: approved and done 2026-12-29.
 
 The design and why: docs/decisions.md, 2026-12-29. Mockup, private to the user:
 https://claude.ai/artifact/HV4dhi46mky6JDgJtGd1jk

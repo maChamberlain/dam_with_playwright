@@ -1,11 +1,10 @@
-import { expect, openFolderSettings, openTab, test } from './test.ts'
+import { answer, expect, openFolderSettings, openTab, test } from './test.ts'
 import { createFolder, newFolder, png, uploaded, uploadImage, word as newWord } from './api/client.ts'
 
 test('attach rules to a file, find the file by them, and replace its contents', async ({ page, request }) => {
   const folder = await newFolder(request, 'attach')
   await uploadImage(request, folder, 'banner.png')
   const word = newWord()
-  page.on('dialog', (dialog) => dialog.accept())
   await page.goto('/')
   await page.getByRole('button', { name: folder.slice(1), exact: true }).click()
   await page.getByRole('button', { name: 'banner.png' }).click()
@@ -39,6 +38,8 @@ test('attach rules to a file, find the file by them, and replace its contents', 
   await dialog.getByLabel('New contents').setInputFiles({ name: 'v2.png', mimeType: 'image/png', buffer: png(30, 20) })
   await page.screenshot({ path: '../_temporary/playwright/dialog-replace.png' })
   await dialog.getByRole('button', { name: 'Replace contents' }).click()
+  await page.screenshot({ path: '../_temporary/playwright/question-over-dialog.png' })
+  expect(await answer(page, 'Replace')).toBe('Replace the contents of "banner.png" with "v2.png"? The old contents cannot be brought back.')
   await expect(page.getByText('Contents replaced')).toBeVisible()
   await expect(page.getByRole('img', { name: 'Thumbnail of banner.png' })).toHaveJSProperty('naturalWidth', 30)
 

@@ -3,6 +3,7 @@ import AssetList from './AssetList.tsx'
 import DeleteButton from './DeleteButton.tsx'
 import FolderAttachments from './FolderAttachments.tsx'
 import FolderSettings from './FolderSettings.tsx'
+import MessageBar from './MessageBar.tsx'
 import MoveForm from './MoveForm.tsx'
 import NewFolder from './NewFolder.tsx'
 import Permissions from './Permissions.tsx'
@@ -11,7 +12,7 @@ import SearchForm from './SearchForm.tsx'
 import SelectBox from './SelectBox.tsx'
 import SelectionBar from './SelectionBar.tsx'
 import Trash from './Trash.tsx'
-import UploadForm from './UploadForm.tsx'
+import UploadButton from './UploadButton.tsx'
 import UploadReport from './UploadReport.tsx'
 import {
   can,
@@ -25,6 +26,7 @@ import {
 } from './api.ts'
 import { parentOf } from './paths.ts'
 import { useSelection, type Item } from './selection.ts'
+import { useUndo } from './undo.ts'
 import { useFileDrop, useUploads } from './uploads.ts'
 import { useView } from './view.ts'
 
@@ -95,7 +97,12 @@ function FolderBrowser({ active = true, visit = 0, owner = false }: Props) {
   // Held here so that the report of an upload outlasts a look at another folder or a search.
   const uploads = useUploads(reload)
   const place = inTrash ? 'trash' : search === undefined ? `folder:${path}` : `search:${search}`
-  const selection = useSelection(place, reload)
+  // Held here so that it can still be undone after a look at another folder.
+  const { message, moved: trashed, undo, dismiss } = useUndo(reload)
+  const selection = useSelection(place, (items) => {
+    trashed(items)
+    reload()
+  })
   // Held here so that it stays the same from folder to folder.
   const [view, setView] = useView()
   // Search results and the trash are not folders, so files dropped on them have nowhere to go.
@@ -148,9 +155,13 @@ function FolderBrowser({ active = true, visit = 0, owner = false }: Props) {
       {inFolder && editable && (
         <DeleteButton
           label="Delete folder"
-          question={`Move the folder "${segments.at(-1)}" and everything in it to the trash?`}
+          question={{
+            title: `Move the folder "${segments.at(-1)}" and everything in it to the trash?`,
+            yes: 'Move to trash',
+          }}
           onDelete={async () => {
-            await deleteFolder(path)
+            const { id } = await deleteFolder(path)
+            trashed([{ id, path }])
             const parent = parentOf(path)
             // Stay put if the user has already moved somewhere else.
             setPath((current) => (current === path ? parent : current))
@@ -176,14 +187,7 @@ function FolderBrowser({ active = true, visit = 0, owner = false }: Props) {
           }}
           onClear={search === undefined ? undefined : () => setSearch(undefined)}
         />
-        {/* Keyed by path so that what was chosen does not follow you to another folder. */}
-        {browsing && editable && (
-          <UploadForm
-            key={path}
-            uploading={uploads.progress !== undefined}
-            onUpload={(files) => uploads.upload(path, files)}
-          />
-        )}
+        {browsing && editable && <UploadButton onUpload={(files) => uploads.upload(path, files)} />}
       </div>
 
       <div className="side">
@@ -199,12 +203,12 @@ function FolderBrowser({ active = true, visit = 0, owner = false }: Props) {
             <>
               {/* Ticks belong to what is shown, which is not this folder during a search or in the trash. */}
               {browsing && (
-                <label>
+                <label className="select-all">
                   <SelectBox
                     label="Select all folders"
                     items={current.folders.map(asItem)}
                     selection={selection}
-                  />{' '}
+                  />
                   Select all
                 </label>
               )}
@@ -219,6 +223,9 @@ function FolderBrowser({ active = true, visit = 0, owner = false }: Props) {
                       />
                     )}
                     <button type="button" onClick={() => openFolder(folder.path)}>
+                      <svg aria-hidden="true" viewBox="0 0 18 18" fill="none" stroke="currentColor" strokeWidth="1.6">
+                        <path d="M2 14V4h5l2 2h7v8z" strokeLinejoin="round" />
+                      </svg>
                       {folder.name}
                     </button>
                     {folder.protectedBy && <small className="protected">Protected</small>}
@@ -246,7 +253,7 @@ function FolderBrowser({ active = true, visit = 0, owner = false }: Props) {
       </div>
 
       {inTrash ? (
-        <Trash onRestored={reload} onClose={() => setInTrash(false)} />
+        <Trash changes={version} onRestored={reload} onClose={() => setInTrash(false)} />
       ) : search !== undefined ? (
         <section aria-label="Search" className="content">
           <SelectionBar selection={selection} />
@@ -259,6 +266,7 @@ function FolderBrowser({ active = true, visit = 0, owner = false }: Props) {
               view={view}
               onView={setView}
               owner={owner}
+              onTrashed={trashed}
               onOpenFolder={openAttachments}
             />
           </div>
@@ -296,6 +304,7 @@ function FolderBrowser({ active = true, visit = 0, owner = false }: Props) {
           <UploadReport
             results={uploads.results.filter((result) => result.folder === path)}
             progress={uploads.progress}
+            onRetry={(files) => uploads.upload(path, files)}
           />
           <SelectionBar selection={selection} />
 
@@ -309,11 +318,14 @@ function FolderBrowser({ active = true, visit = 0, owner = false }: Props) {
               view={view}
               onView={setView}
               owner={owner}
+              onTrashed={trashed}
               onOpenFolder={openAttachments}
             />
           </div>
         </section>
       )}
+
+      {message && <MessageBar message={message} onUndo={undo} onDismiss={dismiss} />}
     </div>
   )
 }

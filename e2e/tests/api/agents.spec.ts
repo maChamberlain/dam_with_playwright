@@ -84,7 +84,7 @@ test('an agent can never protect, delete for good, or manage accounts and permis
 
   expect((await protect(its, 'folder', folder)).status()).toBe(403)
   expect((await attach(its, `${folder}/a.txt`, 'a.md', 'x')).status()).toBe(200)
-  expect((await its.delete('/api/assets', { params: { path: `${folder}/a.txt` } })).status()).toBe(204)
+  expect((await its.delete('/api/assets', { params: { path: `${folder}/a.txt` } })).status()).toBe(200)
   const [item] = (await (await its.get('/api/trash')).json()).filter(({ path }: { path: string }) => path.startsWith(folder))
   expect(item).toMatchObject({ deletedBy: agent.name, may: ['view', 'edit', 'attach'] })
   expect((await its.delete(`/api/trash/${item.id}`)).status()).toBe(403)

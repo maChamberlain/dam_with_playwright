@@ -58,6 +58,44 @@ test('folders and trash at the side, search and upload at the top, and the path 
   await expect(path.getByRole('button', { name: 'inner' })).toBeVisible()
 })
 
+test('a line divides Select all from the folders, which line up below it', async ({ page, request }) => {
+  const folder = await newFolder(request, 'divide')
+  const long = 'a_folder_with_a_very_long_name_and_no_spaces_in_it_at_all'
+  await createFolder(request, folder, 'inner')
+  await createFolder(request, folder, long)
+  await page.goto('/')
+  await page.getByRole('button', { name: folder.slice(1), exact: true }).click()
+  const folders = page.getByRole('region', { name: 'Folder list' })
+  const all = folders.locator('label', { hasText: 'Select all' })
+  const inner = folders.getByRole('button', { name: 'inner', exact: true })
+  await expect(inner).toBeVisible()
+
+  for (const scheme of ['light', 'dark'] as const) {
+    await page.emulateMedia({ colorScheme: scheme })
+    for (const width of [1280, 360]) {
+      await page.setViewportSize({ width, height: 800 })
+      await expect(all).toHaveCSS('border-bottom-width', '1px')
+      const [head, list, tick, row] = await Promise.all(
+        [all, folders.getByRole('list'), all.getByRole('checkbox'), folders.getByLabel('Select folder inner')].map(box),
+      )
+      // As wide as the list, and with room on both sides.
+      expect(head.left).toBeCloseTo(list.left, 0)
+      expect(head.right).toBeCloseTo(list.right, 0)
+      expect(head.bottom - tick.bottom).toBeGreaterThanOrEqual(8)
+      expect(row.top - head.bottom).toBeGreaterThanOrEqual(8)
+      expect(row.left).toBeCloseTo(tick.left, 0)
+      // The icon keeps its size beside a name that takes more lines.
+      const icons = await Promise.all(
+        [inner, folders.getByRole('button', { name: long })].map((button) => box(button.locator('svg'))),
+      )
+      expect(icons[1].left).toBeCloseTo(icons[0].left, 0)
+      expect(icons[1].right).toBeCloseTo(icons[0].right, 0)
+      expect(await overflow(page)).toBe(0)
+      await page.screenshot({ path: `../_temporary/playwright/folders-${width}-${scheme}.png` })
+    }
+  }
+})
+
 test('create a folder and rename it with the keyboard alone', async ({ page, request }) => {
   const folder = await newFolder(request, 'keys')
   await page.goto('/')

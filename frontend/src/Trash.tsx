@@ -3,8 +3,15 @@ import DeleteButton from './DeleteButton.tsx'
 import { can, deleteForever, emptyTrash, listTrash, restore, type TrashItem } from './api.ts'
 import { parentOf } from './paths.ts'
 
+type Props = {
+  /** A change means that something may have left the trash, such as by an undo. */
+  changes: number
+  onRestored: () => void
+  onClose: () => void
+}
+
 /** What was deleted, to put back or to delete for good. */
-function Trash({ onRestored, onClose }: { onRestored: () => void; onClose: () => void }) {
+function Trash({ changes, onRestored, onClose }: Props) {
   const [items, setItems] = useState<TrashItem[]>()
   const [failed, setFailed] = useState(false)
   const [version, setVersion] = useState(0)
@@ -23,7 +30,7 @@ function Trash({ onRestored, onClose }: { onRestored: () => void; onClose: () =>
         if (!controller.signal.aborted) setFailed(true)
       })
     return () => controller.abort()
-  }, [version])
+  }, [version, changes])
 
   const reload = () => setVersion((current) => current + 1)
 
@@ -67,7 +74,11 @@ function Trash({ onRestored, onClose }: { onRestored: () => void; onClose: () =>
             {items.some((item) => can(item, 'delete')) && (
               <DeleteButton
                 label="Empty trash"
-                question="Delete everything in the trash forever? This cannot be undone."
+                question={{
+                  title: 'Delete everything in the trash forever?',
+                  more: 'This cannot be undone.',
+                  yes: 'Empty trash',
+                }}
                 onDelete={async () => {
                   await emptyTrash()
                   reload()
@@ -110,7 +121,11 @@ function Trash({ onRestored, onClose }: { onRestored: () => void; onClose: () =>
                         <DeleteButton
                           label="Delete forever"
                           name={`Delete ${item.name} forever`}
-                          question={`Delete "${item.name}" forever? This cannot be undone.`}
+                          question={{
+                            title: `Delete "${item.name}" forever?`,
+                            more: 'This cannot be undone.',
+                            yes: 'Delete forever',
+                          }}
                           onDelete={async () => {
                             await deleteForever(item.id)
                             reload()

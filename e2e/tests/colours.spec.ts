@@ -1,4 +1,4 @@
-import { expect, openTab, test, type Locator, type Page } from './test.ts'
+import { answer, expect, openTab, test, type Locator, type Page } from './test.ts'
 import { attach, createFolder, newFolder, protect, uploadImage, uploaded } from './api/client.ts'
 
 /** Text that is hard to read on what is behind it: less than 4.5 to 1. Switched off buttons do not count. */
@@ -87,6 +87,15 @@ for (const theme of themes) {
     await expect(page.getByRole('dialog')).toBeVisible()
     expect((await faintText(page)).faint).toEqual([])
     await page.getByRole('button', { name: 'Cancel' }).click()
+
+    await page.getByRole('checkbox', { name: 'Select locked.txt' }).uncheck()
+    await details.getByRole('button', { name: 'Delete file' }).click()
+    expect((await faintText(page)).faint).toEqual([])
+    await answer(page, 'Move to trash')
+    await expect(page.getByRole('group', { name: 'Message' })).toBeVisible()
+    expect((await faintText(page)).faint).toEqual([])
+    await page.getByRole('button', { name: 'Undo' }).click()
+    await page.getByRole('button', { name: 'photo.png' }).click()
 
     await page.getByRole('button', { name: 'Grid', exact: true }).click()
     await expect(page.getByRole('listitem').filter({ hasText: 'photo.png' })).toHaveCSS('background-color', theme.chosen)

@@ -18,7 +18,6 @@ test('upload several files by picking them or dropping them on the page', async 
     text('bad:name.txt'),
     text('two.txt'),
   ])
-  await page.getByRole('button', { name: 'Upload', exact: true }).click()
   await expect(page.getByText('Uploaded one.txt')).toBeVisible()
   await expect(page.getByText('Uploaded two.txt')).toBeVisible()
   await expect(page.getByText('Uploaded taken(1).txt')).toBeVisible()

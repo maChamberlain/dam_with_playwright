@@ -107,11 +107,9 @@ class AssetService {
 	}
 
 	/** Moves a file to the trash. */
-	void delete(String path) throws RepositoryException {
-		content.inSession(session -> content.change(session, current -> {
-			trash.add(DamContent.file(current, path, Permission.EDIT));
-			return null;
-		}));
+	String delete(String path) throws RepositoryException {
+		return content.inSession(session -> content.change(session,
+				current -> trash.add(DamContent.file(current, path, Permission.EDIT))));
 	}
 
 	/**

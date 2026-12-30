@@ -3,7 +3,7 @@ import { http, HttpResponse } from 'msw'
 import { setupServer } from 'msw/node'
 import { afterAll, afterEach, beforeAll, beforeEach, expect, test, vi } from 'vitest'
 import App from './App.tsx'
-import { openNewFolder } from './test-steps.ts'
+import { answer, openNewFolder, question } from './test-steps.ts'
 
 type Account = { id: string; name: string; role: 'owner' | 'user' | 'agent'; hasKey?: boolean }
 const olive: Account = { id: '1', name: 'Olive', role: 'owner' }
@@ -104,7 +104,6 @@ beforeEach(() => {
   accounts = [dana, olive]
   sent = []
   document.cookie = 'XSRF-TOKEN=a-token'
-  vi.spyOn(window, 'confirm').mockReturnValue(true)
 })
 afterEach(() => {
   server.resetHandlers()
@@ -234,6 +233,11 @@ test('an owner adds, changes and removes accounts', async () => {
   expect(screen.getByLabelText('Password')).toHaveValue('')
 
   press('Make Dana an owner')
+  expect(question()).toEqual(['Make "Dana" an owner?', 'Owners can change and remove every account, also yours.'])
+  answer('Cancel')
+  expect(row('Dana').getByText('General user')).toBeInTheDocument()
+  press('Make Dana an owner')
+  answer('Make owner')
   await waitFor(() => expect(row('Dana').getByText('Owner')).toBeInTheDocument())
 
   press('Set password for Sam')
@@ -243,8 +247,9 @@ test('an owner adds, changes and removes accounts', async () => {
   expect(sent.at(-1)).toMatchObject({ what: 'PUT /api/accounts/3/password', body: { password: 'another long one' } })
 
   press('Remove Sam')
+  expect(question()).toEqual(['Remove the account "Sam"?', 'What they uploaded stays.'])
+  answer('Remove')
   await waitFor(() => expect(screen.queryByRole('row', { name: /Sam/ })).not.toBeInTheDocument())
-  expect(window.confirm).toHaveBeenLastCalledWith('Remove the account "Sam"? What they uploaded stays.')
 })
 
 test('adds an agent and shows its key once', async () => {
@@ -279,24 +284,33 @@ test('gives an agent a new key, and cancels it', async () => {
   accounts = [...accounts, { id: '3', name: 'Editor', role: 'agent', hasKey: true }]
   await openAccounts()
   press('New key for Editor')
+  expect(question()).toEqual(['Make a new key for "Editor"?', 'The one it has stops working at once.'])
+  answer('Make new key')
   expect(await screen.findByLabelText('Key of Editor')).toHaveValue('dam_second')
-  expect(window.confirm).toHaveBeenLastCalledWith('Make a new key for "Editor"? The one it has stops working at once.')
 
   press('Cancel the key of Editor')
+  expect(question()).toEqual([
+    'Cancel the key of "Editor"?',
+    'It can do nothing until you make a new one. Its permissions stay.',
+  ])
+  // A button that only says Cancel would be unclear here.
+  answer('Keep key')
+  press('Cancel the key of Editor')
+  answer('Cancel key')
   expect(await screen.findByText('Agent, without a key')).toBeInTheDocument()
   // It would no longer work.
   expect(screen.queryByLabelText('Key of Editor')).not.toBeInTheDocument()
   expect(screen.queryByRole('button', { name: 'Cancel the key of Editor' })).not.toBeInTheDocument()
 
-  vi.mocked(window.confirm).mockClear()
   press('New key for Editor')
+  expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
   expect(await screen.findByLabelText('Key of Editor')).toBeInTheDocument()
-  expect(window.confirm).not.toHaveBeenCalled()
 })
 
 test('says why the last owner cannot stop being one', async () => {
   await openAccounts()
   press('Make Olive a general user')
+  answer('Make general user')
   expect(await screen.findByRole('alert')).toHaveTextContent('Make someone else an owner first')
   expect(row('Olive').getByText('Owner')).toBeInTheDocument()
 })
@@ -305,6 +319,7 @@ test('an owner who becomes a general user goes back to the files', async () => {
   accounts = [{ ...dana, role: 'owner' }, olive]
   await openAccounts()
   press('Make Olive a general user')
+  answer('Make general user')
   expect(await screen.findByRole('button', { name: 'Marketing' })).toBeInTheDocument()
   const menu = await openMenu('Olive')
   expect(menu.getAllByRole('menuitem').map((item) => item.textContent)).toEqual(['My password', 'Sign out'])

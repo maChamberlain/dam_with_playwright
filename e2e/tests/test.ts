@@ -39,6 +39,15 @@ export async function moveFile(page: Page, label: 'File name' | 'In folder', val
   await expect(dialog).toBeHidden()
 }
 
+/** Answers the open question with one of its buttons, and returns what it said. */
+export async function answer(page: Page, name: string) {
+  const asked = page.getByRole('alertdialog')
+  const said = await asked.locator('h2, p, li').allTextContents()
+  await asked.getByRole('button', { name, exact: true }).click()
+  await expect(asked).toBeHidden()
+  return said.join(' ')
+}
+
 type State = Awaited<ReturnType<APIRequestContext['storageState']>>
 
 const tokenIn = (state: State) => state.cookies.find(({ name }) => name === 'XSRF-TOKEN')?.value ?? ''

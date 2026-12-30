@@ -69,7 +69,7 @@ test('does not count a folder with an attachment as empty', async ({ request }) 
   await expectRefusal(await drop(), 409, 'The folder is not empty')
 
   await remove(request, folder, 'rules.md')
-  expect((await drop()).status()).toBe(204)
+  expect((await drop()).status()).toBe(200)
 })
 
 test('finds folders by their attachments, but not the files in them', async ({ request }) => {

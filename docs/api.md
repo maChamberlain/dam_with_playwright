@@ -66,7 +66,7 @@ dam -X POST http://localhost:8080/api/session \
 | `PUT /api/assets/metadata?path=` | Replaces the title, description and tags. What is left out is cleared |
 | `POST /api/assets/move?path=` | Renames or moves a file. The body has `folder` and `name`, both needed |
 | `GET /api/assets/thumbnail?path=` | The thumbnail, as PNG. 404 if there is none |
-| `DELETE /api/assets?path=` | Moves a file to the trash |
+| `DELETE /api/assets?path=` | Moves a file to the trash. Answers with its `id` there, to restore it with |
 
 ```sh
 dam -X POST http://localhost:8080/api/folders \
@@ -129,7 +129,7 @@ dam "http://localhost:8080/api/assets/search?q=brochure"
 | `GET /api/folders?parent=` | Lists the folders in a folder |
 | `POST /api/folders` | Creates a folder. The body has `parent` and `name` |
 | `POST /api/folders/move?path=` | Renames or moves a folder. The body has `folder` and `name`, both needed |
-| `DELETE /api/folders?path=` | Moves a folder to the trash. One that is not empty needs `recursive=true` |
+| `DELETE /api/folders?path=` | Moves a folder to the trash. One that is not empty needs `recursive=true`. Answers with its `id` there |
 
 A folder looks like this: `{ "name": "Marketing", "path": "/Marketing", "protectedBy": null, "may": ["view", "edit"] }`. If `may` is empty, the folder is only on the way to something you may view.
 

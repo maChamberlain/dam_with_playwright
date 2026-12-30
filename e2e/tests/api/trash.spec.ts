@@ -1,4 +1,4 @@
-import { expect, owner, test, type APIRequestContext } from '../test.ts'
+import { answer, expect, owner, test, type APIRequestContext } from '../test.ts'
 import {
   attached,
   attachToFolder,
@@ -39,9 +39,11 @@ async function trash(request: APIRequestContext): Promise<TrashItem[]> {
 /** Deletes a file or folder, and returns it as it is in the trash. */
 async function trashed(request: APIRequestContext, kind: 'assets' | 'folders', path: string) {
   const params = { path, ...(kind === 'folders' && { recursive: true }) }
-  expect((await request.delete(`/api/${kind}`, { params })).status()).toBe(204)
+  const response = await request.delete(`/api/${kind}`, { params })
+  expect(response.status()).toBe(200)
   const item = (await trash(request)).find((candidate) => candidate.path === path)
   expect(item, `${path} in the trash`).toBeDefined()
+  expect(await response.json()).toEqual({ id: item!.id })
   return item!
 }
 
@@ -560,14 +562,11 @@ test('delete a file in the page, restore it, then delete it forever', async ({ p
   const name = `${unique('page')}.txt`
   await uploaded(request, folder, name)
   const asked: string[] = []
-  page.on('dialog', (dialog) => {
-    asked.push(dialog.message())
-    return dialog.accept()
-  })
   const folderButton = page.getByRole('button', { name: folder.slice(1), exact: true })
   const deleteFile = async () => {
     await page.getByRole('button', { name, exact: true }).click()
     await page.getByRole('button', { name: 'Delete file' }).click()
+    asked.push(await answer(page, 'Move to trash'))
     await expect(page.getByText('No files yet')).toBeVisible()
     await page.getByRole('button', { name: 'Trash', exact: true }).click()
   }
@@ -590,6 +589,7 @@ test('delete a file in the page, restore it, then delete it forever', async ({ p
   await page.getByRole('button', { name: 'Back to files' }).click()
   await deleteFile()
   await page.getByRole('button', { name: `Delete ${name} forever` }).click()
+  asked.push(await answer(page, 'Delete forever'))
   await expect(row).toBeHidden()
   expect(asked).toEqual([
     `Move "${name}" to the trash?`,

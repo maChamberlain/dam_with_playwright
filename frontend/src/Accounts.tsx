@@ -10,6 +10,7 @@ import {
   type Account,
   type Role,
 } from './api.ts'
+import { useQuestion, type Question } from './question.tsx'
 
 function roleOf(account: Account) {
   if (account.role === 'agent') return account.hasKey ? 'Agent' : 'Agent, without a key'
@@ -34,6 +35,7 @@ function Accounts({ self, onSelfChanged, onClose }: Props) {
   const [notice, setNotice] = useState('')
   const [passwordFor, setPasswordFor] = useState<Account>()
   const [newKey, setNewKey] = useState<Key>()
+  const [ask, asked] = useQuestion()
 
   useEffect(() => {
     const controller = new AbortController()
@@ -48,8 +50,8 @@ function Accounts({ self, onSelfChanged, onClose }: Props) {
     return () => controller.abort()
   }, [version])
 
-  async function change(account: Account, question: string | null, work: () => Promise<unknown>) {
-    if (question && !window.confirm(question)) return
+  async function change(account: Account, question: Question | null, work: () => Promise<unknown>) {
+    if (question && !(await ask(question))) return
     setError('')
     setNotice('')
     // The one that is shown may be about to stop working.
@@ -66,30 +68,58 @@ function Accounts({ self, onSelfChanged, onClose }: Props) {
   const makeOwner = (account: Account) =>
     change(
       account,
-      `Make "${account.name}" an owner? Owners can change and remove every account, also yours.`,
+      {
+        title: `Make "${account.name}" an owner?`,
+        more: 'Owners can change and remove every account, also yours.',
+        yes: 'Make owner',
+      },
       () => setAccountRole(account.id, 'owner'),
     )
   const makeUser = (account: Account) =>
-    change(account, `Make "${account.name}" a general user, who cannot manage accounts?`, () =>
-      setAccountRole(account.id, 'user'),
+    change(
+      account,
+      { title: `Make "${account.name}" a general user, who cannot manage accounts?`, yes: 'Make general user' },
+      () => setAccountRole(account.id, 'user'),
     )
   const renew = (account: Account) =>
     change(
       account,
-      account.hasKey ? `Make a new key for "${account.name}"? The one it has stops working at once.` : null,
+      account.hasKey
+        ? {
+            title: `Make a new key for "${account.name}"?`,
+            more: 'The one it has stops working at once.',
+            yes: 'Make new key',
+          }
+        : null,
       async () => setNewKey({ name: account.name, key: (await renewKey(account.id)).key }),
     )
   const cancel = (account: Account) =>
     change(
       account,
-      `Cancel the key of "${account.name}"? It can do nothing until you make a new one. Its permissions stay.`,
+      {
+        title: `Cancel the key of "${account.name}"?`,
+        more: 'It can do nothing until you make a new one. Its permissions stay.',
+        yes: 'Cancel key',
+        no: 'Keep key',
+        danger: true,
+      },
       () => cancelKey(account.id),
     )
   const remove = (account: Account) =>
-    change(account, `Remove the account "${account.name}"? What they uploaded stays.`, () => removeAccount(account.id))
+    change(
+      account,
+      {
+        title: `Remove the account "${account.name}"?`,
+        more: 'What they uploaded stays.',
+        yes: 'Remove',
+        danger: true,
+      },
+      () => removeAccount(account.id),
+    )
 
   return (
     <section aria-label="Accounts" className="accounts">
+      {asked}
       <button type="button" onClick={onClose}>
         Back to files
       </button>

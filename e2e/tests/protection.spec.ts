@@ -1,4 +1,4 @@
-import { expect, openFolderSettings, openTab, test } from './test.ts'
+import { answer, expect, openFolderSettings, openTab, test } from './test.ts'
 import { attached, newFolder, uploaded, uploadImage } from './api/client.ts'
 
 const sideways = () => document.documentElement.scrollWidth - document.documentElement.clientWidth
@@ -8,7 +8,6 @@ test('protect a file, then its folder, and free them again', async ({ page, requ
   await uploadImage(request, folder, 'logo.png')
   await uploaded(request, folder, 'notes.txt')
   await attached(request, `${folder}/logo.png`, 'agent-rules.md', 'Do not stretch it')
-  page.on('dialog', (dialog) => dialog.accept())
   await page.goto('/')
   await page.getByRole('button', { name: folder.slice(1), exact: true }).click()
   await page.getByRole('button', { name: 'logo.png' }).click()
@@ -29,10 +28,12 @@ test('protect a file, then its folder, and free them again', async ({ page, requ
   // Its folder is refused, with the reason. So is deleting it by selecting it.
   const settings = await openFolderSettings(page)
   await page.getByRole('button', { name: 'Delete folder' }).click()
+  await answer(page, 'Move to trash')
   const reason = `"${folder}/logo.png" is protected`
   await expect(settings.getByRole('alert')).toContainText(reason)
   await page.getByRole('checkbox', { name: 'Select logo.png' }).check()
   await page.getByRole('button', { name: 'Delete selected' }).click()
+  await answer(page, 'Move to trash')
   await expect(page.getByRole('region', { name: 'Selection' }).getByRole('alert')).toContainText(reason)
   await page.getByRole('button', { name: 'Clear selection' }).click()
 
@@ -51,5 +52,6 @@ test('protect a file, then its folder, and free them again', async ({ page, requ
   await page.getByRole('checkbox', { name: 'Protect folder and everything in it' }).uncheck()
   await details.getByRole('checkbox', { name: 'Protect file' }).uncheck()
   await details.getByRole('button', { name: 'Delete file' }).click()
+  await answer(page, 'Move to trash')
   await expect(files.getByRole('row', { name: 'logo.png' })).toBeHidden()
 })

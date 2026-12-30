@@ -33,7 +33,6 @@ test('page through the files of a folder and see a new upload in the list', asyn
     mimeType: 'text/plain',
     buffer: Buffer.from('new'),
   })
-  await page.getByRole('button', { name: 'Upload', exact: true }).click()
   await expect(page.getByRole('cell', { name: 'file-22.txt' })).toBeVisible()
   await expect(page.getByText('21–22 of 22')).toBeVisible()
 })

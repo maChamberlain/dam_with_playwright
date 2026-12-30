@@ -20,7 +20,6 @@ test('upload an image and see its thumbnail appear', async ({ page, request }) =
     mimeType: 'image/png',
     buffer: Buffer.from(png, 'base64'),
   })
-  await page.getByRole('button', { name: 'Upload', exact: true }).click()
 
   const thumbnail = page.getByRole('img', { name: 'Thumbnail of banner.png' })
   await expect(thumbnail).toBeVisible()
