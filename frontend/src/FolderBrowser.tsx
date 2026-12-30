@@ -240,6 +240,13 @@ function FolderBrowser({ active = true, visit = 0, owner = false }: Props) {
             setInTrash(true)
           }}
         >
+          <svg aria-hidden="true" viewBox="0 0 18 18" fill="none" stroke="currentColor" strokeWidth="1.6">
+            <path
+              d="M3 5h12M7 5V3h4v2M4.500 5l.7 10h7.600l.7-10M7.500 8v4M10.500 8v4"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+          </svg>
           Trash
         </button>
       </div>

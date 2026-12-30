@@ -80,3 +80,5 @@
 - 2026-12-29: Pushed main. The user asked for a folder tree. Wrote plan 015 and did slice 38 on branch plan-015-folder-tree. All backend, 161 UI and 259 Playwright tests, build and lint pass; screenshots checked. A new folder is now shown also when the folder it goes into was folded. Not committed.
 - 2026-12-29: The user asked for a path whose buttons look like buttons. Done. 162 UI and 259 Playwright tests, build and lint pass; screenshots checked. Not committed.
 - 2026-12-29: Committed slice 38 and the buttons in the path, fast-forwarded main and pushed it. Plan 015 is complete.
+- 2026-12-29: The user asked for a Trash button that looks like one. It has an icon and an outline now. 162 UI and 259 Playwright tests, build and lint pass; screenshots checked. Not committed.
+- 2026-12-29: Committed the Trash button, fast-forwarded main and pushed it.

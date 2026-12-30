@@ -49,6 +49,12 @@ test('folders and trash at the side, search and upload at the top, and the path 
   expect(where.top).toBeGreaterThanOrEqual(Math.max(find.bottom, send.bottom))
   expect(list.top).toBeGreaterThanOrEqual(where.bottom)
 
+  // It looks like a button, with an icon that adds nothing for screen readers.
+  await expect(trash).toHaveCSS('border-top-style', 'solid')
+  await expect(trash).not.toHaveCSS('border-top-color', 'rgba(0, 0, 0, 0)')
+  await expect(trash).not.toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
+  await expect(trash.locator('svg[aria-hidden="true"]')).toBeVisible()
+
   // The side is in the same place in the trash.
   await trash.click()
   await expect(page.getByRole('heading', { name: 'Trash' })).toBeVisible()
